@@ -16,12 +16,15 @@ const MIME = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".woff2": "font/woff2",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
+  ".bin": "application/octet-stream",
 };
 
 const server = http.createServer((req, res) => {
-  const urlPath = (req.url || "/").split("?")[0];
+  const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
   let rel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
-  const filePath = path.resolve(__dirname, rel);
+  let filePath = path.resolve(__dirname, rel);
 
   if (!filePath.startsWith(__dirname)) {
     res.writeHead(403);
@@ -29,18 +32,24 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  fs.readFile(filePath, (err, content) => {
-    if (err) {
-      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Not Found");
-      return;
+  fs.stat(filePath, (statErr, stat) => {
+    if (!statErr && stat.isDirectory()) {
+      filePath = path.join(filePath, "index.html");
     }
-    const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, {
-      "Content-Type": MIME[ext] || "application/octet-stream",
-      "Cache-Control": "no-cache",
+
+    fs.readFile(filePath, (err, content) => {
+      if (err) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("Not Found");
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, {
+        "Content-Type": MIME[ext] || "application/octet-stream",
+        "Cache-Control": "no-cache",
+      });
+      res.end(content);
     });
-    res.end(content);
   });
 });
 

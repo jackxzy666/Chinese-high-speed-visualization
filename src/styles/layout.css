@@ -347,7 +347,58 @@
   grid-column: 1 / 2;
 }
 
-/* ================= ACT 3: Behance 对角三浮卡星群画布 ================= */
+/* ================= ACT 3: CR400AF 固定视口进站与三维拆解 ================= */
+.act-train {
+  position: relative;
+  height: 360vh;
+  background: var(--bg-void);
+  border-bottom: 1px solid var(--line-subtle);
+  scroll-margin-top: var(--nav-h);
+}
+
+.train-sticky {
+  position: sticky;
+  top: var(--nav-h);
+  height: calc(100svh - var(--nav-h));
+  min-height: 600px;
+  width: 100%;
+  overflow: hidden;
+  background: radial-gradient(68% 58% at 50% 54%, #0b1316 0%, #05080a 56%, var(--bg-void) 100%);
+}
+
+.train-atmosphere {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(56% 42% at 54% 48%, rgba(164, 218, 206, 0.11) 0%, transparent 68%),
+    radial-gradient(36% 28% at 24% 66%, rgba(229, 141, 53, 0.08) 0%, transparent 66%),
+    linear-gradient(180deg, rgba(3, 5, 6, 0.65) 0%, transparent 18%, transparent 82%, rgba(3, 5, 6, 0.78) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.train-canvas {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .act-train {
+    height: auto;
+  }
+
+  .train-sticky {
+    position: relative;
+    top: 0;
+    height: clamp(620px, 84svh, 860px);
+  }
+}
+
+/* ================= ACT 4: Behance 对角三浮卡星群画布 ================= */
 .act-constellation {
   position: relative;
   min-height: clamp(680px, 90svh, 880px);

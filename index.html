@@ -5,12 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <title>CHINA HSR // 中国高速铁路网络时空演化与可达性分析</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./src/styles/tokens.css">
   <link rel="stylesheet" href="./src/styles/layout.css">
   <link rel="stylesheet" href="./src/styles/components.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./public/vendor/three/three.module.js",
+        "three/addons/": "./public/vendor/three/addons/"
+      }
+    }
+  </script>
 </head>
 <body>
   <!-- Subtle cinematic film-grain texture -->
@@ -25,12 +30,12 @@
       </a>
       <nav class="nav" id="mainNav" aria-label="主导航">
         <a href="#manifesto" data-sec="manifesto"><span class="nav-idx">01</span>态势</a>
-        <a href="#constellation" data-sec="constellation"><span class="nav-idx">02</span>星群</a>
-        <a href="#evolution" data-sec="evolution"><span class="nav-idx">03</span>演化</a>
-        <a href="#reachability" data-sec="reachability"><span class="nav-idx">04</span>可达</a>
-        <a href="#analytics" data-sec="analytics"><span class="nav-idx">05</span>运能</a>
-        <a href="#ledger" data-sec="ledger"><span class="nav-idx">06</span>台账</a>
-        <a href="./jingguang/index.html"><span class="nav-idx">07</span>列车</a>
+        <a href="#train" data-sec="train"><span class="nav-idx">02</span>复兴号</a>
+        <a href="#constellation" data-sec="constellation"><span class="nav-idx">03</span>星群</a>
+        <a href="#evolution" data-sec="evolution"><span class="nav-idx">04</span>演化</a>
+        <a href="#reachability" data-sec="reachability"><span class="nav-idx">05</span>可达</a>
+        <a href="#analytics" data-sec="analytics"><span class="nav-idx">06</span>运能</a>
+        <a href="#ledger" data-sec="ledger"><span class="nav-idx">07</span>台账</a>
       </nav>
       <button type="button" class="btn-ghost" id="btnMethodology" command="show-modal" commandfor="methodologyDialog">
         数据口径
@@ -143,14 +148,76 @@
       </div>
     </section>
 
-    <!-- ================= ACT 3: 悬浮星群洞察画布 (Behance 经典对角三浮卡构成) ================= -->
+    <!-- ================= ACT 3: CR400AF 复兴号固定视口进站与三维拆解 ================= -->
+    <section class="act-train" id="train" data-sec="train" aria-label="CR400AF 复兴号三维进站与结构拆解">
+      <div class="train-sticky">
+        <div class="train-atmosphere" aria-hidden="true"></div>
+        <canvas id="trainCanvas" class="train-canvas" aria-label="CR400AF 8 节编组动车组三维交互模型"></canvas>
+        <div class="train-loading mono" id="trainLoading">LOADING CR400AF CAD TELEMETRY…</div>
+
+        <!-- Top-Left Title & Phase Steps -->
+        <div class="hud-island train-hud-tl">
+          <div class="hud-eyebrow mono" data-scramble="02 // CR400AF-8 ROLLING STOCK">02 // CR400AF-8 ROLLING STOCK</div>
+          <div class="train-title-row">
+            <h2>复兴号标准动车组</h2>
+            <span class="hud-phase-tag mono" id="trainPhaseTag">01 // 高速进站</span>
+          </div>
+          <div class="train-step-rail" role="tablist" aria-label="叙事阶段">
+            <button type="button" class="train-step active" data-train-step="arrive"><span class="mono">01</span>进站</button>
+            <button type="button" class="train-step" data-train-step="explode"><span class="mono">02</span>拆解</button>
+            <button type="button" class="train-step" data-train-step="inspect"><span class="mono">03</span>测控</button>
+          </div>
+        </div>
+
+        <!-- Top-Right Live Telemetry & Assemble/Explode Toggle -->
+        <div class="hud-island train-hud-tr">
+          <div class="train-metric">
+            <span class="k">运行速度</span>
+            <span class="v num amber"><span id="trainSpeedVal">350</span><small>km/h</small></span>
+          </div>
+          <span class="hud-sep" aria-hidden="true"></span>
+          <div class="train-metric">
+            <span class="k">拆解展开</span>
+            <span class="v num mint" id="trainExplodeVal">0%</span>
+          </div>
+          <span class="hud-sep" aria-hidden="true"></span>
+          <button type="button" class="pill train-toggle-btn" id="btnTrainExplode">拆解部件</button>
+        </div>
+
+        <!-- Hover / Locked Component Telemetry Card -->
+        <aside class="train-tooltip" id="trainTooltip" hidden aria-live="polite">
+          <div class="tt-code mono" id="ttPartCode">SYS-01 // AERODYNAMIC SHELL</div>
+          <h3 class="tt-name" id="ttPartName">流线型铝合金车体</h3>
+          <dl class="tt-specs" id="ttPartSpecs"></dl>
+        </aside>
+
+        <!-- Bottom Subsystem Selector Capsule + Sticky Scroll Track -->
+        <div class="hud-island train-hud-bottom">
+          <div class="train-parts-bar" role="group" aria-label="核心子系统定位">
+            <button type="button" class="pill active" data-train-part="overview">整车总览</button>
+            <button type="button" class="pill" data-train-part="body">流线车体</button>
+            <button type="button" class="pill" data-train-part="roof">车顶导流</button>
+            <button type="button" class="pill" data-train-part="panto">高压受电弓</button>
+            <button type="button" class="pill" data-train-part="seats_biz">商务座舱</button>
+            <button type="button" class="pill" data-train-part="seats_2nd">客室座椅</button>
+            <button type="button" class="pill" data-train-part="bogie">高速转向架</button>
+            <button type="button" class="pill" data-train-part="wheels">轮对制动</button>
+          </div>
+          <div class="train-progress-track" aria-hidden="true">
+            <i id="trainProgressFill"></i>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ACT 4: 悬浮星群洞察画布 (Behance 经典对角三浮卡构成) ================= -->
     <section class="act-constellation" id="constellation" data-sec="constellation">
       <canvas class="constellation-canvas" id="constellationCanvas" aria-label="全国高铁拓扑星群背景"></canvas>
       <div class="constellation-vignette" aria-hidden="true"></div>
 
       <div class="container constellation-layer">
         <div class="constellation-head rv">
-          <div class="mono sec-kicker" data-scramble="02 // MULTI-DIMENSIONAL TOPOLOGY">02 // MULTI-DIMENSIONAL TOPOLOGY</div>
+          <div class="mono sec-kicker" data-scramble="03 // MULTI-DIMENSIONAL TOPOLOGY">03 // MULTI-DIMENSIONAL TOPOLOGY</div>
           <h2>复杂路网，<br>三维结构洞察。</h2>
         </div>
 
@@ -208,7 +275,7 @@
 
         <!-- Top-Left Floating Year & Delta Island -->
         <div class="hud-island hud-tl">
-          <div class="hud-eyebrow mono" data-scramble="03 // SPATIOTEMPORAL COMMAND">03 // SPATIOTEMPORAL COMMAND</div>
+          <div class="hud-eyebrow mono" data-scramble="04 // SPATIOTEMPORAL COMMAND">04 // SPATIOTEMPORAL COMMAND</div>
           <div class="hud-year-line">
             <span class="hud-year-num num" id="hudYear">2026</span>
             <span class="hud-phase-tag" id="hudMilestoneTag">通道补网</span>
@@ -322,7 +389,7 @@
       <div class="container">
         <div class="sec-header rv">
           <div>
-            <div class="mono sec-kicker" data-scramble="04 // ISOCHRONE RADAR & MATRIX">04 // ISOCHRONE RADAR &amp; MATRIX</div>
+            <div class="mono sec-kicker" data-scramble="05 // ISOCHRONE RADAR & MATRIX">05 // ISOCHRONE RADAR &amp; MATRIX</div>
             <h2>省会可达性与四小时交通圈</h2>
           </div>
           <div class="pill-group" id="reachViewSwitch" role="tablist" aria-label="可达性视图切换">
@@ -419,7 +486,7 @@
       <div class="container">
         <div class="sec-header rv">
           <div>
-            <div class="mono sec-kicker" data-scramble="05 // SCALE & CAPACITY ANALYTICS">05 // SCALE &amp; CAPACITY ANALYTICS</div>
+            <div class="mono sec-kicker" data-scramble="06 // SCALE & CAPACITY ANALYTICS">06 // SCALE &amp; CAPACITY ANALYTICS</div>
             <h2>规模演进与运能结构</h2>
           </div>
           <span class="mono sec-range">2008 — 2024 NATIONAL SERIES</span>
@@ -510,7 +577,7 @@
       <div class="container">
         <div class="sec-header rv">
           <div>
-            <div class="mono sec-kicker" data-scramble="06 // FULL SEGMENT REGISTRY">06 // FULL SEGMENT REGISTRY</div>
+            <div class="mono sec-kicker" data-scramble="07 // FULL SEGMENT REGISTRY">07 // FULL SEGMENT REGISTRY</div>
             <h2>全量线路区段台账</h2>
           </div>
           <div class="mono ledger-summary" id="ledgerCount">—</div>
@@ -631,6 +698,10 @@
       <section class="method-block">
         <h2>04 / 运能与压缩率口径</h2>
         <p>12 组城市对开通前后最短用时源自公开权威媒体报道；动车组保有量自 2015 年起统一按标准组统计，单组年均客运量以全国铁路客运总量比标准组数估算趋势。</p>
+      </section>
+      <section class="method-block">
+        <h2>05 / 复兴号三维工程模型</h2>
+        <p>第三幕 CR400AF 八节编组三维模型转换自 SolidWorks 2020 参数化工程装配体，保留头车流线车体、车顶导流盖板、高压受电弓、商务/二等客室座椅、无摇枕转向架与锻钢轮对等真实零部件层级，技术参数引自公开标准动车组技术规范。</p>
       </section>
     </div>
   </dialog>
