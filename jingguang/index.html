@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>京广高铁 · 列车运行可视化 | CR400AF 复兴号</title>
+  <meta name="description" content="京广高铁北京西至广州南：线路、36 座车站与 CR400AF 列车运行动画，到站后可悬停列车分层拆解结构。">
+  <meta property="og:title" content="京广高铁 · 列车运行可视化">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../src/styles/tokens.css">
+  <link rel="stylesheet" href="css/jingguang.css">
+  <script type="importmap">
+    { "imports": { "three": "../public/vendor/three/three.module.js", "three/addons/": "../public/vendor/three/addons/" } }
+  </script>
+</head>
+<body data-phase="journey">
+
+  <div id="loader" role="status" aria-live="polite">
+    <div class="loader-brand mono">JINGGUANG HSR · G79</div>
+    <div class="loader-bar"><i></i></div>
+    <p id="loader-msg" class="mono">正在初始化…</p>
+  </div>
+
+  <section id="scroll-track" aria-label="京广高铁列车运行与结构检视">
+    <div id="stage">
+      <canvas id="gl"></canvas>
+      <div id="labels" aria-hidden="true"></div>
+      <svg id="leaders" aria-hidden="true"></svg>
+      <div id="callouts" aria-hidden="true"></div>
+      <div class="scan-overlay" aria-hidden="true"></div>
+      <div class="vignette" aria-hidden="true"></div>
+
+      <header class="hud hud-top">
+        <div class="brand">
+          <span class="brand-kicker mono">CHINA HSR / 京广高铁</span>
+          <h1 class="brand-title">北京西 <i>→</i> 广州南</h1>
+          <span class="brand-sub mono">G79 · CR400AF 复兴号 · 2298 km</span>
+        </div>
+        <div class="controls">
+          <span id="phase-note" class="phase-note mono"></span>
+          <button type="button" class="btn" data-play>自动播放</button>
+          <div class="seg" role="group" aria-label="播放倍速">
+            <button type="button" class="btn is-on" data-speed="1">1×</button>
+            <button type="button" class="btn" data-speed="2">2×</button>
+            <button type="button" class="btn" data-speed="4">4×</button>
+          </div>
+          <a class="btn" href="../index.html">返回主页</a>
+        </div>
+      </header>
+
+      <aside class="hud hud-telemetry panel" aria-label="列车遥测">
+        <div class="panel-head"><span class="mono">TELEMETRY / 遥测</span><i class="dot"></i></div>
+        <div class="tele-speed">
+          <b id="t-speed" class="num">0</b>
+          <span class="unit">km/h</span>
+        </div>
+        <dl class="kv">
+          <div><dt>已行驶</dt><dd><b id="t-km" class="num">0</b> <span class="unit">/ 2298 km</span></dd></div>
+          <div><dt>运行时间</dt><dd id="t-elapsed" class="num">0:00</dd></div>
+          <div><dt>当前区段</dt><dd id="t-seg">北京西 → 涿州东</dd></div>
+          <div><dt>下一站</dt><dd><b id="t-next" class="amber">涿州东</b> <span id="t-eta" class="mono dim">—</span></dd></div>
+          <div><dt>途经</dt><dd id="t-prov">北京</dd></div>
+        </dl>
+      </aside>
+
+      <aside class="hud hud-station panel" aria-label="车站">
+        <div class="panel-head"><span class="mono">STATION / 车站</span></div>
+        <div class="st-row"><span>上一站</span><b id="s-last">北京西</b></div>
+        <div class="st-row"><span>前方</span><b id="s-next" class="amber">涿州东</b><span id="s-dwell" class="mono dim"></span></div>
+      </aside>
+
+      <div class="hud hud-summary" aria-hidden="true">
+        <div class="sum"><b class="num">2298</b><span>公里 · 全长</span></div>
+        <div class="sum"><b class="num">36</b><span>座车站</span></div>
+        <div class="sum"><b class="num">6</b><span>省市</span></div>
+        <div class="sum"><b class="num">350</b><span>km/h 设计时速</span></div>
+      </div>
+
+      <aside class="hud hud-inspect panel" aria-label="结构检视">
+        <div class="panel-head"><span class="mono">STRUCTURE / 结构检视</span><i class="dot"></i></div>
+        <h2>CR400AF 复兴号</h2>
+        <p class="lead">列车已停靠广州南。悬停列车，车体、内装、底架、车下设备与转向架沿竖向逐层展开，查看各系统的构成关系。</p>
+        <button type="button" class="btn btn-primary" data-explode>拆解</button>
+        <dl class="kv spec">
+          <div><dt>编组</dt><dd>8 辆 · 209 m</dd></div>
+          <div><dt>定员</dt><dd>576 人</dd></div>
+          <div><dt>运营时速</dt><dd>350 km/h</dd></div>
+          <div><dt>受电</dt><dd>25 kV · 50 Hz</dd></div>
+          <div><dt>传动</dt><dd>交—直—交</dd></div>
+        </dl>
+      </aside>
+
+      <nav id="systems" class="hud hud-systems" aria-label="主要系统"></nav>
+
+      <div class="hud hud-bottom">
+        <div class="rail">
+          <div class="rail-line"><i id="rail-fill"></i></div>
+          <div id="rail-marker" class="rail-marker" aria-hidden="true"></div>
+          <div id="rail-ticks" class="rail-ticks"></div>
+        </div>
+        <div class="rail-ends mono"><span>北京西 K0000</span><span>广州南 K2298</span></div>
+      </div>
+
+      <div id="hint" class="hint" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="report" aria-label="线路数据">
+    <div class="wrap">
+      <div class="report-head">
+        <span class="mono kicker">LINE DATA / 线路数据</span>
+        <h2>一条纵贯南北 2298 公里的高速通道</h2>
+        <p>京广高铁自北京西站引出，经河北、河南、湖北、湖南四省直达广东，2012 年 12 月 26 日全线贯通。下表按自北京西起算的营业里程列出 36 座车站。</p>
+      </div>
+
+      <div class="report-grid">
+        <div class="card span2">
+          <div class="card-head"><span class="mono">STATION SPACING / 站间距</span><span class="dim">单位：公里</span></div>
+          <div id="chart-gap" class="chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="mono">MILESTONES / 开通</span></div>
+          <ol class="timeline">
+            <li><b class="mono">2009-12-26</b><span>武广段开通</span></li>
+            <li><b class="mono">2012-09-28</b><span>郑武段开通</span></li>
+            <li><b class="mono">2012-12-26</b><span>京郑段开通，全线贯通</span></li>
+          </ol>
+          <div class="card-head" style="margin-top:24px"><span class="mono">PROVINCES / 途经</span></div>
+          <ul class="chips">
+            <li>北京</li><li>河北</li><li>河南</li><li>湖北</li><li>湖南</li><li>广东</li>
+          </ul>
+        </div>
+        <div class="card span3">
+          <div class="card-head"><span class="mono">STATIONS / 车站一览</span><span class="dim">坐标与里程为约值</span></div>
+          <div class="table-wrap">
+            <table id="station-table" class="tbl">
+              <thead><tr><th>#</th><th>车站</th><th>英文名</th><th>省市</th><th>公里标</th><th>站间距</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <p class="note">说明：线路走向按车站坐标以 Catmull-Rom 样条拟合，地形为程序生成的示意高程；速度、用时为按设计时速推算的模拟值。列车结构为示意模型。</p>
+      <p class="note"><a href="../index.html">← 返回主页</a></p>
+    </div>
+  </section>
+
+  <script src="../public/vendor/echarts.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/report.js"></script>
+</body>
+</html>
