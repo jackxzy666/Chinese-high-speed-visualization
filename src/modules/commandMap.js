@@ -17,20 +17,67 @@ import { scrambleText } from "./motion.js";
 const MAJOR_LEVELS = new Set(["直辖市", "省会"]);
 const GAUGE_CIRC = 2 * Math.PI * 40; // 251.327
 
+const EVOLUTION_BEATS = [
+  {
+    idx: 0,
+    year: 2010,
+    code: "PHASE 01 // 2008—2010",
+    title: "离散点火 · 局部先行",
+    summary: "京津、武广、郑西、沪宁多点开通，路网呈区域离散片段。",
+  },
+  {
+    idx: 1,
+    year: 2013,
+    code: "PHASE 02 // 2011—2013",
+    title: "双脊纵贯 · 中原合龙",
+    summary: "京沪与京广全线贯通，中原枢纽接入全国南北主轴。",
+  },
+  {
+    idx: 2,
+    year: 2016,
+    code: "PHASE 03 // 2014—2016",
+    title: "东西合围 · 拓扑相变",
+    summary: "沪昆、兰新、贵广贯通，BFS 最大连通子图跨越临界跃升。",
+  },
+  {
+    idx: 3,
+    year: 2020,
+    code: "PHASE 04 // 2017—2020",
+    title: "峰值加密 · 挺进西部",
+    summary: "成网期年均新增 3,780 km，西成与京张打通西部干线。",
+  },
+  {
+    idx: 4,
+    year: 2026,
+    code: "PHASE 05 // 2021—2026",
+    title: "全网定格 · 自由探索",
+    summary: "284 城并网、最大连通子图 93.7%，底部时间轴与枢纽可自由操控。",
+  },
+];
+
 export function initCommandMap(data) {
   const mapEl = document.getElementById("cMap");
   if (!mapEl) return null;
+
+  const evoSection = document.getElementById("evolution");
+  const evoStage = document.getElementById("commandDeck");
+  const storyCodeEl = document.getElementById("evoStoryCode");
+  const storyTitleEl = document.getElementById("evoStoryTitle");
+  const storySummaryEl = document.getElementById("evoStorySummary");
+  const storyStepBtns = [...document.querySelectorAll("[data-evo-beat]")];
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const chart = window.echarts.init(mapEl);
 
   const cityByName = new Map(data.C.map((c) => [c.n, c]));
 
-  let currentYear = 2026;
+  let currentYear = reducedMotion ? 2026 : 2010;
   let speedFilter = "all";
   let typeFilter = "all";
   let focusedHub = null;
   let playTimer = null;
+  let scrollDriven = !reducedMotion;
+  let activeBeatIdx = reducedMotion ? 4 : 0;
 
   const slider = document.getElementById("yearSlider");
   const playBtn = document.getElementById("btnPlay");
@@ -394,12 +441,64 @@ export function initCommandMap(data) {
     render(pulse);
   }
 
+  function updateStoryCard(beatIdx) {
+    const beat = EVOLUTION_BEATS[beatIdx] || EVOLUTION_BEATS[4];
+    activeBeatIdx = beat.idx;
+    if (storyCodeEl) storyCodeEl.textContent = beat.code;
+    if (storyTitleEl) storyTitleEl.textContent = beat.title;
+    if (storySummaryEl) storySummaryEl.textContent = beat.summary;
+    storyStepBtns.forEach((btn) => {
+      btn.classList.toggle("active", Number(btn.dataset.evoBeat) === beat.idx);
+    });
+  }
+
+  function releaseScrollControl() {
+    scrollDriven = false;
+  }
+
+  function syncBeatFromScroll() {
+    if (!scrollDriven || !evoSection || !evoStage) return;
+    const rect = evoSection.getBoundingClientRect();
+    const stickyH = evoStage.offsetHeight || window.innerHeight;
+    const scrollable = Math.max(1, evoSection.offsetHeight - stickyH);
+    const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
+    if (rect.bottom < 0 || rect.top > window.innerHeight) return;
+    const p = Math.max(0, Math.min(1, (navH - rect.top) / scrollable));
+    const idx = Math.min(4, Math.floor(p * 4.999));
+    if (idx !== activeBeatIdx) {
+      updateStoryCard(idx);
+      setYear(EVOLUTION_BEATS[idx].year, true);
+    }
+  }
+
+  window.addEventListener("scroll", syncBeatFromScroll, { passive: true });
+
+  storyStepBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.evoBeat);
+      const beat = EVOLUTION_BEATS[idx];
+      if (!beat) return;
+      stopPlay();
+      updateStoryCard(idx);
+      setYear(beat.year, true);
+      if (evoSection && evoStage && !reducedMotion) {
+        const stickyH = evoStage.offsetHeight || window.innerHeight;
+        const scrollable = Math.max(1, evoSection.offsetHeight - stickyH);
+        const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
+        const top = evoSection.offsetTop - navH + scrollable * ((idx + 0.25) / 5);
+        window.scrollTo({ top, behavior: "smooth" });
+      }
+    });
+  });
+
   slider.addEventListener("input", () => {
+    releaseScrollControl();
     stopPlay();
     setYear(slider.value, true);
   });
 
   playBtn.addEventListener("click", () => {
+    releaseScrollControl();
     if (playTimer) {
       stopPlay();
       return;
@@ -419,6 +518,7 @@ export function initCommandMap(data) {
 
   milestoneBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
+      releaseScrollControl();
       stopPlay();
       setYear(btn.dataset.y, true);
     });
@@ -426,6 +526,7 @@ export function initCommandMap(data) {
 
   document.querySelectorAll("#speedFilter .pill").forEach((btn) => {
     btn.addEventListener("click", () => {
+      releaseScrollControl();
       document.querySelectorAll("#speedFilter .pill").forEach((b) =>
         b.classList.toggle("active", b === btn)
       );
@@ -436,6 +537,7 @@ export function initCommandMap(data) {
 
   document.querySelectorAll("#typeFilter .pill").forEach((btn) => {
     btn.addEventListener("click", () => {
+      releaseScrollControl();
       document.querySelectorAll("#typeFilter .pill").forEach((b) =>
         b.classList.toggle("active", b === btn)
       );
@@ -444,6 +546,8 @@ export function initCommandMap(data) {
     });
   });
 
+  slider.value = String(currentYear);
+  updateStoryCard(activeBeatIdx);
   render(false);
 
   return {

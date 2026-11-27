@@ -4,6 +4,7 @@ import { initHero } from "./modules/hero.js";
 import { initManifestoScene, initConstellationScene } from "./modules/scenes.js";
 import { initTrainShowcase } from "./modules/trainShowcase.js";
 import { initCommandMap } from "./modules/commandMap.js";
+import { initZhongyuanStory } from "./modules/zhongyuanStory.js";
 import { initReachability } from "./modules/reachability.js";
 import { initAnalytics } from "./modules/analytics.js";
 import { initLedger } from "./modules/ledger.js";
@@ -23,10 +24,11 @@ async function bootstrap() {
   initManifestoScene(data, china);
   initConstellationScene(data, china);
 
-  // Interactive WebGL, ECharts & table controllers
+  // Interactive WebGL, Scrollytelling Canvas, ECharts & table controllers
   const controllers = [
     trainCtrl,
     initCommandMap(data),
+    initZhongyuanStory(data, china),
     initReachability(data),
     initAnalytics(data),
     initLedger(data),

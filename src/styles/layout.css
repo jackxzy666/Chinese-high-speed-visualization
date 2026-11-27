@@ -117,38 +117,51 @@
   box-shadow: 0 0 8px rgba(229, 141, 53, 0.55);
 }
 
-/* ================= ACT 1: 全幅轨道日蚀首屏 ================= */
+/* ================= ACT 1: 185vh 固定视口行星地平线首屏 ================= */
 .act-hero {
   position: relative;
+  height: 185vh;
   min-height: 100svh;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  padding: calc(var(--nav-h) + 34px) 32px 34px;
-  overflow: hidden;
+  background: var(--bg-void);
   border-bottom: 1px solid var(--line-subtle);
   scroll-margin-top: 0;
+}
+
+.hero-sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 660px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--nav-h) + 18px) 36px 28px;
+  overflow: hidden;
+  background: var(--bg-void);
 }
 
 .hero-atmosphere {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(42% 36% at 50% 54%, rgba(122, 216, 197, 0.06) 0%, transparent 66%),
-    radial-gradient(24% 22% at 64% 48%, rgba(229, 141, 53, 0.035) 0%, transparent 62%);
+    radial-gradient(50% 44% at 50% 62%, rgba(122, 216, 197, 0.065) 0%, transparent 66%),
+    radial-gradient(28% 24% at 54% 58%, rgba(229, 141, 53, 0.035) 0%, transparent 62%);
   pointer-events: none;
+  z-index: 1;
 }
 
 .hero-monument {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   text-align: center;
-  will-change: transform;
+  will-change: transform, opacity;
+  pointer-events: none;
 }
 
 .monument-en {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(46px, 10.6vw, 168px);
+  font-size: clamp(42px, 9.4vw, 150px);
   line-height: 0.9;
   letter-spacing: 0.12em;
   text-indent: 0.12em;
@@ -161,7 +174,7 @@
 
 .monument-sub-row {
   width: min(1440px, 100%);
-  margin: 12px auto 0;
+  margin: 10px auto 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -171,19 +184,16 @@
 }
 
 .hero-stage {
-  position: relative;
-  min-height: 460px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  will-change: transform;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
 }
 
 .hero-canvas {
-  position: relative;
-  z-index: 2;
-  width: min(1280px, 100%);
-  height: min(64vh, 610px);
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .hero-footer {
@@ -196,6 +206,17 @@
   justify-content: space-between;
   gap: 24px;
   flex-wrap: wrap;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .act-hero {
+    height: auto;
+  }
+
+  .hero-sticky {
+    position: relative;
+  }
 }
 
 .hero-identity h1 {
@@ -437,19 +458,56 @@
   bottom: 0;
 }
 
-/* ================= ACT 4: 100vh 全幅无边界指挥舱 ================= */
+/* ================= ACT 4: 460vh 固定视口五幕拓扑相变指挥舱 ================= */
 .act-command {
   position: relative;
+  height: 460vh;
+  background: var(--bg-void);
   scroll-margin-top: var(--nav-h);
   border-bottom: 1px solid var(--line-subtle);
 }
 
 .command-stage {
-  position: relative;
+  position: sticky;
+  top: var(--nav-h);
   width: 100%;
-  height: clamp(680px, calc(100svh - var(--nav-h)), 940px);
+  height: calc(100svh - var(--nav-h));
+  min-height: 660px;
   background: var(--bg-void);
   overflow: hidden;
+}
+
+/* ================= ACT 5A: 380vh 固定视口时空折叠与中原「中」枢叙事 ================= */
+.act-zhongyuan {
+  position: relative;
+  height: 380vh;
+  background: var(--bg-void);
+  border-bottom: 1px solid var(--line-subtle);
+  scroll-margin-top: var(--nav-h);
+}
+
+.zy-sticky {
+  position: sticky;
+  top: var(--nav-h);
+  width: 100%;
+  height: calc(100svh - var(--nav-h));
+  min-height: 640px;
+  overflow: hidden;
+  background: var(--bg-void);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .act-command,
+  .act-zhongyuan {
+    height: auto;
+  }
+
+  .command-stage,
+  .zy-sticky {
+    position: relative;
+    top: 0;
+    height: clamp(660px, 86svh, 880px);
+  }
 }
 
 .command-grid-bg {
@@ -716,14 +774,22 @@
     height: auto;
   }
 
-  .command-stage {
+  .act-command,
+  .act-zhongyuan {
+    height: auto;
+  }
+
+  .command-stage,
+  .zy-sticky {
+    position: relative;
+    top: 0;
     height: 780px;
   }
 }
 
 @media (max-width: 600px) {
-  .act-hero {
-    padding: calc(var(--nav-h) + 14px) 18px 24px;
+  .hero-sticky {
+    padding: calc(var(--nav-h) + 12px) 18px 20px;
   }
 
   .stepped-grid,

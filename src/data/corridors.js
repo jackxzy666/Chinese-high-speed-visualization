@@ -119,18 +119,29 @@ export const HSR_CORRIDORS = [
 ];
 
 /**
- * Primary landmark hubs labeled cleanly on the 3D Hero Globe.
+ * Sparse 6-spine national macro skeleton for the Hero 3D Earth Globe
+ * (avoids line overcrowding while spotlighting the 京广 × 陆桥 Central Plains crosshair at 郑州).
+ */
+export const HERO_MACRO_CORRIDORS = [
+  { name: "京广主脊", accent: true, pts: route(["北京", "石家庄", "郑州", "武汉", "长沙", "广州", "香港"]) },
+  { name: "陆桥横轴", accent: true, pts: route(["连云港", "徐州", "郑州", "西安", "兰州", "西宁", "嘉峪关", "哈密", "乌鲁木齐"]) },
+  { name: "京沪主脊", accent: false, pts: route(["北京", "济南", "徐州", "南京", "上海"]) },
+  { name: "京哈主脊", accent: false, pts: route(["哈尔滨", "长春", "沈阳", "秦皇岛", "北京"]) },
+  { name: "沿江横轴", accent: false, pts: route(["上海", "南京", "合肥", "武汉", "重庆", "成都"]) },
+  { name: "沪昆横轴", accent: false, pts: route(["上海", "杭州", "南昌", "长沙", "贵阳", "昆明"]) },
+];
+
+/**
+ * Primary landmark hubs labeled with generous spacing on the Hero 3D Globe.
  */
 export const HERO_HUBS = [
-  { name: "北京", coord: CITY["北京"], dx: 8, dy: -6 },
-  { name: "上海", coord: CITY["上海"], dx: 8, dy: 3 },
-  { name: "广州", coord: CITY["广州"], dx: 8, dy: 5 },
-  { name: "郑州", coord: CITY["郑州"], dx: 8, dy: -5 },
-  { name: "武汉", coord: CITY["武汉"], dx: 8, dy: 4 },
-  { name: "成都", coord: CITY["成都"], dx: -30, dy: 4 },
-  { name: "西安", coord: CITY["西安"], dx: -30, dy: -5 },
-  { name: "乌鲁木齐", coord: CITY["乌鲁木齐"], dx: -18, dy: -10 },
-  { name: "哈尔滨", coord: CITY["哈尔滨"], dx: 8, dy: -4 },
+  { name: "北京", coord: CITY["北京"], dx: 9, dy: -6, accent: false },
+  { name: "上海", coord: CITY["上海"], dx: 9, dy: 4, accent: false },
+  { name: "广州", coord: CITY["广州"], dx: 9, dy: 6, accent: false },
+  { name: "郑州", coord: CITY["郑州"], dx: 9, dy: -6, accent: true },
+  { name: "成都", coord: CITY["成都"], dx: -34, dy: 4, accent: false },
+  { name: "乌鲁木齐", coord: CITY["乌鲁木齐"], dx: -22, dy: -11, accent: false },
+  { name: "哈尔滨", coord: CITY["哈尔滨"], dx: 9, dy: -4, accent: false },
 ];
 
 /**

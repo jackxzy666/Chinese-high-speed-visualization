@@ -292,6 +292,7 @@ export function initTrainShowcase() {
   const ui = {
     stage: section.querySelector(".train-sticky"),
     phaseTag: document.getElementById("trainPhaseTag"),
+    phaseNote: document.getElementById("trainPhaseNote"),
     speedVal: document.getElementById("trainSpeedVal"),
     explodeVal: document.getElementById("trainExplodeVal"),
     progressFill: document.getElementById("trainProgressFill"),
@@ -662,20 +663,25 @@ export function initTrainShowcase() {
     const p = state.scrollP;
     let phaseKey = "arrive";
     let phaseLabel = "01 // 高速进站";
+    let phaseNote = "350 KM/H 达速进站 · 流线车头气动减阻 −12%";
     if (state.explodeManual === 1 || (state.explodeManual === null && p >= 0.78)) {
       phaseKey = "inspect";
       phaseLabel = "04 // 悬停测控";
+      phaseNote = "悬停实体部件读取参数 · 拖拽画布可自由环视";
     } else if (state.explodeManual === null && p >= 0.50) {
       phaseKey = "explode";
       phaseLabel = "03 // 全系拆解";
+      phaseNote = "7 大子系统分层展开 · 8 编组 4M4T / 10,140 KW";
     } else if (state.explodeManual === null && p >= 0.28) {
       phaseKey = "reveal";
       phaseLabel = "02 // 车体透视";
+      phaseNote = "车顶导流与受电弓开启 · 双冗余环控 ≤ 65 dB(A)";
     }
 
     if (force || phaseKey !== lastHudPhase) {
       lastHudPhase = phaseKey;
       if (ui.phaseTag) ui.phaseTag.textContent = phaseLabel;
+      if (ui.phaseNote) ui.phaseNote.textContent = phaseNote;
       ui.stepDots.forEach((el) => {
         el.classList.toggle("active", el.dataset.trainStep === phaseKey);
       });

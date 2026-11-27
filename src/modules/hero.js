@@ -1,15 +1,44 @@
 import {
   ASIA_CONTEXT_POLYGONS,
   HERO_HUBS,
-  HSR_CORRIDORS,
+  HERO_MACRO_CORRIDORS,
 } from "../data/corridors.js";
 
 const DEG = Math.PI / 180;
 
-const OUTER_RING_TEXT =
+const OUTER_RING_PHRASE =
   "京沪 1,318 KM · 京广 2,298 KM · 沪昆 2,252 KM · 兰新 1,776 KM · 沿江 2,100 KM · 八纵八横国家骨干路网 · ";
-const INNER_RING_TEXT =
-  "CR400AF 复兴号 · 350 KM/H · 4.8万 KM 营业里程 · 284 通达城市 · 平均时空压缩 −59% · 四小时交通圈 · ";
+const INNER_RING_PHRASE =
+  "CR400AF 复兴号 · 350 KM/H · 4.8万 KM 营业里程 · 284 通达城市 · 郑州中原「米」字枢纽 · 四小时交通圈 · ";
+
+/**
+ * Build proportionally spaced angular tokens around a full 2π circle
+ * so CJK glyphs and ASCII digits have clean luxury aerospace tracking.
+ */
+function buildRingTokens(phrase, repeats = 3) {
+  const full = phrase.repeat(repeats);
+  const chars = Array.from(full);
+  const weights = chars.map((ch) => {
+    if (ch === " ") return 0.62;
+    if (ch === "·") return 0.86;
+    if (ch.charCodeAt(0) > 0x2e7f) return 1.56;
+    return 0.92;
+  });
+  const totalW = weights.reduce((a, b) => a + b, 0);
+  const tokens = [];
+  let acc = 0;
+  for (let i = 0; i < chars.length; i++) {
+    const mid = acc + weights[i] * 0.5;
+    if (chars[i] !== " ") {
+      tokens.push({
+        ch: chars[i],
+        angle: (mid / totalW) * Math.PI * 2,
+      });
+    }
+    acc += weights[i];
+  }
+  return tokens;
+}
 
 /**
  * Extract rings from MNR standard China GeoJSON once.
@@ -54,16 +83,13 @@ function subdivideCorridor(pts, maxStepDeg = 1.4) {
 
 /**
  * Compute 3D point on a tilted orbital ring around the sphere center.
- * pitch: tilts ring plane forward/back so front arc passes below China & back arc behind north rim.
- * roll: tilts ring axis left/right in screen space (creating crossing dual orbital bands).
+ * theta in (0, π) has z0 > 0 (front half); decreasing theta moves LEFT → RIGHT.
  */
 function ringPoint3D(theta, r, pitchRad, rollRad) {
   const x0 = r * Math.cos(theta);
-  const z0 = r * Math.sin(theta); // +z is toward viewer (in front of Earth)
-  // Tilt around X by pitchRad
+  const z0 = r * Math.sin(theta);
   const y1 = -z0 * Math.sin(pitchRad);
   const z1 = z0 * Math.cos(pitchRad);
-  // Roll around Z by rollRad
   const cosR = Math.cos(rollRad);
   const sinR = Math.sin(rollRad);
   const x2 = x0 * cosR - y1 * sinR;
@@ -72,8 +98,8 @@ function ringPoint3D(theta, r, pitchRad, rollRad) {
 }
 
 /**
- * Act 1: True 3D Orthographic Spherical Earth Globe centered on China
- * with Depth-Sorted Twin Counter-Rotating Orbital Text Rings (双线并行 / 八纵八横星轨).
+ * Act 1: Monumental Rising-Horizon 3D Orthographic Earth Globe centered on China
+ * with 6 Sparse Iconic HSR Spines & Left-to-Right Twin Counter-Rotating 3D Orbital Rings.
  */
 export function initHero(data, chinaGeo) {
   const canvas = document.getElementById("heroCanvas");
@@ -82,7 +108,7 @@ export function initHero(data, chinaGeo) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const { landRings, dashRings } = parseChinaGeo(chinaGeo);
-  const smoothCorridors = HSR_CORRIDORS.map((c) => ({
+  const macroSpines = HERO_MACRO_CORRIDORS.map((c) => ({
     ...c,
     dense: subdivideCorridor(c.pts, 1.35),
   }));
@@ -90,66 +116,81 @@ export function initHero(data, chinaGeo) {
     subdivideCorridor(poly, 3.0)
   );
 
-  const majorCities = (data.C || [])
-    .filter((c) => c.lvl === "直辖市" || c.lvl === "省会")
-    .map((c) => [c.x, c.yy]);
-
-  const primaryCorridors = smoothCorridors.filter((c) => c.tier === "primary");
-  const packets = Array.from({ length: 24 }, (_, i) => {
-    const corridor = primaryCorridors[i % primaryCorridors.length];
+  // Sparse, luminous light packets gliding smoothly along the 6 macro spines
+  const packets = Array.from({ length: 10 }, (_, i) => {
+    const corridor = macroSpines[i % macroSpines.length];
     return {
       corridor,
-      t: (i * 0.37) % 1,
-      speed: 0.0017 + (i % 5) * 0.0004,
+      t: (i * 0.41) % 1,
+      speed: 0.0014 + (i % 4) * 0.00032,
       dir: i % 2 === 0 ? 1 : -1,
-      amber: i % 3 === 0,
+      amber: Boolean(corridor.accent),
     };
   });
 
-  // Twin counter-rotating 3D orbital text rings
+  // Twin counter-rotating 3D orbital text rings framing China ABOVE & BELOW without crossing it
   const orbitalRings = [
     {
-      chars: Array.from(OUTER_RING_TEXT),
-      radiusScale: 1.24,
-      pitch: 24 * DEG,
-      roll: -12 * DEG,
-      phase: 0.4,
-      speed: 0.0011, // Counter-clockwise
-      color: [176, 236, 224], // Frost-Mint (spatial corridors)
+      tokens: buildRingTokens(OUTER_RING_PHRASE, 3),
+      radiusScale: 1.15,
+      pitch: 33 * DEG, // Front arc arches gracefully ABOVE Northern China
+      roll: -5.2 * DEG,
+      phase: 2.1,
+      speed: 0.00072, // Drifts right→left like an orbital ticker while reading cleanly LEFT→RIGHT
+      color: [176, 236, 224],
       trackColor: "rgba(122, 216, 197, 0.22)",
-      fontSize: 10.5,
+      fontSize: 11.2,
     },
     {
-      chars: Array.from(INNER_RING_TEXT),
-      radiusScale: 1.12,
-      pitch: 28 * DEG,
-      roll: 11 * DEG,
-      phase: 2.1,
-      speed: -0.0015, // Clockwise (dual-track opposing flow!)
-      color: [244, 174, 96], // Orbital Amber (speed & compression telemetry)
-      trackColor: "rgba(229, 141, 53, 0.20)",
-      fontSize: 10.0,
+      tokens: buildRingTokens(INNER_RING_PHRASE, 3),
+      radiusScale: 1.10,
+      pitch: -11.5 * DEG, // Front arc sweeps cleanly BELOW Southern China
+      roll: 4.8 * DEG,
+      phase: 0.7,
+      speed: -0.00088, // Counter-rotating opposing flow (双线对开)
+      color: [244, 174, 96],
+      trackColor: "rgba(229, 141, 53, 0.22)",
+      fontSize: 10.6,
     },
   ];
 
-  // Center China clearly on the illuminated face of the Earth sphere
-  const BASE_LON = 105.0;
-  const BASE_LAT = 30.5;
+  // Center China prominently across the upper-center dome of the giant rising planet
+  const BASE_LON = 104.6;
+  const BASE_LAT = 22.0;
   let curLon = BASE_LON;
   let curLat = BASE_LAT;
   let tgtLon = BASE_LON;
   let tgtLat = BASE_LAT;
+  let heroScrollP = 0;
+  let heroScrollCurrent = 0;
+  let pulsePhase = 0;
 
   let width = 0;
   let height = 0;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   let cx = 0;
   let cy = 0;
-  let radius = 240;
+  let radius = 480;
   let rafId = null;
   let visible = true;
 
-  // Offscreen cache for static Earth sphere + China map + corridors
+  const heroSection = document.getElementById("hero");
+  const heroSticky = heroSection?.querySelector(".hero-sticky");
+  const heroMonument = heroSection?.querySelector(".hero-monument");
+  const heroFooter = heroSection?.querySelector(".hero-footer");
+
+  function updateHeroScroll() {
+    if (reducedMotion || !heroSection || !heroSticky) {
+      heroScrollP = 0;
+      return;
+    }
+    const rect = heroSection.getBoundingClientRect();
+    const scrollable = Math.max(1, heroSection.offsetHeight - heroSticky.offsetHeight);
+    heroScrollP = Math.max(0, Math.min(1, -rect.top / scrollable));
+  }
+  window.addEventListener("scroll", updateHeroScroll, { passive: true });
+
+  // Offscreen cache for static monumental Earth sphere + China + 6 sparse macro spines
   const globeCache = document.createElement("canvas");
   const gctx = globeCache.getContext("2d");
   let cachedLon = NaN;
@@ -217,54 +258,54 @@ export function initHero(data, chinaGeo) {
     gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     gctx.clearRect(0, 0, width, height);
 
-    // 1. Atmospheric outer scattering glow concentrated around northern horizon
+    // 1. Atmospheric Rayleigh scattering halo rising around northern horizon
     gctx.save();
     const outerGlow = gctx.createRadialGradient(
       cx,
-      cy - radius * 0.34,
+      cy - radius * 0.36,
       radius * 0.72,
       cx,
       cy,
-      radius * 1.24
+      radius * 1.22
     );
-    outerGlow.addColorStop(0, "rgba(176, 232, 222, 0.22)");
-    outerGlow.addColorStop(0.52, "rgba(86, 152, 146, 0.07)");
+    outerGlow.addColorStop(0, "rgba(176, 232, 222, 0.24)");
+    outerGlow.addColorStop(0.5, "rgba(82, 148, 142, 0.07)");
     outerGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
     gctx.fillStyle = outerGlow;
     gctx.beginPath();
-    gctx.arc(cx, cy, radius * 1.24, 0, Math.PI * 2);
+    gctx.arc(cx, cy, radius * 1.22, 0, Math.PI * 2);
     gctx.fill();
     gctx.restore();
 
-    // 2. Clip inside TRUE circular Earth sphere
+    // 2. Clip inside TRUE circular monumental Earth sphere
     gctx.save();
     gctx.beginPath();
     gctx.arc(cx, cy, radius, 0, Math.PI * 2);
     gctx.clip();
 
-    // Pitch-black night-ocean spherical volume shading
+    // Pitch-black night-ocean spherical shading
     const sphereGrad = gctx.createRadialGradient(
-      cx - radius * 0.14,
-      cy - radius * 0.62,
+      cx - radius * 0.12,
+      cy - radius * 0.64,
       radius * 0.08,
       cx,
       cy,
       radius * 1.06
     );
-    sphereGrad.addColorStop(0, "#0c191c");
-    sphereGrad.addColorStop(0.36, "#040a0c");
-    sphereGrad.addColorStop(0.76, "#010304");
+    sphereGrad.addColorStop(0, "#0b181b");
+    sphereGrad.addColorStop(0.35, "#03080a");
+    sphereGrad.addColorStop(0.75, "#010203");
     sphereGrad.addColorStop(1, "#000000");
     gctx.fillStyle = sphereGrad;
     gctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
 
-    // 3. Spherical latitude/longitude graticule
-    gctx.strokeStyle = "rgba(196, 230, 224, 0.065)";
-    gctx.lineWidth = 0.75;
+    // 3. Whisper-thin spherical graticule
+    gctx.strokeStyle = "rgba(196, 230, 224, 0.048)";
+    gctx.lineWidth = 0.7;
     for (let lon = 15; lon <= 195; lon += 15) {
       gctx.beginPath();
       let started = false;
-      for (let lat = -60; lat <= 80; lat += 3) {
+      for (let lat = -45; lat <= 80; lat += 3) {
         const [x, y, z] = projectSphere(lon, lat, lon0, lat0);
         if (z > 0) {
           if (!started) {
@@ -279,7 +320,7 @@ export function initHero(data, chinaGeo) {
       }
       gctx.stroke();
     }
-    for (let lat = -30; lat <= 75; lat += 15) {
+    for (let lat = -15; lat <= 75; lat += 15) {
       gctx.beginPath();
       let started = false;
       for (let lon = 15; lon <= 195; lon += 3) {
@@ -299,9 +340,9 @@ export function initHero(data, chinaGeo) {
     }
 
     // 4. Full-hemisphere Eurasia & Indo-Pacific continental context
-    gctx.fillStyle = "rgba(15, 28, 32, 0.58)";
-    gctx.strokeStyle = "rgba(148, 192, 186, 0.16)";
-    gctx.lineWidth = 0.7;
+    gctx.fillStyle = "rgba(11, 22, 26, 0.62)";
+    gctx.strokeStyle = "rgba(148, 192, 186, 0.12)";
+    gctx.lineWidth = 0.65;
     for (const poly of smoothContextPolys) {
       gctx.beginPath();
       traceSphereRing(gctx, poly, lon0, lat0, true);
@@ -309,10 +350,10 @@ export function initHero(data, chinaGeo) {
       gctx.stroke();
     }
 
-    // 5. MNR Standard China Territory (china.json projected cleanly onto 3D sphere)
-    gctx.fillStyle = "rgba(22, 46, 52, 0.90)";
-    gctx.strokeStyle = "rgba(146, 198, 190, 0.22)";
-    gctx.lineWidth = 0.65;
+    // 5. MNR Standard China Territory — clean luminous landmass, delicate internal boundaries (zero clutter!)
+    gctx.fillStyle = "rgba(19, 44, 50, 0.90)";
+    gctx.strokeStyle = "rgba(164, 224, 214, 0.18)";
+    gctx.lineWidth = 0.72;
     for (const ring of landRings) {
       gctx.beginPath();
       traceSphereRing(gctx, ring, lon0, lat0, true);
@@ -320,18 +361,8 @@ export function initHero(data, chinaGeo) {
       gctx.stroke();
     }
 
-    // Luminous China national border
-    gctx.strokeStyle = "rgba(208, 246, 238, 0.58)";
-    gctx.lineWidth = 1.05;
-    for (const ring of landRings) {
-      if (ring.length < 18) continue;
-      gctx.beginPath();
-      traceSphereRing(gctx, ring, lon0, lat0, false);
-      gctx.stroke();
-    }
-
     // South China Sea nine-dash line
-    gctx.strokeStyle = "rgba(196, 236, 228, 0.44)";
+    gctx.strokeStyle = "rgba(196, 236, 228, 0.38)";
     gctx.lineWidth = 0.9;
     for (const ring of dashRings) {
       gctx.beginPath();
@@ -339,10 +370,10 @@ export function initHero(data, chinaGeo) {
       gctx.stroke();
     }
 
-    // 6. Clean "八纵八横" China High-Speed Rail corridors
+    // 6. ONLY 6 Sparse Iconic National HSR Macro Spines (clean geometric breathing room!)
     gctx.lineCap = "round";
     gctx.lineJoin = "round";
-    for (const c of smoothCorridors) {
+    for (const c of macroSpines) {
       gctx.beginPath();
       let started = false;
       for (const [lon, lat] of c.dense) {
@@ -358,69 +389,77 @@ export function initHero(data, chinaGeo) {
           started = false;
         }
       }
-      if (c.tier === "primary") {
-        gctx.strokeStyle = "rgba(122, 216, 197, 0.24)";
-        gctx.lineWidth = 3.5;
+      if (c.accent) {
+        // 京广 & 陆桥 crossing through 郑州
+        gctx.strokeStyle = "rgba(229, 141, 53, 0.24)";
+        gctx.lineWidth = 4.4;
         gctx.stroke();
-        gctx.strokeStyle = "rgba(178, 240, 228, 0.88)";
-        gctx.lineWidth = 1.35;
+        gctx.strokeStyle = "rgba(246, 184, 112, 0.92)";
+        gctx.lineWidth = 1.45;
         gctx.stroke();
       } else {
-        gctx.strokeStyle = "rgba(156, 206, 198, 0.44)";
-        gctx.lineWidth = 0.9;
+        gctx.strokeStyle = "rgba(122, 216, 197, 0.20)";
+        gctx.lineWidth = 3.8;
+        gctx.stroke();
+        gctx.strokeStyle = "rgba(176, 238, 226, 0.82)";
+        gctx.lineWidth = 1.25;
         gctx.stroke();
       }
     }
 
-    // 7. Capital city stars & landmark labels
-    for (const [lon, lat] of majorCities) {
-      const [x, y, z] = projectSphere(lon, lat, lon0, lat0);
-      if (z <= 0) continue;
-      gctx.beginPath();
-      gctx.arc(x, y, 1.9, 0, Math.PI * 2);
-      gctx.fillStyle = "rgba(238, 248, 245, 0.92)";
-      gctx.fill();
-    }
-
-    gctx.font = '500 9.5px "Space Grotesk", -apple-system, "PingFang SC", sans-serif';
+    // 7. 7 Cleanly Spaced Landmark Hub Anchors
+    gctx.font = '500 10.5px "Space Grotesk", -apple-system, "PingFang SC", sans-serif';
     for (const hub of HERO_HUBS) {
       const [x, y, z] = projectSphere(hub.coord[0], hub.coord[1], lon0, lat0);
       if (z <= 0.1) continue;
+      if (hub.accent) {
+        gctx.beginPath();
+        gctx.arc(x, y, 7.5, 0, Math.PI * 2);
+        gctx.fillStyle = "rgba(244, 174, 96, 0.22)";
+        gctx.fill();
+      }
       gctx.beginPath();
-      gctx.arc(x, y, 2.5, 0, Math.PI * 2);
-      gctx.fillStyle = hub.name === "北京" ? "#F4AE60" : "#E6F2EF";
+      gctx.arc(x, y, hub.accent ? 3.4 : 2.6, 0, Math.PI * 2);
+      gctx.fillStyle = hub.accent ? "#F4AE60" : "#E6F2EF";
       gctx.fill();
-      gctx.fillStyle = "rgba(222, 240, 236, 0.80)";
+      gctx.fillStyle = hub.accent ? "rgba(255, 222, 178, 0.96)" : "rgba(222, 240, 236, 0.84)";
       gctx.fillText(hub.name, x + hub.dx, y + hub.dy);
     }
 
-    // 8. Inner atmospheric limb rim shading
+    // 8. Inner atmospheric limb rim shading + dark southern fade
     const innerRim = gctx.createRadialGradient(
       cx,
-      cy + radius * 0.12,
+      cy + radius * 0.14,
       radius * 0.72,
       cx,
       cy,
       radius
     );
     innerRim.addColorStop(0, "rgba(0, 0, 0, 0)");
-    innerRim.addColorStop(0.82, "rgba(2, 6, 8, 0.26)");
-    innerRim.addColorStop(0.95, "rgba(168, 224, 214, 0.18)");
-    innerRim.addColorStop(1, "rgba(226, 246, 241, 0.56)");
+    innerRim.addColorStop(0.84, "rgba(1, 5, 7, 0.28)");
+    innerRim.addColorStop(0.96, "rgba(168, 224, 214, 0.20)");
+    innerRim.addColorStop(1, "rgba(232, 250, 245, 0.62)");
     gctx.fillStyle = innerRim;
     gctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+    // Subtle pitch-black bottom vignette blending planet base seamlessly into footer
+    const bottomFade = gctx.createLinearGradient(0, height * 0.76, 0, height);
+    bottomFade.addColorStop(0, "rgba(0, 0, 0, 0)");
+    bottomFade.addColorStop(1, "rgba(0, 0, 0, 0.86)");
+    gctx.fillStyle = bottomFade;
+    gctx.fillRect(0, height * 0.76, width, height * 0.24);
 
     gctx.restore(); // End sphere clip
 
     // 9. Crisp sunlit northern planetary horizon arc
     gctx.save();
-    const arcGrad = gctx.createLinearGradient(cx, cy - radius, cx, cy + radius * 0.45);
-    arcGrad.addColorStop(0, "rgba(236, 250, 246, 0.82)");
-    arcGrad.addColorStop(0.36, "rgba(122, 216, 197, 0.30)");
-    arcGrad.addColorStop(0.8, "rgba(122, 216, 197, 0.05)");
+    const arcGrad = gctx.createLinearGradient(cx, cy - radius, cx, cy + radius * 0.38);
+    arcGrad.addColorStop(0, "rgba(240, 252, 248, 0.88)");
+    arcGrad.addColorStop(0.32, "rgba(122, 216, 197, 0.34)");
+    arcGrad.addColorStop(0.75, "rgba(122, 216, 197, 0.04)");
     arcGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
     gctx.strokeStyle = arcGrad;
-    gctx.lineWidth = 1.6;
+    gctx.lineWidth = 1.75;
     gctx.beginPath();
     gctx.arc(cx, cy, radius, 0, Math.PI * 2);
     gctx.stroke();
@@ -428,17 +467,17 @@ export function initHero(data, chinaGeo) {
   }
 
   /**
-   * Draw either the back half (z < 0, occluded behind Earth) or front half (z >= 0, passing in front)
-   * of our twin counter-rotating 3D orbital text rings.
+   * Draw back half (z < 0, behind Earth) or front half (z >= 0, sweeping left-to-right in front)
+   * of the twin counter-rotating 3D orbital text rings.
    */
-  function drawOrbitalTextRings(frontPass) {
-    if (radius < 120) return;
+  function drawOrbitalTextRings(frontPass, ringSpread = 1, ringAlphaMul = 1) {
+    if (radius < 150 || ringAlphaMul <= 0.01) return;
 
     for (const ring of orbitalRings) {
-      const r = radius * ring.radiusScale;
-      const steps = 110;
+      const r = radius * ring.radiusScale * ringSpread;
+      const steps = 120;
 
-      // 1) Hairline 3D orbital track arc (back or front half)
+      // 1) Hairline 3D orbital track arc
       ctx.save();
       ctx.beginPath();
       let drawing = false;
@@ -458,53 +497,46 @@ export function initHero(data, chinaGeo) {
         }
       }
       ctx.strokeStyle = ring.trackColor;
-      ctx.globalAlpha = frontPass ? 0.9 : 0.34;
-      ctx.lineWidth = frontPass ? 0.9 : 0.65;
+      ctx.globalAlpha = (frontPass ? 0.86 : 0.28) * ringAlphaMul;
+      ctx.lineWidth = frontPass ? 0.95 : 0.65;
       ctx.stroke();
       ctx.restore();
 
-      // 2) Individually tangent-aligned 3D orbiting characters
-      const chars = ring.chars;
-      const count = chars.length;
+      // 2) Individually tangent-aligned Left-to-Right 3D orbiting glyphs
       const [cr, cg, cb] = ring.color;
-
       ctx.save();
       ctx.font = `500 ${ring.fontSize}px "JetBrains Mono", "Space Grotesk", "PingFang SC", monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      for (let i = 0; i < count; i++) {
-        const ch = chars[i];
-        if (ch === " ") continue;
-        // Distribute text smoothly around full 2π ring
-        const theta = (i / count) * Math.PI * 2 + ring.phase;
+      for (const tok of ring.tokens) {
+        // Subtract tok.angle so increasing index sweeps LEFT → RIGHT on the z > 0 front arc!
+        const theta = ring.phase - tok.angle;
         const [x, y, z] = ringPoint3D(theta, r, ring.pitch, ring.roll);
         const inPass = frontPass ? z >= 0 : z < 0;
         if (!inPass) continue;
 
-        // Tangent direction in screen space for authentic curved ring typography
-        const [xn, yn] = ringPoint3D(theta + 0.02, r, ring.pitch, ring.roll);
+        // Tangent along reading direction (decreasing theta moves +x across front arc)
+        const [xn, yn] = ringPoint3D(theta - 0.018, r, ring.pitch, ring.roll);
         let angle = Math.atan2(yn - y, xn - x);
-        // Keep characters upright on front pass (readable left-to-right across the foreground!)
         if (angle > Math.PI * 0.5 || angle < -Math.PI * 0.5) {
           angle += Math.PI;
         }
 
-        // Depth normalization: +1 closest front, -1 farthest back
         const depthNorm = z / r;
-        // Perspective foreshortening near the left/right edges of the ellipse
-        const edgeCos = Math.max(0.28, Math.abs(Math.sin(theta)));
-        const scale = 0.84 + (depthNorm + 1) * 0.13;
-        const alpha = frontPass
-          ? 0.26 + Math.pow(Math.max(0, depthNorm), 0.65) * 0.66
-          : 0.07 + Math.max(0, 1 + depthNorm) * 0.15;
+        const edgeCos = Math.max(0.26, Math.abs(Math.sin(theta)));
+        const scale = 0.86 + (depthNorm + 1) * 0.12;
+        const alpha =
+          (frontPass
+            ? 0.22 + Math.pow(Math.max(0, depthNorm), 0.62) * 0.72
+            : 0.06 + Math.max(0, 1 + depthNorm) * 0.14) * ringAlphaMul;
 
         ctx.save();
         ctx.translate(cx + x, cy + y);
         ctx.rotate(angle);
-        ctx.scale(scale * (0.45 + 0.55 * edgeCos), scale);
+        ctx.scale(scale * (0.48 + 0.52 * edgeCos), scale);
         ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${alpha.toFixed(3)})`;
-        ctx.fillText(ch, 0, 0);
+        ctx.fillText(tok.ch, 0, 0);
         ctx.restore();
       }
       ctx.restore();
@@ -520,10 +552,10 @@ export function initHero(data, chinaGeo) {
     canvas.height = Math.max(1, Math.floor(height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Balanced circular Earth sphere leaving full room for twin 1.24R 3D orbiting text rings
+    // Monumental Behance Orbital Systems planetary scale rising from the hero horizon!
     cx = width * 0.5;
-    cy = height * 0.54;
-    radius = Math.min(width * 0.34, height * 0.45);
+    cy = height * 0.76;
+    radius = Math.min(width * 0.39, height * 0.56);
     cachedW = 0;
     draw(false);
   }
@@ -542,28 +574,65 @@ export function initHero(data, chinaGeo) {
 
   function draw(advance) {
     if (advance && !reducedMotion) {
-      curLon += (tgtLon - curLon) * 0.06;
-      curLat += (tgtLat - curLat) * 0.06;
+      curLon += (tgtLon - curLon) * 0.055;
+      curLat += (tgtLat - curLat) * 0.055;
+      heroScrollCurrent += (heroScrollP - heroScrollCurrent) * 0.10;
+      pulsePhase += 0.02;
       for (const ring of orbitalRings) {
         ring.phase = (ring.phase + ring.speed + Math.PI * 2) % (Math.PI * 2);
       }
     }
 
+    // Sticky Scroll Zoom-In: dives smoothly into China while dispersing twin orbital rings
+    const zoom = 1 + heroScrollCurrent * 0.32;
+    const ringSpread = 1 + heroScrollCurrent * 0.36;
+    const ringAlphaMul = Math.max(0, 1 - heroScrollCurrent * 1.45);
+    const globeAlpha = Math.max(0.24, 1 - Math.max(0, heroScrollCurrent - 0.65) * 2.1);
+
+    if (!reducedMotion && heroMonument) {
+      const mOp = Math.max(0, 1 - heroScrollCurrent * 1.35);
+      heroMonument.style.opacity = mOp.toFixed(3);
+      heroMonument.style.transform = `translate3d(0, ${(-heroScrollCurrent * 36).toFixed(1)}px, 0)`;
+    }
+    if (!reducedMotion && heroFooter) {
+      const fOp = Math.max(0, 1 - heroScrollCurrent * 1.5);
+      heroFooter.style.opacity = fOp.toFixed(3);
+      heroFooter.style.transform = `translate3d(0, ${(heroScrollCurrent * 24).toFixed(1)}px, 0)`;
+    }
+
     renderStaticGlobe(curLon, curLat);
     ctx.clearRect(0, 0, width, height);
 
-    // Pass 1: Back halves of twin 3D orbital text rings (passing BEHIND Planet Earth)
-    drawOrbitalTextRings(false);
+    ctx.save();
+    ctx.globalAlpha = globeAlpha;
+    ctx.translate(cx, cy);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-cx, -cy);
 
-    // Pass 2: True 3D Earth Sphere + MNR China + 八纵八横 corridors
+    // Pass 1: Back halves of twin 3D orbital text rings (passing BEHIND Planet Earth)
+    drawOrbitalTextRings(false, ringSpread, ringAlphaMul);
+
+    // Pass 2: Monumental 3D Earth Sphere + MNR China + 6 Sparse Iconic HSR Spines
     ctx.drawImage(globeCache, 0, 0, width, height);
 
-    // Pass 3: Animated high-speed train light packets inside sphere clip
+    // Pass 3: Animated light packets + subtle Zhengzhou Central Plains breathing pulse
     if (!reducedMotion) {
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.clip();
+
+      // Subtle breathing amber ripple at Zhengzhou crosshair
+      const [zzx, zzy, zzz] = projectSphere(113.62, 34.75, curLon, curLat);
+      if (zzz > 0.1) {
+        const ripR = 5 + ((pulsePhase * 12) % 18);
+        const ripOp = (1 - (ripR - 5) / 18) * 0.52;
+        ctx.beginPath();
+        ctx.arc(zzx, zzy, ripR, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(244, 174, 96, ${ripOp.toFixed(3)})`;
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      }
 
       for (const pk of packets) {
         if (advance) {
@@ -582,61 +651,62 @@ export function initHero(data, chinaGeo) {
 
         const [lonTail, latTail] = sampleCorridor(
           pk.corridor.dense,
-          pk.t - pk.dir * 0.045
+          pk.t - pk.dir * 0.055
         );
         const [tx, ty] = projectSphere(lonTail, latTail, curLon, curLat);
         const trailGrad = ctx.createLinearGradient(x, y, tx, ty);
         if (pk.amber) {
-          trailGrad.addColorStop(0, "rgba(255, 224, 174, 0.92)");
+          trailGrad.addColorStop(0, "rgba(255, 224, 174, 0.94)");
           trailGrad.addColorStop(1, "rgba(229, 141, 53, 0)");
         } else {
-          trailGrad.addColorStop(0, "rgba(232, 252, 248, 0.88)");
+          trailGrad.addColorStop(0, "rgba(232, 252, 248, 0.90)");
           trailGrad.addColorStop(1, "rgba(122, 216, 197, 0)");
         }
         ctx.strokeStyle = trailGrad;
-        ctx.lineWidth = 2.0;
+        ctx.lineWidth = 2.1;
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(tx, ty);
         ctx.stroke();
 
-        const headGrad = ctx.createRadialGradient(x, y, 0, x, y, 5.2);
+        const headGrad = ctx.createRadialGradient(x, y, 0, x, y, 5.4);
         if (pk.amber) {
           headGrad.addColorStop(0, "rgba(255, 236, 200, 0.98)");
-          headGrad.addColorStop(0.45, "rgba(229, 141, 53, 0.52)");
+          headGrad.addColorStop(0.45, "rgba(229, 141, 53, 0.50)");
           headGrad.addColorStop(1, "rgba(229, 141, 53, 0)");
         } else {
           headGrad.addColorStop(0, "rgba(244, 254, 252, 0.96)");
-          headGrad.addColorStop(0.45, "rgba(122, 216, 197, 0.48)");
+          headGrad.addColorStop(0.45, "rgba(122, 216, 197, 0.45)");
           headGrad.addColorStop(1, "rgba(122, 216, 197, 0)");
         }
         ctx.fillStyle = headGrad;
         ctx.beginPath();
-        ctx.arc(x, y, 5.2, 0, Math.PI * 2);
+        ctx.arc(x, y, 5.4, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    // Pass 4: Front halves of twin 3D orbital text rings (sweeping cleanly IN FRONT of Earth's southern rim)
-    drawOrbitalTextRings(true);
+    // Pass 4: Front halves of twin 3D orbital text rings (sweeping cleanly ABOVE & BELOW China)
+    drawOrbitalTextRings(true, ringSpread, ringAlphaMul);
+
+    ctx.restore();
   }
 
   // Gentle 3D globe tilt on pointer move over hero
-  const heroSec = document.getElementById("hero");
-  if (heroSec && !reducedMotion) {
-    heroSec.addEventListener(
+  if (heroSection && !reducedMotion) {
+    heroSection.addEventListener(
       "pointermove",
       (e) => {
-        const rect = heroSec.getBoundingClientRect();
+        const rect = heroSection.getBoundingClientRect();
         const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
         const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-        tgtLon = BASE_LON + nx * 9.0;
-        tgtLat = BASE_LAT - ny * 5.5;
+        tgtLon = BASE_LON + nx * 8.0;
+        tgtLat = BASE_LAT - ny * 4.5;
       },
       { passive: true }
     );
-    heroSec.addEventListener("pointerleave", () => {
+    heroSection.addEventListener("pointerleave", () => {
       tgtLon = BASE_LON;
       tgtLat = BASE_LAT;
     });
@@ -658,9 +728,9 @@ export function initHero(data, chinaGeo) {
         rafId = null;
       }
     },
-    { threshold: 0.05 }
+    { threshold: 0.02 }
   );
-  obs.observe(canvas);
+  obs.observe(heroSection || canvas);
 
   window.addEventListener("resize", resize);
   resize();
