@@ -1,0 +1,716 @@
+/* ================= Container ================= */
+.container {
+  width: min(1440px, 100% - 64px);
+  margin-inline: auto;
+}
+
+/* ================= Floating Minimal Topbar ================= */
+.topbar {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: var(--nav-h);
+  z-index: 120;
+  background: rgba(3, 5, 6, 0.36);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  border-bottom: 1px solid rgba(226, 240, 236, 0.06);
+  transition: background-color 0.35s var(--ease-expo), border-color 0.35s var(--ease-expo);
+}
+
+.topbar.scrolled {
+  background: rgba(3, 5, 6, 0.86);
+  border-bottom-color: var(--line-default);
+}
+
+.topbar-inner {
+  width: min(1520px, 100% - 48px);
+  height: 100%;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--ink-primary);
+}
+
+.brand-beacon {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 12px var(--mint);
+}
+
+.brand-code {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin-inline: auto;
+}
+
+.nav a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--ink-secondary);
+  text-decoration: none;
+  position: relative;
+  padding: 6px 0;
+  transition: color 0.2s var(--ease-expo);
+}
+
+.nav a .nav-idx {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.nav a:hover,
+.nav a.active {
+  color: var(--ink-primary);
+}
+
+.nav a.active .nav-idx {
+  color: var(--amber-bright);
+}
+
+.nav a.active::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -1px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--amber-bright), transparent);
+}
+
+.scroll-progress {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 1px;
+  background: transparent;
+}
+
+.scroll-progress i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--mint), var(--amber-bright));
+  box-shadow: 0 0 8px rgba(229, 141, 53, 0.55);
+}
+
+/* ================= ACT 1: 全幅轨道日蚀首屏 ================= */
+.act-hero {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: calc(var(--nav-h) + 34px) 32px 34px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-subtle);
+  scroll-margin-top: 0;
+}
+
+.hero-atmosphere {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(64% 48% at 50% 60%, rgba(182, 224, 214, 0.14) 0%, rgba(62, 92, 88, 0.08) 42%, transparent 72%),
+    radial-gradient(36% 30% at 72% 46%, rgba(229, 141, 53, 0.08) 0%, transparent 65%);
+  pointer-events: none;
+}
+
+.hero-monument {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  will-change: transform;
+}
+
+.monument-en {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(46px, 10.6vw, 168px);
+  line-height: 0.9;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+  background: linear-gradient(180deg, #ffffff 8%, #b9ccc8 54%, #263130 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  user-select: none;
+}
+
+.monument-sub-row {
+  width: min(1440px, 100%);
+  margin: 12px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+  color: var(--ink-muted);
+}
+
+.hero-stage {
+  position: relative;
+  min-height: 440px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+}
+
+.horizon-dome {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: min(1060px, 94vw);
+  height: min(620px, 68vh);
+  transform: translate(-50%, -44%);
+  border-radius: 50%;
+  border-top: 1.5px solid rgba(226, 245, 240, 0.56);
+  background: radial-gradient(ellipse at 50% 0%, rgba(190, 228, 219, 0.15) 0%, rgba(18, 28, 28, 0.25) 38%, rgba(3, 5, 6, 0.92) 74%);
+  box-shadow:
+    0 -24px 90px -16px rgba(176, 224, 212, 0.28),
+    inset 0 28px 80px -26px rgba(212, 242, 235, 0.24);
+  pointer-events: none;
+}
+
+.orbital-reticle {
+  position: absolute;
+  width: min(590px, 76vw);
+  height: min(590px, 76vw);
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.reticle-spin {
+  transform-origin: 400px 400px;
+  animation: orbitSpin 56s linear infinite;
+}
+
+@keyframes orbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.hero-canvas {
+  position: relative;
+  z-index: 2;
+  width: min(1160px, 100%);
+  height: min(56vh, 520px);
+  pointer-events: none;
+}
+
+.hero-footer {
+  position: relative;
+  z-index: 4;
+  width: min(1440px, 100%);
+  margin-inline: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.hero-identity h1 {
+  margin: 10px 0 0;
+  font-size: clamp(24px, 2.5vw, 38px);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+.identity-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: var(--ink-secondary);
+}
+
+.beacon-sm {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 10px var(--amber);
+  animation: pulseBeacon 2.4s ease-in-out infinite;
+}
+
+@keyframes pulseBeacon {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+
+/* ================= ACT 2: ORVION 非对称宣言与 3+1 阶梯叠压 ================= */
+.act-manifesto {
+  position: relative;
+  padding: 132px 0 116px;
+  background: linear-gradient(180deg, var(--bg-void) 0%, #070b0d 50%, var(--bg-void) 100%);
+  border-bottom: 1px solid var(--line-subtle);
+  scroll-margin-top: var(--nav-h);
+}
+
+.manifesto-eyebrow {
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: var(--ink-muted);
+  margin-bottom: 40px;
+}
+
+.manifesto-thesis {
+  margin-bottom: 84px;
+}
+
+.manifesto-thesis h2 {
+  margin: 0;
+  font-size: clamp(26px, 3.6vw, 54px);
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+  color: var(--ink-primary);
+}
+
+.thesis-line {
+  display: block;
+}
+
+.thesis-line.indent {
+  padding-left: clamp(0px, 16vw, 240px);
+}
+
+.orvion-stage {
+  position: relative;
+  min-height: 440px;
+}
+
+/* Stepped 3+1 grid physically overlapping right-bottom perspective canvas */
+.orvion-backdrop {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 68%;
+  height: 310px;
+  border: 1px solid var(--line-subtle);
+  background: radial-gradient(70% 80% at 62% 55%, rgba(164, 210, 200, 0.11) 0%, rgba(6, 10, 12, 0.96) 72%);
+  overflow: hidden;
+  z-index: 1;
+}
+
+.manifesto-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.orvion-backdrop-meta {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  display: flex;
+  gap: 18px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
+
+.stepped-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.metric-stepped {
+  grid-column: 1 / 2;
+}
+
+/* ================= ACT 3: Behance 对角三浮卡星群画布 ================= */
+.act-constellation {
+  position: relative;
+  min-height: clamp(680px, 90svh, 880px);
+  padding: 96px 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line-subtle);
+  scroll-margin-top: var(--nav-h);
+  display: flex;
+  align-items: stretch;
+}
+
+.constellation-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.constellation-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(62% 60% at 52% 52%, transparent 32%, rgba(3, 5, 6, 0.78) 100%),
+    linear-gradient(180deg, rgba(3, 5, 6, 0.72) 0%, transparent 18%, transparent 82%, rgba(3, 5, 6, 0.85) 100%);
+  pointer-events: none;
+}
+
+.constellation-layer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.constellation-head h2 {
+  margin: 12px 0 0;
+  font-size: clamp(28px, 3.3vw, 48px);
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: -0.025em;
+}
+
+.float-cards-field {
+  position: relative;
+  min-height: 490px;
+  margin-top: 24px;
+}
+
+/* Staggered asymmetric diagonal placement (Behance Panel 2 DNA) */
+.float-card {
+  position: absolute;
+  width: clamp(268px, 23.5vw, 318px);
+  will-change: transform;
+}
+
+.float-card.card-a {
+  left: 0;
+  top: 146px;
+}
+
+.float-card.card-b {
+  right: 2%;
+  top: -42px;
+}
+
+.float-card.card-c {
+  right: 14%;
+  bottom: 0;
+}
+
+/* ================= ACT 4: 100vh 全幅无边界指挥舱 ================= */
+.act-command {
+  position: relative;
+  scroll-margin-top: var(--nav-h);
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.command-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(680px, calc(100svh - var(--nav-h)), 940px);
+  background: var(--bg-deep);
+  overflow: hidden;
+}
+
+.command-grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(226, 240, 236, 0.024) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(226, 240, 236, 0.024) 1px, transparent 1px);
+  background-size: 56px 56px;
+  pointer-events: none;
+}
+
+.command-horizon {
+  position: absolute;
+  left: 50%;
+  bottom: -240px;
+  width: 110vw;
+  height: 420px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 0%, rgba(164, 212, 202, 0.11) 0%, transparent 65%);
+  pointer-events: none;
+}
+
+.command-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ================= ACT 5 & 6 Standard Editorial Sections ================= */
+.act-section {
+  padding: 104px 0;
+  border-bottom: 1px solid var(--line-subtle);
+  scroll-margin-top: var(--nav-h);
+}
+
+.sec-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+}
+
+.sec-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+  color: var(--amber-bright);
+  margin-bottom: 8px;
+}
+
+.sec-header h2 {
+  margin: 0;
+  font-size: clamp(24px, 2.6vw, 36px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.sec-range {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
+
+/* Reachability Grid */
+.hub-selector-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.hub-quick-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.iso-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.44fr) minmax(300px, 0.56fr);
+  gap: 16px;
+}
+
+.iso-map-frame {
+  position: relative;
+  min-height: 580px;
+  overflow: hidden;
+}
+
+.iso-map {
+  width: 100%;
+  height: 580px;
+}
+
+.iso-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 580px;
+  overflow: hidden;
+}
+
+.chart-heat {
+  width: 100%;
+  height: 700px;
+}
+
+.chart-cover {
+  width: 100%;
+  height: 760px;
+}
+
+/* Act 6A Analytics Asymmetric Split */
+.macro-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.85fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.macro-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.phase-stack {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.bottom-analytics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.chart-lg {
+  width: 100%;
+  height: 390px;
+}
+
+.chart-pair {
+  width: 100%;
+  height: 410px;
+}
+
+/* Act 6B Full-width Ledger */
+.ledger-section {
+  border-bottom: 0;
+}
+
+.ledger-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.search-wrap {
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+/* Footer */
+.footer {
+  border-top: 1px solid var(--line-default);
+  background: #020405;
+  padding: 34px 0;
+}
+
+.footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.footer-brand,
+.footer-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.footer-logo {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--ink-primary);
+}
+
+.footer-sep {
+  color: var(--ink-dim);
+}
+
+/* ================= Responsive Breakpoints ================= */
+@media (max-width: 1120px) {
+  .container {
+    width: min(1440px, 100% - 36px);
+  }
+
+  .macro-split,
+  .bottom-analytics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .float-cards-field {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    min-height: auto;
+    margin-top: 36px;
+  }
+
+  .float-card {
+    position: static;
+    width: auto;
+  }
+}
+
+@media (max-width: 960px) {
+  .nav {
+    display: none;
+  }
+
+  .orvion-backdrop {
+    position: relative;
+    width: 100%;
+    height: 220px;
+    margin-top: 16px;
+  }
+
+  .stepped-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric-stepped {
+    grid-column: auto;
+  }
+
+  .float-cards-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .iso-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .iso-sidebar {
+    height: auto;
+  }
+
+  .command-stage {
+    height: 780px;
+  }
+}
+
+@media (max-width: 600px) {
+  .act-hero {
+    padding: calc(var(--nav-h) + 14px) 18px 24px;
+  }
+
+  .stepped-grid,
+  .phase-stack {
+    grid-template-columns: 1fr;
+  }
+}

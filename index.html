@@ -1,237 +1,640 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>中国高铁数据可视化</title>
-<meta name="description" content="中国高铁数据可视化设计项目">
-<style>
-  :root {
-    --ink: #14161a;
-    --ink-soft: #5c636e;
-    --ink-faint: #9aa1ad;
-    --rail: #1a6b9a;
-    --rail-glow: #4aa3d1;
-    --bg: #f6f7f8;
-    --line: #e3e6ea;
-  }
-
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-
-  html, body { height: 100%; }
-
-  body {
-    background: var(--bg);
-    color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
-                 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    -webkit-font-smoothing: antialiased;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    padding: 48px 24px;
-    position: relative;
-    overflow: hidden;
-  }
-
-  /* 极淡的网格底纹，暗示图表坐标系 */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    background-image:
-      linear-gradient(to right, rgba(20, 22, 26, 0.028) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(20, 22, 26, 0.028) 1px, transparent 1px);
-    background-size: 56px 56px;
-    mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 20%, transparent 78%);
-    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 20%, transparent 78%);
-    pointer-events: none;
-  }
-
-  main {
-    position: relative;
-    z-index: 1;
-    max-width: 760px;
-    width: 100%;
-    text-align: center;
-    animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(14px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  .eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--ink-faint);
-    font-weight: 600;
-    margin-bottom: 28px;
-  }
-
-  .eyebrow .dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--rail-glow);
-    box-shadow: 0 0 0 3px rgba(74, 163, 209, 0.16);
-  }
-
-  h1 {
-    font-size: clamp(30px, 6vw, 52px);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-    margin-bottom: 18px;
-  }
-
-  .en {
-    display: block;
-    font-size: clamp(13px, 2vw, 15px);
-    font-weight: 500;
-    letter-spacing: 0.06em;
-    color: var(--ink-faint);
-    margin-top: 14px;
-    text-transform: uppercase;
-  }
-
-  /* 轨道意象：一条渐变线，两端各一个节点 */
-  .track {
-    position: relative;
-    height: 2px;
-    width: min(380px, 62%);
-    margin: 40px auto;
-    background: linear-gradient(to right,
-      transparent, var(--rail) 18%, var(--rail-glow) 50%, var(--rail) 82%, transparent);
-    border-radius: 2px;
-  }
-
-  .track::before,
-  .track::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--bg);
-    border: 2px solid var(--rail);
-    transform: translateY(-50%);
-  }
-
-  .track::before { left: 0; }
-  .track::after  { right: 0; }
-
-  .lede {
-    font-size: 16px;
-    line-height: 1.85;
-    color: var(--ink-soft);
-    max-width: 30em;
-    margin: 0 auto;
-  }
-
-  .lede strong {
-    color: var(--ink);
-    font-weight: 600;
-  }
-
-  .status {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    margin-top: 40px;
-    padding: 9px 18px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: #fff;
-    font-size: 13px;
-    color: var(--ink-soft);
-    box-shadow: 0 1px 2px rgba(20, 22, 26, 0.04);
-  }
-
-  .pulse {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--rail-glow);
-    animation: pulse 2.2s ease-in-out infinite;
-  }
-
-  @keyframes pulse {
-    0%, 100% { opacity: 1;   transform: scale(1); }
-    50%      { opacity: 0.4; transform: scale(0.82); }
-  }
-
-  footer {
-    position: relative;
-    z-index: 1;
-    margin-top: 72px;
-    font-size: 12.5px;
-    color: var(--ink-faint);
-    text-align: center;
-    line-height: 1.8;
-  }
-
-  footer a {
-    color: var(--ink-soft);
-    text-decoration: none;
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 1px;
-    transition: color 0.2s, border-color 0.2s;
-  }
-
-  footer a:hover {
-    color: var(--rail);
-    border-color: var(--rail);
-  }
-
-  @media (max-width: 480px) {
-    .track { margin: 32px auto; }
-    footer { margin-top: 52px; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    main { animation: none; }
-    .pulse { animation: none; }
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>CHINA HSR // 中国高速铁路网络时空演化与可达性分析</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./src/styles/tokens.css">
+  <link rel="stylesheet" href="./src/styles/layout.css">
+  <link rel="stylesheet" href="./src/styles/components.css">
 </head>
 <body>
+  <!-- Subtle cinematic film-grain texture -->
+  <div class="grain-overlay" aria-hidden="true"></div>
 
-<main>
-  <div class="eyebrow">
-    <span class="dot"></span>
-    Data Visualization
-  </div>
+  <!-- ================= Minimal Floating Telemetry Topbar ================= -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#hero">
+        <span class="brand-beacon" aria-hidden="true"></span>
+        <span class="brand-code">CRH // ATLAS</span>
+      </a>
+      <nav class="nav" id="mainNav" aria-label="主导航">
+        <a href="#manifesto" data-sec="manifesto"><span class="nav-idx">01</span>态势</a>
+        <a href="#constellation" data-sec="constellation"><span class="nav-idx">02</span>星群</a>
+        <a href="#evolution" data-sec="evolution"><span class="nav-idx">03</span>演化</a>
+        <a href="#reachability" data-sec="reachability"><span class="nav-idx">04</span>可达</a>
+        <a href="#analytics" data-sec="analytics"><span class="nav-idx">05</span>运能</a>
+        <a href="#ledger" data-sec="ledger"><span class="nav-idx">06</span>台账</a>
+      </nav>
+      <button type="button" class="btn-ghost" id="btnMethodology" command="show-modal" commandfor="methodologyDialog">
+        数据口径
+      </button>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"><i id="scrollProgressBar"></i></div>
+  </header>
 
-  <h1>
-    中国高铁数据可视化
-    <span class="en">China High-Speed Rail</span>
-  </h1>
+  <main>
+    <!-- ================= ACT 1: 全幅轨道日蚀首屏 (ORVION × Orbital Horizon) ================= -->
+    <section class="act-hero" id="hero">
+      <div class="hero-atmosphere" aria-hidden="true"></div>
 
-  <div class="track" role="presentation"></div>
+      <!-- Full-bleed monumental chrome display title -->
+      <div class="hero-monument">
+        <div class="monument-en" aria-hidden="true">CHINA HSR</div>
+        <div class="monument-sub-row">
+          <span class="mono" data-scramble="ORBITAL RAIL TELEMETRY // 2008—2026">ORBITAL RAIL TELEMETRY // 2008—2026</span>
+          <span class="mono">357 SEGMENTS · 284 CITIES</span>
+        </div>
+      </div>
 
-  <p class="lede">
-    以数据为线索，观察中国高速铁路网络的生长轨迹。<br>
-    站点网络、里程演变与运营指标，正在整理成可交互的<strong>可视化作品</strong>。
-  </p>
+      <!-- Centerpiece: Orbital Horizon Dome + Precision SVG Reticle + Live HSR Star-Map Canvas -->
+      <div class="hero-stage" data-parallax="-0.08">
+        <div class="horizon-dome" aria-hidden="true"></div>
+        <svg class="orbital-reticle" viewBox="0 0 800 800" aria-hidden="true">
+          <defs>
+            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="rgba(224,242,237,0.42)"/>
+              <stop offset="50%" stop-color="rgba(142,174,168,0.12)"/>
+              <stop offset="100%" stop-color="rgba(229,141,53,0.34)"/>
+            </linearGradient>
+          </defs>
+          <circle cx="400" cy="400" r="356" fill="none" stroke="rgba(224,242,237,0.08)" stroke-width="1" stroke-dasharray="2 8"/>
+          <circle cx="400" cy="400" r="312" fill="none" stroke="url(#ringGrad)" stroke-width="1"/>
+          <circle cx="400" cy="400" r="248" fill="none" stroke="rgba(224,242,237,0.06)" stroke-width="1"/>
+          <g class="reticle-spin">
+            <line x1="400" y1="36" x2="400" y2="54" stroke="rgba(229,141,53,0.8)" stroke-width="1.5"/>
+            <line x1="400" y1="746" x2="400" y2="764" stroke="rgba(224,242,237,0.5)" stroke-width="1"/>
+            <line x1="36" y1="400" x2="54" y2="400" stroke="rgba(224,242,237,0.5)" stroke-width="1"/>
+            <line x1="746" y1="400" x2="764" y2="400" stroke="rgba(224,242,237,0.5)" stroke-width="1"/>
+            <polygon points="400,82 405,88 400,94 395,88" fill="#E58D35"/>
+            <polygon points="712,400 706,405 700,400 706,395" fill="#C5F0E6"/>
+          </g>
+        </svg>
+        <canvas class="hero-canvas" id="heroCanvas" aria-label="中国高速铁路 357 条区段空间拓扑动态星图"></canvas>
+      </div>
 
-  <div class="status">
-    <span class="pulse"></span>
-    部署通道已就绪 · 内容建设中
-  </div>
-</main>
+      <!-- Bottom asymmetric corners (ORVION composition) -->
+      <div class="hero-footer">
+        <div class="hero-identity rv">
+          <div class="identity-tag mono">
+            <span class="beacon-sm" aria-hidden="true"></span>
+            <span data-scramble="NATIONAL HIGH-SPEED RAIL NETWORK">NATIONAL HIGH-SPEED RAIL NETWORK</span>
+          </div>
+          <h1>中国高速铁路网络<br>时空演化与可达性分析</h1>
+        </div>
 
-<footer>
-  由 GitHub Pages 托管 · <a href="https://github.com/jackxzy666/Chinese-high-speed-visualization">仓库地址</a>
-</footer>
+        <div class="hero-cta-group rv" style="--d:2">
+          <a href="#evolution" class="btn-orbital">
+            <span>启动时空演化指挥舱</span>
+            <span class="btn-arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+    </section>
 
+    <!-- ================= ACT 2: 非对称宏观宣言与 3+1 阶梯叠压矩阵 (ORVION) ================= -->
+    <section class="act-manifesto" id="manifesto" data-sec="manifesto">
+      <div class="container">
+        <div class="manifesto-eyebrow mono rv">·· 01 / NETWORK ARCHITECTURE ··</div>
+
+        <div class="manifesto-thesis rv" style="--d:1">
+          <h2>
+            <span class="thesis-line">十七年营业里程增长七十倍，</span>
+            <span class="thesis-line indent">连接二百八十四座地级以上城市，</span>
+            <span class="thesis-line indent">构筑覆盖全国的四小时高铁路网。</span>
+          </h2>
+        </div>
+
+        <!-- ORVION 3+1 stepped dashed grid overlapping tilted 3D corridor field -->
+        <div class="orvion-stage">
+          <div class="orvion-backdrop" data-parallax="0.06">
+            <canvas id="manifestoCanvas" class="manifesto-canvas" aria-label="高速铁路骨干走廊三维透视拓扑"></canvas>
+            <div class="orvion-backdrop-meta mono">
+              <span>PROJECTION // PERSPECTIVE 350 KM/H GRID</span>
+              <span class="amber">LIVE CORRIDOR TELEMETRY</span>
+            </div>
+          </div>
+
+          <div class="stepped-grid">
+            <article class="metric-cell spotlight rv" style="--d:0">
+              <div class="metric-top"><span class="mono">01 /</span> 营业里程</div>
+              <div class="metric-val"><span class="num" id="kpiMileage" data-count="4.8" data-dec="1">4.8</span><small>万 km</small></div>
+            </article>
+            <article class="metric-cell spotlight rv" style="--d:1">
+              <div class="metric-top"><span class="mono">02 /</span> 通达城市</div>
+              <div class="metric-val"><span class="num" id="kpiCities" data-count="284" data-dec="0">284</span><small>座</small></div>
+            </article>
+            <article class="metric-cell spotlight rv" style="--d:2">
+              <div class="metric-top"><span class="mono">03 /</span> 线路区段</div>
+              <div class="metric-val"><span class="num" id="kpiSections" data-count="357" data-dec="0">357</span><small>条</small></div>
+            </article>
+            <article class="metric-cell metric-stepped spotlight rv" style="--d:3">
+              <div class="metric-top"><span class="mono">04 /</span> 平均时空压缩</div>
+              <div class="metric-val amber"><span class="num" id="kpiCompress" data-count="59" data-dec="0" data-prefix="−">−59</span><small>%</small></div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ACT 3: 悬浮星群洞察画布 (Behance 经典对角三浮卡构成) ================= -->
+    <section class="act-constellation" id="constellation" data-sec="constellation">
+      <canvas class="constellation-canvas" id="constellationCanvas" aria-label="全国高铁拓扑星群背景"></canvas>
+      <div class="constellation-vignette" aria-hidden="true"></div>
+
+      <div class="container constellation-layer">
+        <div class="constellation-head rv">
+          <div class="mono sec-kicker" data-scramble="02 // MULTI-DIMENSIONAL TOPOLOGY">02 // MULTI-DIMENSIONAL TOPOLOGY</div>
+          <h2>复杂路网，<br>三维结构洞察。</h2>
+        </div>
+
+        <div class="float-cards-field">
+          <!-- Card 1: Mid-Left -->
+          <article class="float-card card-a spotlight rv" data-region="east" data-parallax="-0.05" style="--d:1">
+            <div class="fc-head">
+              <span class="mono">01 // 速率层级</span>
+              <span class="fc-dot mint"></span>
+            </div>
+            <div class="fc-viz" id="miniSpeedViz"></div>
+            <div class="fc-foot">
+              <span class="num fc-big" id="fcHighSpeedShare">50.5%</span>
+              <span class="fc-label">≥350 km/h 骨干里程占比</span>
+            </div>
+          </article>
+
+          <!-- Card 2: Top-Right -->
+          <article class="float-card card-b spotlight rv" data-region="west" data-parallax="0.06" style="--d:2">
+            <div class="fc-head">
+              <span class="mono">02 // 阶段增速</span>
+              <span class="fc-dot amber"></span>
+            </div>
+            <div class="fc-viz" id="miniPhaseViz"></div>
+            <div class="fc-foot">
+              <span class="num fc-big amber" id="fcPeakRate">3,780</span>
+              <span class="fc-label">成网期年均增量 km/年</span>
+            </div>
+          </article>
+
+          <!-- Card 3: Bottom-Right -->
+          <article class="float-card card-c spotlight rv" data-region="central" data-parallax="-0.04" style="--d:3">
+            <div class="fc-head">
+              <span class="mono">03 // 中原枢纽辐射</span>
+              <span class="fc-dot frost"></span>
+            </div>
+            <div class="fc-viz" id="miniHubViz"></div>
+            <div class="fc-foot">
+              <span class="num fc-big">15 <small>城</small></span>
+              <span class="fc-label">郑州 4 小时直达省会</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ACT 4: 100vh 全幅无边界时空演化指挥舱 ================= -->
+    <section class="act-command" id="evolution" data-sec="evolution">
+      <div class="command-stage" id="commandDeck">
+        <div class="command-grid-bg" aria-hidden="true"></div>
+        <div class="command-horizon" aria-hidden="true"></div>
+
+        <!-- Edge-to-edge full viewport Geo Canvas -->
+        <div id="cMap" class="command-map"></div>
+
+        <!-- Top-Left Floating Year & Delta Island -->
+        <div class="hud-island hud-tl">
+          <div class="hud-eyebrow mono" data-scramble="03 // SPATIOTEMPORAL COMMAND">03 // SPATIOTEMPORAL COMMAND</div>
+          <div class="hud-year-line">
+            <span class="hud-year-num num" id="hudYear">2026</span>
+            <span class="hud-phase-tag" id="hudMilestoneTag">通道补网</span>
+          </div>
+          <div class="hud-delta-strip">
+            <div><span class="k">新通区段</span><span class="v num amber" id="hudNewCount">—</span></div>
+            <div><span class="k">新增里程</span><span class="v num" id="hudNewKm">—</span></div>
+            <div><span class="k">累计里程</span><span class="v num" id="hudTotalKm">—</span></div>
+            <div><span class="k">通达城市</span><span class="v num" id="hudCityCount">—</span></div>
+          </div>
+        </div>
+
+        <!-- Top-Center Floating Filter Capsule -->
+        <div class="hud-island hud-tc">
+          <div class="pill-group" id="speedFilter" role="group" aria-label="设计时速筛选">
+            <button type="button" class="pill active" data-speed="all">全部时速</button>
+            <button type="button" class="pill" data-speed="350">≥350</button>
+            <button type="button" class="pill" data-speed="300">300</button>
+            <button type="button" class="pill" data-speed="250">250</button>
+            <button type="button" class="pill" data-speed="200">200</button>
+          </div>
+          <span class="hud-sep" aria-hidden="true"></span>
+          <div class="pill-group" id="typeFilter" role="group" aria-label="线路类型筛选">
+            <button type="button" class="pill active" data-type="all">全类型</button>
+            <button type="button" class="pill" data-type="干线">干线</button>
+            <button type="button" class="pill" data-type="区域连接">区域</button>
+            <button type="button" class="pill" data-type="城际">城际</button>
+          </div>
+          <button type="button" class="btn-reset-view" id="btnResetMap" hidden>重置视角</button>
+        </div>
+
+        <!-- Right Floating Graph Topology Island (Orbital SVG Gauges + Interactive Hubs) -->
+        <aside class="hud-island hud-tr spotlight" aria-label="实时图论拓扑指标">
+          <div class="island-head">
+            <span class="mono">GRAPH TOPOLOGY</span>
+            <span class="mono island-sub">REAL-TIME BFS</span>
+          </div>
+
+          <div class="orbital-gauges">
+            <div class="gauge-item">
+              <svg viewBox="0 0 100 100" class="gauge-svg" aria-hidden="true">
+                <circle cx="50" cy="50" r="40" class="g-track"/>
+                <circle cx="50" cy="50" r="40" class="g-fill mint" id="gaugeGiantArc" stroke-dasharray="251.3" stroke-dashoffset="251.3"/>
+              </svg>
+              <div class="gauge-center">
+                <span class="num g-val" id="topoGiant">—</span>
+              </div>
+              <span class="g-label">最大连通子图</span>
+            </div>
+
+            <div class="gauge-item">
+              <svg viewBox="0 0 100 100" class="gauge-svg" aria-hidden="true">
+                <circle cx="50" cy="50" r="40" class="g-track"/>
+                <circle cx="50" cy="50" r="40" class="g-fill amber" id="gaugeSpeedArc" stroke-dasharray="251.3" stroke-dashoffset="251.3"/>
+              </svg>
+              <div class="gauge-center">
+                <span class="num g-val" id="topoHighSpeed">—</span>
+              </div>
+              <span class="g-label">≥350 骨干占比</span>
+            </div>
+          </div>
+
+          <div class="topo-stats-row">
+            <div><span class="k">网络平均度</span><span class="v num" id="topoAvgDeg">—</span></div>
+            <div><span class="k">连通分量</span><span class="v num" id="topoComponents">—</span></div>
+          </div>
+
+          <div class="island-divider"></div>
+
+          <div class="island-head">
+            <span class="mono">DEGREE CENTRALITY</span>
+            <span class="mono island-sub">TOP 5 HUBS</span>
+          </div>
+          <ol class="hub-rank" id="topoHubList"></ol>
+        </aside>
+
+        <!-- Bottom-Left Legend Floating Strip -->
+        <div class="hud-legend-pill">
+          <span><i class="sw sw-new"></i>当年新通</span>
+          <span><i class="sw sw-350"></i>≥350 km/h</span>
+          <span><i class="sw sw-250"></i>250–310</span>
+          <span><i class="sw sw-200"></i>200</span>
+        </div>
+
+        <!-- Bottom Floating Orbital Timeline Dock -->
+        <div class="hud-island hud-bottom">
+          <div class="timeline-row">
+            <button type="button" class="play-btn" id="btnPlay" aria-label="播放演化动画">
+              <span id="playIcon">▶</span>
+            </button>
+            <div class="slider-box">
+              <input type="range" id="yearSlider" min="2008" max="2026" value="2026" step="1" aria-label="年份时间轴">
+              <div class="milestone-rail" id="milestoneRail">
+                <button type="button" data-y="2008"><span>2008</span><em>起步</em></button>
+                <button type="button" data-y="2011"><span>2011</span><em>京沪</em></button>
+                <button type="button" data-y="2012"><span>2012</span><em>京广</em></button>
+                <button type="button" data-y="2014"><span>2014</span><em>跨区</em></button>
+                <button type="button" data-y="2016"><span>2016</span><em>沪昆</em></button>
+                <button type="button" data-y="2019"><span>2019</span><em>加密</em></button>
+                <button type="button" data-y="2026" class="active"><span>2026</span><em>补网</em></button>
+              </div>
+            </div>
+          </div>
+          <div class="new-chips" id="yearChips" aria-label="当年新通区段"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ACT 5: 省会可达性轨道雷达与矩阵联查 ================= -->
+    <section class="act-section" id="reachability" data-sec="reachability">
+      <div class="container">
+        <div class="sec-header rv">
+          <div>
+            <div class="mono sec-kicker" data-scramble="04 // ISOCHRONE RADAR & MATRIX">04 // ISOCHRONE RADAR &amp; MATRIX</div>
+            <h2>省会可达性与四小时交通圈</h2>
+          </div>
+          <div class="pill-group" id="reachViewSwitch" role="tablist" aria-label="可达性视图切换">
+            <button type="button" class="pill active" role="tab" aria-selected="true" data-view="isochrone">轨道等时圈</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-view="matrix">32×32 时间矩阵</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-view="coverage">省域双口径覆盖</button>
+          </div>
+        </div>
+
+        <div class="hub-selector-bar rv" style="--d:1">
+          <div class="hub-quick-list" id="capitalQuickList" role="group" aria-label="核心省会枢纽"></div>
+          <div class="hub-select-wrap">
+            <label for="capitalSelect" class="sr-only">选择省会城市</label>
+            <select id="capitalSelect" class="ctrl-select"></select>
+          </div>
+        </div>
+
+        <!-- Mode A: Orbital Isochrone Radar -->
+        <div class="reach-panel rv" id="viewIsochrone" style="--d:2">
+          <div class="iso-grid">
+            <div class="glass-frame iso-map-frame">
+              <div class="iso-radar-glow" aria-hidden="true"></div>
+              <div id="cIsoMap" class="iso-map"></div>
+              <div class="iso-legend">
+                <span><i style="background:#E6F4F1"></i>≤2h</span>
+                <span><i style="background:#6FD6C2"></i>2–4h</span>
+                <span><i style="background:#E58D35"></i>4–6h</span>
+                <span><i style="background:#526167"></i>&gt;6h</span>
+              </div>
+            </div>
+
+            <div class="glass-frame iso-sidebar spotlight">
+              <div class="iso-focus-head">
+                <div class="mono iso-tag">ORIGIN HUB TELEMETRY</div>
+                <div class="iso-city-name" id="isoCityName">郑州市</div>
+              </div>
+
+              <div class="iso-kpi-grid">
+                <div class="iso-kpi">
+                  <span class="k">4 小时可达</span>
+                  <span class="v num amber" id="isoC4">—</span>
+                </div>
+                <div class="iso-kpi">
+                  <span class="k">8 小时可达</span>
+                  <span class="v num" id="isoC8">—</span>
+                </div>
+                <div class="iso-kpi">
+                  <span class="k">全网均时</span>
+                  <span class="v num" id="isoAvg">—</span>
+                </div>
+                <div class="iso-kpi">
+                  <span class="k">可达排名</span>
+                  <span class="v num mint" id="isoRank">—</span>
+                </div>
+              </div>
+
+              <div class="iso-buckets" id="isoBuckets"></div>
+
+              <div class="iso-list-head">
+                <span>目标省会</span>
+                <span class="mono">HOURS</span>
+              </div>
+              <ul class="iso-dest-list" id="isoDestList"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode B: 32x32 Matrix -->
+        <div class="reach-panel" id="viewMatrix" hidden>
+          <div class="glass-frame matrix-frame">
+            <div class="matrix-topbar">
+              <div class="matrix-scale">
+                <span class="mono">0h</span>
+                <i class="scale-bar"></i>
+                <span class="mono" id="matrixMaxLabel">10h</span>
+              </div>
+              <div class="mono">HIGHLIGHT ≤ 4.0h</div>
+            </div>
+            <div id="cHeat" class="chart-heat"></div>
+          </div>
+        </div>
+
+        <!-- Mode C: Provincial Coverage -->
+        <div class="reach-panel" id="viewCoverage" hidden>
+          <div class="glass-frame coverage-frame">
+            <div id="cCover" class="chart-cover"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ACT 6A: 多维运能对比舱 (紧凑非对称构图) ================= -->
+    <section class="act-section" id="analytics" data-sec="analytics">
+      <div class="container">
+        <div class="sec-header rv">
+          <div>
+            <div class="mono sec-kicker" data-scramble="05 // SCALE & CAPACITY ANALYTICS">05 // SCALE &amp; CAPACITY ANALYTICS</div>
+            <h2>规模演进与运能结构</h2>
+          </div>
+          <span class="mono sec-range">2008 — 2024 NATIONAL SERIES</span>
+        </div>
+
+        <!-- Top Asymmetric Split: Unified Tabbed Macro Deck (Left 64%) + Stepped Phases & CAGR (Right 36%) -->
+        <div class="macro-split rv" style="--d:1">
+          <div class="glass-frame chart-card spotlight">
+            <div class="card-head">
+              <div class="pill-group" id="macroChartSwitch" role="tablist" aria-label="宏观趋势指标切换">
+                <button type="button" class="pill active" role="tab" aria-selected="true" data-macro="trend">营业里程与占比</button>
+                <button type="button" class="pill" role="tab" aria-selected="false" data-macro="new">年度新增峰谷</button>
+                <button type="button" class="pill" role="tab" aria-selected="false" data-macro="type">区段类型构成</button>
+              </div>
+              <span class="mono card-unit" id="macroUnit">万 km / %</span>
+            </div>
+            <div id="cMacro" class="chart-lg"></div>
+          </div>
+
+          <div class="macro-side">
+            <div class="phase-stack">
+              <article class="metric-cell phase-mini spotlight">
+                <div class="metric-top"><span class="mono">2008—2013 /</span> 起步期</div>
+                <div class="metric-val"><span class="num" id="phase1Val">—</span><small>km / 年</small></div>
+              </article>
+              <article class="metric-cell phase-mini spotlight">
+                <div class="metric-top"><span class="mono">2014—2019 /</span> 成网期</div>
+                <div class="metric-val amber"><span class="num" id="phase2Val">—</span><small>km / 年</small></div>
+              </article>
+              <article class="metric-cell phase-mini spotlight">
+                <div class="metric-top"><span class="mono">2020—2024 /</span> 加密期</div>
+                <div class="metric-val"><span class="num" id="phase3Val">—</span><small>km / 年</small></div>
+              </article>
+            </div>
+
+            <div class="glass-frame cagr-card spotlight">
+              <div class="cagr-row">
+                <span class="k">动车组保有量</span>
+                <span class="v num">1,883 → 4,806</span>
+                <span class="delta mono mint">+11.0%/年</span>
+              </div>
+              <div class="cagr-row">
+                <span class="k">铁路旅客发送量</span>
+                <span class="v num">25.35 → 43.12 <small>亿</small></span>
+                <span class="delta mono">+6.1%/年</span>
+              </div>
+              <div class="cagr-row">
+                <span class="k">单组年均客运估算</span>
+                <span class="v num">135 → 90 <small>万</small></span>
+                <span class="delta mono amber">−33.3%</span>
+              </div>
+              <div class="cagr-row">
+                <span class="k">高铁客运占比</span>
+                <span class="v num">76.2%</span>
+                <span class="delta mono">2022</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Dual Showcase: Compression Dumbbell + EMU vs Flow -->
+        <div class="bottom-analytics-grid rv" style="--d:2">
+          <div class="glass-frame chart-card spotlight">
+            <div class="card-head">
+              <h3>代表性城市对旅行时间压缩</h3>
+              <div class="pill-group" id="pairSortSwitch" role="group" aria-label="城市对排序">
+                <button type="button" class="pill active" data-sort="rate">压缩率</button>
+                <button type="button" class="pill" data-sort="aft">现行用时</button>
+                <button type="button" class="pill" data-sort="cut">节省时长</button>
+              </div>
+            </div>
+            <div id="cPair" class="chart-pair"></div>
+          </div>
+
+          <div class="glass-frame chart-card spotlight">
+            <div class="card-head">
+              <h3>动车组保有量与铁路客运量</h3>
+              <span class="mono card-unit">2015 — 2024</span>
+            </div>
+            <div id="cFlow" class="chart-pair"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ACT 6B: 全宽精密台账 + 滑出区段空间抽屉 ================= -->
+    <section class="act-section ledger-section" id="ledger" data-sec="ledger">
+      <div class="container">
+        <div class="sec-header rv">
+          <div>
+            <div class="mono sec-kicker" data-scramble="06 // FULL SEGMENT REGISTRY">06 // FULL SEGMENT REGISTRY</div>
+            <h2>全量线路区段台账</h2>
+          </div>
+          <div class="mono ledger-summary" id="ledgerCount">—</div>
+        </div>
+
+        <div class="ledger-controls rv" style="--d:1">
+          <div class="search-wrap">
+            <label for="ledgerSearch" class="sr-only">搜索线路、城市或省份</label>
+            <input type="search" id="ledgerSearch" class="ctrl-input" placeholder="线路名称 / 城市 / 省份">
+          </div>
+          <label for="ledgerType" class="sr-only">线路类型</label>
+          <select id="ledgerType" class="ctrl-select">
+            <option value="">全部类型</option>
+            <option value="干线">干线</option>
+            <option value="区域连接">区域连接</option>
+            <option value="城际">城际</option>
+          </select>
+          <label for="ledgerSpeed" class="sr-only">设计时速</label>
+          <select id="ledgerSpeed" class="ctrl-select">
+            <option value="">全部时速</option>
+            <option value="350">≥350 km/h</option>
+            <option value="300">300–310 km/h</option>
+            <option value="250">250 km/h</option>
+            <option value="200">200 km/h</option>
+          </select>
+          <label for="ledgerYear" class="sr-only">开通年份</label>
+          <select id="ledgerYear" class="ctrl-select">
+            <option value="">全部年份</option>
+          </select>
+        </div>
+
+        <div class="glass-frame table-frame rv" style="--d:2">
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="ledgerCaption">
+            <table id="ledgerTable" class="data-table">
+              <caption id="ledgerCaption" class="sr-only">中国高速铁路 357 条线路区段台账</caption>
+              <thead>
+                <tr>
+                  <th scope="col" data-type="text"><button type="button" commandfor="ledgerTable" command="--sort">线路名称<span class="sort-icon" aria-hidden="true"></span></button></th>
+                  <th scope="col">开通区段</th>
+                  <th scope="col">起讫车站</th>
+                  <th scope="col" data-type="text"><button type="button" commandfor="ledgerTable" command="--sort">所在省份<span class="sort-icon" aria-hidden="true"></span></button></th>
+                  <th scope="col" data-type="number" class="col-num"><button type="button" commandfor="ledgerTable" command="--sort">里程 km<span class="sort-icon" aria-hidden="true"></span></button></th>
+                  <th scope="col" data-type="number" class="col-num"><button type="button" commandfor="ledgerTable" command="--sort">时速<span class="sort-icon" aria-hidden="true"></span></button></th>
+                  <th scope="col" data-type="number" class="col-num"><button type="button" commandfor="ledgerTable" command="--sort">开通时间<span class="sort-icon" aria-hidden="true"></span></button></th>
+                  <th scope="col">类型</th>
+                  <th scope="col" class="col-action">定位</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerBody"></tbody>
+            </table>
+          </div>
+          <div id="ledgerStatus" role="status" class="sr-only"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= 滑出式区段空间定位抽屉 (Non-blocking Telemetry Inspector) ================= -->
+  <aside class="inspector-drawer" id="inspectorDrawer" aria-label="区段空间定位抽屉" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <span class="mono drawer-kicker">SEGMENT TELEMETRY</span>
+        <h3 id="previewTitle">—</h3>
+        <div class="drawer-sub" id="previewSub">—</div>
+      </div>
+      <button type="button" class="drawer-close" id="btnCloseDrawer" aria-label="关闭定位抽屉">✕</button>
+    </div>
+    <div class="drawer-badge-row">
+      <span class="drawer-badge mono" id="previewSpeed">350 km/h</span>
+      <span class="drawer-badge mono secondary" id="previewType">干线</span>
+    </div>
+    <div id="cMiniMap" class="drawer-map"></div>
+    <dl class="drawer-specs" id="previewSpecs"></dl>
+  </aside>
+
+  <!-- ================= 极简建筑级页脚 ================= -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="footer-logo">CHINA HSR</span>
+        <span class="footer-sep">/</span>
+        <span>中国高速铁路网络时空演化可视化平台</span>
+      </div>
+      <div class="footer-meta">
+        <span>国铁集团 · 国家铁路局 · 交通运输部统计公报</span>
+        <span class="footer-sep">/</span>
+        <span>自然资源部标准行政区划底图</span>
+        <span class="footer-sep">/</span>
+        <button type="button" class="link-btn" command="show-modal" commandfor="methodologyDialog">数据口径</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= 原生模态弹窗：数据口径与合规说明 ================= -->
+  <dialog id="methodologyDialog" class="modal-dialog" closedby="any" aria-labelledby="methodologyTitle">
+    <div class="modal-head">
+      <div>
+        <span class="mono modal-kicker">DATA GOVERNANCE &amp; METHODOLOGY</span>
+        <h1 id="methodologyTitle">数据口径与合规说明</h1>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="modal-close" aria-label="关闭窗口" autofocus>✕</button>
+      </form>
+    </div>
+    <div class="modal-body">
+      <section class="method-block">
+        <h2>01 / 宏观总量与线路台账</h2>
+        <p>年度高铁营业里程、铁路占比、动车组保有量与客运量序列引自国铁集团年度统计公报、国家铁路局《铁道统计公报》及交通运输部《交通运输行业发展统计公报》（2008—2024）。线路区段台账覆盖 2008—2026 年 10 月共 357 条区段、284 座地级及以上城市，跨省区段按省界拆分，累加里程含共线段，不与全国营业里程作绝对值交叉验证。</p>
+      </section>
+      <section class="method-block">
+        <h2>02 / 地理底图与空间定位</h2>
+        <p>行政区划底图采用自然资源部标准地图服务监制数据，包含完整省级行政区划、香港澳门特别行政区、台湾省及南海诸岛。357 条区段中 344 条（占里程 98%）完成车站级地理投影，起讫站坐标匹配自 OpenStreetMap 铁路车站节点（ODbL 1.0），经所属城市与里程一致性复核；站间连线为拓扑示意线，非工程线路走向。</p>
+      </section>
+      <section class="method-block">
+        <h2>03 / 实时图论拓扑与可达性模型</h2>
+        <p>时空演化指挥舱基于无向图广度优先搜索（BFS）与跨省衔接段桥接算法，按年份与筛选条件实时计算最大连通子图占比、连通分量数、网络平均度与枢纽节点度中心性。32 座省会城市最短旅行时间矩阵基于路网与列车时刻表推算，并以 14 组公开最短用时基准校准（平均误差 27 分钟）；拉萨与海口未接入大陆高铁主网，矩阵中作空值处理。</p>
+      </section>
+      <section class="method-block">
+        <h2>04 / 运能与压缩率口径</h2>
+        <p>12 组城市对开通前后最短用时源自公开权威媒体报道；动车组保有量自 2015 年起统一按标准组统计，单组年均客运量以全国铁路客运总量比标准组数估算趋势。</p>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="./public/vendor/echarts.min.js"></script>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>

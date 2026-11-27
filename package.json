@@ -1,0 +1,11 @@
+{
+  "name": "china-hsr-network-telemetry",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "中国高速铁路网络时空演化与可达性分析可视化平台",
+  "scripts": {
+    "dev": "node server.mjs",
+    "build:standalone": "node scripts/build-standalone.mjs"
+  }
+}
