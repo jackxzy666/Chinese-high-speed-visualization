@@ -78,6 +78,7 @@ export function initCommandMap(data) {
   let playTimer = null;
   let scrollDriven = !reducedMotion;
   let activeBeatIdx = reducedMotion ? 4 : 0;
+  let mapZoom = 1.18;
 
   const slider = document.getElementById("yearSlider");
   const playBtn = document.getElementById("btnPlay");
@@ -126,7 +127,7 @@ export function initCommandMap(data) {
     },
     geo: {
       map: "cn",
-      roam: true,
+      roam: "move",
       zoom: 1.18,
       center: [105.2, 35.8],
       scaleLimit: { min: 0.85, max: 6 },
@@ -333,7 +334,8 @@ export function initCommandMap(data) {
 
     if (focusedHub && cityByName.has(focusedHub)) {
       const fc = cityByName.get(focusedHub);
-      opt.geo = { center: [fc.x, fc.yy], zoom: 2.55 };
+      mapZoom = 2.55;
+      opt.geo = { center: [fc.x, fc.yy], zoom: mapZoom };
     }
 
     chart.setOption(opt);
@@ -417,14 +419,40 @@ export function initCommandMap(data) {
       : `<span class="year-chip">当前条件下无新通区段</span>`;
   }
 
+  function applyMapZoom(nextZoom) {
+    mapZoom = Math.max(0.85, Math.min(5.5, nextZoom));
+    chart.setOption({ geo: { zoom: mapZoom } });
+    if (resetBtn) resetBtn.hidden = Math.abs(mapZoom - 1.18) < 0.05 && !focusedHub;
+  }
+
   function resetCamera() {
     focusedHub = null;
+    mapZoom = 1.18;
     if (resetBtn) resetBtn.hidden = true;
     chart.setOption({ geo: { center: [105.2, 35.8], zoom: 1.18 } });
     render(false);
   }
 
   if (resetBtn) resetBtn.addEventListener("click", resetCamera);
+
+  // Explicit zoom controls + pinch/Ctrl+Wheel zoom (never hijacks normal vertical page scrolling!)
+  const zoomInBtn = document.getElementById("btnEvoZoomIn");
+  const zoomOutBtn = document.getElementById("btnEvoZoomOut");
+  const zoomResetBtn = document.getElementById("btnEvoZoomReset");
+  if (zoomInBtn) zoomInBtn.addEventListener("click", () => applyMapZoom(mapZoom * 1.28));
+  if (zoomOutBtn) zoomOutBtn.addEventListener("click", () => applyMapZoom(mapZoom / 1.28));
+  if (zoomResetBtn) zoomResetBtn.addEventListener("click", resetCamera);
+
+  mapEl.addEventListener(
+    "wheel",
+    (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        applyMapZoom(mapZoom * (e.deltaY < 0 ? 1.16 : 1 / 1.16));
+      }
+    },
+    { passive: false }
+  );
 
   function stopPlay() {
     if (playTimer) {

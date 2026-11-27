@@ -29,6 +29,15 @@ export function initLedger(data) {
 
   const drawer = document.getElementById("inspectorDrawer");
   const closeDrawerBtn = document.getElementById("btnCloseDrawer");
+  const pageInfoEl = document.getElementById("ledgerPageInfo");
+  const prevPageBtn = document.getElementById("btnLedgerPrev");
+  const nextPageBtn = document.getElementById("btnLedgerNext");
+  const showAllBtn = document.getElementById("btnLedgerShowAll");
+
+  const PAGE_SIZE = 18;
+  let currentPage = 1;
+  let showAllRows = false;
+  let matchedSet = new Set();
 
   const years = [...new Set(data.L.map((d) => d.y).filter((y) => y > 0))].sort((a, b) => b - a);
   yearEl.innerHTML =
@@ -185,6 +194,45 @@ export function initLedger(data) {
   for (const r of allRows) frag.appendChild(r.tr);
   tbody.appendChild(frag);
 
+  function renderPage() {
+    const orderedRows = [...tbody.rows];
+    const visibleMatched = orderedRows.filter((tr) => matchedSet.has(tr));
+    const total = visibleMatched.length;
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    currentPage = Math.max(1, Math.min(currentPage, totalPages));
+
+    const start = showAllRows ? 0 : (currentPage - 1) * PAGE_SIZE;
+    const end = showAllRows ? total : start + PAGE_SIZE;
+
+    let matchRank = 0;
+    for (const tr of orderedRows) {
+      if (!matchedSet.has(tr)) {
+        tr.hidden = true;
+      } else {
+        tr.hidden = !(matchRank >= start && matchRank < end);
+        matchRank++;
+      }
+    }
+
+    if (pageInfoEl) {
+      pageInfoEl.textContent = showAllRows
+        ? `已展开全部 ${total} 条区段`
+        : `第 ${currentPage} / ${totalPages} 页 · 每页 ${PAGE_SIZE} 条`;
+    }
+    if (prevPageBtn) {
+      prevPageBtn.disabled = showAllRows || currentPage <= 1;
+      prevPageBtn.hidden = showAllRows;
+    }
+    if (nextPageBtn) {
+      nextPageBtn.disabled = showAllRows || currentPage >= totalPages;
+      nextPageBtn.hidden = showAllRows;
+    }
+    if (showAllBtn) {
+      showAllBtn.hidden = total <= PAGE_SIZE;
+      showAllBtn.textContent = showAllRows ? "分页显示" : `展开全部 ${total} 条`;
+    }
+  }
+
   function applyFilter() {
     const q = searchEl.value.trim();
     const ft = typeEl.value;
@@ -193,6 +241,7 @@ export function initLedger(data) {
 
     let visibleCount = 0;
     let totalKm = 0;
+    matchedSet = new Set();
 
     for (const item of allRows) {
       const d = item.d;
@@ -205,14 +254,16 @@ export function initLedger(data) {
         if (!hay.includes(q)) match = false;
       }
 
-      item.tr.hidden = !match;
       if (match) {
+        matchedSet.add(item.tr);
         visibleCount++;
         totalKm += d.km || 0;
       }
     }
 
+    currentPage = 1;
     countEl.textContent = `${visibleCount} 条区段 · 合计 ${fmtNum(Math.round(totalKm))} km`;
+    renderPage();
   }
 
   function reorderRows(orderedTrs) {
@@ -246,6 +297,8 @@ export function initLedger(data) {
     );
 
     reorderRows(keyed.map((k) => k.row));
+    currentPage = 1;
+    renderPage();
     statusEl.textContent = `已按${button.textContent.trim()}${
       direction === "ascending" ? "升序" : "降序"
     }排列`;
@@ -259,6 +312,26 @@ export function initLedger(data) {
     for (const btn of table.tHead.querySelectorAll('button[command="--sort"]')) {
       btn.addEventListener("click", () => sortBy(btn));
     }
+  }
+
+  if (prevPageBtn) {
+    prevPageBtn.addEventListener("click", () => {
+      currentPage--;
+      renderPage();
+    });
+  }
+  if (nextPageBtn) {
+    nextPageBtn.addEventListener("click", () => {
+      currentPage++;
+      renderPage();
+    });
+  }
+  if (showAllBtn) {
+    showAllBtn.addEventListener("click", () => {
+      showAllRows = !showAllRows;
+      currentPage = 1;
+      renderPage();
+    });
   }
 
   searchEl.addEventListener("input", applyFilter);

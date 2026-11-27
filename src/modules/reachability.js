@@ -40,6 +40,8 @@ export function initReachability(data) {
   let isoChart = null;
   let heatChart = null;
   let coverChart = null;
+  let isoZoom = 1.18;
+  let showAllDestinations = false;
 
   const quickListEl = document.getElementById("capitalQuickList");
   const selectEl = document.getElementById("capitalSelect");
@@ -93,7 +95,7 @@ export function initReachability(data) {
       },
       geo: {
         map: "cn",
-        roam: true,
+        roam: "move",
         zoom: 1.18,
         center: [106.5, 35.4],
         scaleLimit: { min: 0.85, max: 5 },
@@ -161,7 +163,38 @@ export function initReachability(data) {
         setOrigin(params.data._idx);
       }
     });
+
+    const isoMapEl = document.getElementById("cIsoMap");
+    if (isoMapEl) {
+      isoMapEl.addEventListener(
+        "wheel",
+        (e) => {
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            applyIsoZoom(isoZoom * (e.deltaY < 0 ? 1.16 : 1 / 1.16));
+          }
+        },
+        { passive: false }
+      );
+    }
   }
+
+  function applyIsoZoom(nextZoom) {
+    isoZoom = Math.max(0.85, Math.min(4.8, nextZoom));
+    if (isoChart) isoChart.setOption({ geo: { zoom: isoZoom } });
+  }
+
+  function resetIsoView() {
+    isoZoom = 1.18;
+    if (isoChart) isoChart.setOption({ geo: { center: [106.5, 35.4], zoom: 1.18 } });
+  }
+
+  const isoZoomIn = document.getElementById("btnIsoZoomIn");
+  const isoZoomOut = document.getElementById("btnIsoZoomOut");
+  const isoZoomReset = document.getElementById("btnIsoZoomReset");
+  if (isoZoomIn) isoZoomIn.addEventListener("click", () => applyIsoZoom(isoZoom * 1.28));
+  if (isoZoomOut) isoZoomOut.addEventListener("click", () => applyIsoZoom(isoZoom / 1.28));
+  if (isoZoomReset) isoZoomReset.addEventListener("click", resetIsoView);
 
   function ensureHeatChart() {
     if (heatChart) return;
@@ -344,8 +377,14 @@ export function initReachability(data) {
       .join("");
 
     const listEl = document.getElementById("isoDestList");
-    listEl.innerHTML = origin.destinations.length
+    const toggleBtn = document.getElementById("btnIsoDestToggle");
+    const totalDests = origin.destinations.length;
+    const shownDests = showAllDestinations
       ? origin.destinations
+      : origin.destinations.slice(0, 8);
+
+    listEl.innerHTML = shownDests.length
+      ? shownDests
           .map(
             (d) =>
               `<li data-idx="${d.idx}">` +
@@ -355,6 +394,13 @@ export function initReachability(data) {
           )
           .join("")
       : `<li style="color:${THEME.muted};cursor:default">未接入大陆高铁主网</li>`;
+
+    if (toggleBtn) {
+      toggleBtn.hidden = totalDests <= 8;
+      toggleBtn.textContent = showAllDestinations
+        ? "收起列表"
+        : `展开全部 ${totalDests} 座省会`;
+    }
 
     listEl.querySelectorAll("li[data-idx]").forEach((li) => {
       li.addEventListener("click", () => setOrigin(Number(li.dataset.idx)));
@@ -490,6 +536,14 @@ export function initReachability(data) {
   viewSwitchBtns.forEach((btn) => {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
   });
+
+  const isoDestToggleBtn = document.getElementById("btnIsoDestToggle");
+  if (isoDestToggleBtn) {
+    isoDestToggleBtn.addEventListener("click", () => {
+      showAllDestinations = !showAllDestinations;
+      renderOrigin(false);
+    });
+  }
 
   renderOrigin(false);
 

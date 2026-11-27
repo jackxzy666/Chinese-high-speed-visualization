@@ -612,8 +612,7 @@
 .iso-sidebar {
   display: flex;
   flex-direction: column;
-  height: 580px;
-  overflow: hidden;
+  min-height: 580px;
 }
 
 .chart-heat {

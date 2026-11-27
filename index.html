@@ -405,12 +405,18 @@
           </div>
         </aside>
 
-        <!-- Bottom-Left Legend Floating Strip -->
+        <!-- Bottom-Left Legend Floating Strip + Explicit Map Zoom Controls (No Wheel Hijacking) -->
         <div class="hud-legend-pill">
           <span><i class="sw sw-new"></i>当年新通</span>
           <span><i class="sw sw-350"></i>≥350 km/h</span>
           <span><i class="sw sw-250"></i>250–310</span>
           <span><i class="sw sw-200"></i>200</span>
+        </div>
+
+        <div class="map-zoom-ctrl hud-map-zoom" role="group" aria-label="演化地图缩放">
+          <button type="button" id="btnEvoZoomIn" aria-label="放大地图">+</button>
+          <button type="button" id="btnEvoZoomOut" aria-label="缩小地图">−</button>
+          <button type="button" id="btnEvoZoomReset" aria-label="重置地图视角">↺</button>
         </div>
 
         <!-- Bottom Floating Orbital Timeline Dock -->
@@ -540,6 +546,11 @@
             <div class="glass-frame iso-map-frame">
               <div class="iso-radar-glow" aria-hidden="true"></div>
               <div id="cIsoMap" class="iso-map"></div>
+              <div class="map-zoom-ctrl iso-zoom-ctrl" role="group" aria-label="等时圈地图缩放">
+                <button type="button" id="btnIsoZoomIn" aria-label="放大地图">+</button>
+                <button type="button" id="btnIsoZoomOut" aria-label="缩小地图">−</button>
+                <button type="button" id="btnIsoZoomReset" aria-label="重置地图视角">↺</button>
+              </div>
               <div class="iso-legend">
                 <span><i style="background:#E6F4F1"></i>≤2h</span>
                 <span><i style="background:#6FD6C2"></i>2–4h</span>
@@ -580,6 +591,7 @@
                 <span class="mono">HOURS</span>
               </div>
               <ul class="iso-dest-list" id="isoDestList"></ul>
+              <button type="button" class="iso-dest-toggle mono" id="btnIsoDestToggle" hidden>展开全部省会</button>
             </div>
           </div>
         </div>
@@ -812,6 +824,14 @@
               </thead>
               <tbody id="ledgerBody"></tbody>
             </table>
+          </div>
+          <div class="ledger-pagination">
+            <span class="mono ledger-page-info" id="ledgerPageInfo">—</span>
+            <div class="ledger-page-actions">
+              <button type="button" class="btn-ghost" id="btnLedgerPrev">上一页</button>
+              <button type="button" class="btn-ghost" id="btnLedgerNext">下一页</button>
+              <button type="button" class="btn-ghost" id="btnLedgerShowAll">展开全部</button>
+            </div>
           </div>
           <div id="ledgerStatus" role="status" class="sr-only"></div>
         </div>

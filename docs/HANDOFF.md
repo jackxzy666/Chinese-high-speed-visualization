@@ -4,9 +4,9 @@
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
 status: IDLE
 owner: muamu925c
-started_at: 2026-11-28T02:02:00+08:00
-updated_at: 2026-11-28T02:16:00+08:00
-finished_at: 2026-11-28T02:16:00+08:00
+started_at: 2026-11-28T02:19:00+08:00
+updated_at: 2026-11-28T02:22:00+08:00
+finished_at: 2026-11-28T02:22:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -64,6 +64,14 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-11-28 02:22 (+08:00) · by muamu925c
+- **状态**：已完成并推送 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要（全面消除向下滚动与地图缩放/表格/侧栏的滚轮冲突）**：
+  1. **解除双地图滚轮劫持（`src/modules/commandMap.js`、`src/modules/reachability.js`、`index.html`、`src/styles/components.css`）**：将 Act 4 演化地图（`#cMap`）与 Act 5B 等时圈地图（`#cIsoMap`）的 ECharts `geo.roam` 由 `true` 改为 `"move"`（保留顺滑拖拽平移、彻底禁止普通滚轮/双指竖滑触发地图缩放），同时在两张地图角落新增极简 `+ / − / ↺` 缩放控制按钮，并支持 `Ctrl / ⌘ + 滚轮`（及触控板双指捏合）精准缩放。
+  2. **台账表格去内嵌竖向滚动并升级分页（`src/modules/ledger.js`、`index.html`、`src/styles/components.css`）**：取消 `.table-wrapper` 的 `max-block-size: 560px` 内嵌竖向滚动条（改为 `overflow-y: visible`，仅窄屏允许横向滑动），默认每页渲染 18 条并配备「上一页 / 下一页 / 展开全部 357 条」分页控件，排序与筛选跨全量 357 条即时生效，彻底消除路过表格时的滚动卡停。
+  3. **消除侧栏意外滚动陷阱（`src/modules/reachability.js`、`src/styles/layout.css`、`src/styles/components.css`）**：Act 5B 右侧省会目标列表 `#isoDestList` 默认展示最近的 8 座核心省会（无内部滚动条）并提供一键「展开全部 31 座省会 / 收起列表」按钮；Act 4 右上 `.hud-tr` 移除多余纵向滚动容器，底部 `.new-chips` 锁定仅横向滑动。
+- **验证情况**：全部修改模块通过 `node --check` 静态校验与 DOM ID 完整性检查，待在 Chrome 刷新 `http://127.0.0.1:4174/` 实测全程无阻滞纵向滚动体验。
 
 ### 2026-11-28 02:16 (+08:00) · by muamu925c
 - **状态**：已完成并推送 `origin/main`，锁已释放（`IDLE`）。
