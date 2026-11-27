@@ -126,8 +126,8 @@ async function init() {
     return { km: kmOf(kmAt), speed: lerpOf(speedAt) * LINE.designSpeed, elapsed: lerpOf(timeAt), lastIdx, nextIdx: Math.min(lastIdx + 1, STATIONS.length) };
   };
 
-  // 检视命中盒
-  const hitbox = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.03, 0.24), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+  // 检视命中盒：覆盖整列车 + 拆解后的竖向展开空间（否则悬停到上层就会误判离开）
+  const hitbox = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.17, 0.245), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
   world.add(hitbox);
 
   // ---- 状态 ----
@@ -201,7 +201,7 @@ async function init() {
     train.setInspectActive(inspectActive);
     if (inspectActive) {
       hitbox.position.copy(train.headPos).addScaledVector(train.tan, -0.1);
-      hitbox.position.y += 0.004;
+      hitbox.position.y += 0.07;
       hitbox.quaternion.copy(train.cars[0].group.quaternion);
       ndc.copy(pointer);
       ray.setFromCamera(ndc, camera);
@@ -275,6 +275,18 @@ init().then((ctx) => { window.__JG_DEBUG = ctx; }).catch((err) => {
   const m = document.getElementById('loader-msg');
   m.textContent = `初始化失败：${err.message}`;
   m.classList.add('is-error');
+});
+
+// 兜底：运行期异常时把加载层重新显示出来，避免只留一块黑屏
+addEventListener('error', (ev) => {
+  const loader = document.getElementById('loader');
+  if (!loader || !loader.classList.contains('is-done')) return;
+  loader.classList.remove('is-done');
+  const m = document.getElementById('loader-msg');
+  if (m) {
+    m.textContent = `运行出错：${ev.message || '未知错误'}`;
+    m.classList.add('is-error');
+  }
 });
 
 // 供报告区 ECharts 使用
