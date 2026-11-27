@@ -11,7 +11,7 @@
   inset-inline: 0;
   height: var(--nav-h);
   z-index: 120;
-  background: rgba(3, 5, 6, 0.36);
+  background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(18px) saturate(130%);
   -webkit-backdrop-filter: blur(18px) saturate(130%);
   border-bottom: 1px solid rgba(226, 240, 236, 0.06);
@@ -19,7 +19,7 @@
 }
 
 .topbar.scrolled {
-  background: rgba(3, 5, 6, 0.86);
+  background: rgba(0, 0, 0, 0.90);
   border-bottom-color: var(--line-default);
 }
 
@@ -110,7 +110,9 @@
 .scroll-progress i {
   display: block;
   height: 100%;
-  width: 0%;
+  width: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
   background: linear-gradient(90deg, var(--mint), var(--amber-bright));
   box-shadow: 0 0 8px rgba(229, 141, 53, 0.55);
 }
@@ -131,8 +133,8 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(64% 48% at 50% 60%, rgba(182, 224, 214, 0.14) 0%, rgba(62, 92, 88, 0.08) 42%, transparent 72%),
-    radial-gradient(36% 30% at 72% 46%, rgba(229, 141, 53, 0.08) 0%, transparent 65%);
+    radial-gradient(42% 36% at 50% 54%, rgba(122, 216, 197, 0.06) 0%, transparent 66%),
+    radial-gradient(24% 22% at 64% 48%, rgba(229, 141, 53, 0.035) 0%, transparent 62%);
   pointer-events: none;
 }
 
@@ -170,53 +172,18 @@
 
 .hero-stage {
   position: relative;
-  min-height: 440px;
+  min-height: 460px;
   display: flex;
   align-items: center;
   justify-content: center;
   will-change: transform;
 }
 
-.horizon-dome {
-  position: absolute;
-  left: 50%;
-  top: 56%;
-  width: min(1060px, 94vw);
-  height: min(620px, 68vh);
-  transform: translate(-50%, -44%);
-  border-radius: 50%;
-  border-top: 1.5px solid rgba(226, 245, 240, 0.56);
-  background: radial-gradient(ellipse at 50% 0%, rgba(190, 228, 219, 0.15) 0%, rgba(18, 28, 28, 0.25) 38%, rgba(3, 5, 6, 0.92) 74%);
-  box-shadow:
-    0 -24px 90px -16px rgba(176, 224, 212, 0.28),
-    inset 0 28px 80px -26px rgba(212, 242, 235, 0.24);
-  pointer-events: none;
-}
-
-.orbital-reticle {
-  position: absolute;
-  width: min(590px, 76vw);
-  height: min(590px, 76vw);
-  pointer-events: none;
-  opacity: 0.72;
-}
-
-.reticle-spin {
-  transform-origin: 400px 400px;
-  animation: orbitSpin 56s linear infinite;
-}
-
-@keyframes orbitSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
 .hero-canvas {
   position: relative;
   z-index: 2;
-  width: min(1160px, 100%);
-  height: min(56vh, 520px);
-  pointer-events: none;
+  width: min(1280px, 100%);
+  height: min(64vh, 610px);
 }
 
 .hero-footer {
@@ -266,8 +233,8 @@
 /* ================= ACT 2: ORVION 非对称宣言与 3+1 阶梯叠压 ================= */
 .act-manifesto {
   position: relative;
-  padding: 132px 0 116px;
-  background: linear-gradient(180deg, var(--bg-void) 0%, #070b0d 50%, var(--bg-void) 100%);
+  padding: 124px 0 92px;
+  background: var(--bg-void);
   border-bottom: 1px solid var(--line-subtle);
   scroll-margin-top: var(--nav-h);
 }
@@ -314,7 +281,7 @@
   width: 68%;
   height: 310px;
   border: 1px solid var(--line-subtle);
-  background: radial-gradient(70% 80% at 62% 55%, rgba(164, 210, 200, 0.11) 0%, rgba(6, 10, 12, 0.96) 72%);
+  background: radial-gradient(62% 72% at 62% 54%, rgba(122, 216, 197, 0.065) 0%, #000000 72%);
   overflow: hidden;
   z-index: 1;
 }
@@ -350,7 +317,7 @@
 /* ================= ACT 3: CR400AF 固定视口进站与三维拆解 ================= */
 .act-train {
   position: relative;
-  height: 360vh;
+  height: 440vh;
   background: var(--bg-void);
   border-bottom: 1px solid var(--line-subtle);
   scroll-margin-top: var(--nav-h);
@@ -363,16 +330,15 @@
   min-height: 600px;
   width: 100%;
   overflow: hidden;
-  background: radial-gradient(68% 58% at 50% 54%, #0b1316 0%, #05080a 56%, var(--bg-void) 100%);
+  background: var(--bg-void);
 }
 
 .train-atmosphere {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(56% 42% at 54% 48%, rgba(164, 218, 206, 0.11) 0%, transparent 68%),
-    radial-gradient(36% 28% at 24% 66%, rgba(229, 141, 53, 0.08) 0%, transparent 66%),
-    linear-gradient(180deg, rgba(3, 5, 6, 0.65) 0%, transparent 18%, transparent 82%, rgba(3, 5, 6, 0.78) 100%);
+    radial-gradient(48% 36% at 52% 52%, rgba(122, 216, 197, 0.065) 0%, transparent 64%),
+    radial-gradient(28% 22% at 28% 64%, rgba(229, 141, 53, 0.045) 0%, transparent 60%);
   pointer-events: none;
   z-index: 1;
 }
@@ -422,8 +388,8 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(62% 60% at 52% 52%, transparent 32%, rgba(3, 5, 6, 0.78) 100%),
-    linear-gradient(180deg, rgba(3, 5, 6, 0.72) 0%, transparent 18%, transparent 82%, rgba(3, 5, 6, 0.85) 100%);
+    radial-gradient(60% 58% at 52% 52%, transparent 32%, rgba(0, 0, 0, 0.88) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.84) 0%, transparent 18%, transparent 82%, rgba(0, 0, 0, 0.92) 100%);
   pointer-events: none;
 }
 
@@ -482,7 +448,7 @@
   position: relative;
   width: 100%;
   height: clamp(680px, calc(100svh - var(--nav-h)), 940px);
-  background: var(--bg-deep);
+  background: var(--bg-void);
   overflow: hidden;
 }
 
@@ -659,7 +625,7 @@
 /* Footer */
 .footer {
   border-top: 1px solid var(--line-default);
-  background: #020405;
+  background: var(--bg-void);
   padding: 34px 0;
 }
 

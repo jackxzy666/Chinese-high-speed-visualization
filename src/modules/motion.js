@@ -3,9 +3,9 @@ import { fmtNum } from "../data/loader.js";
 const GLYPHS = "01/X#·—+:=<>";
 
 /**
- * Aerospace telemetry scramble-decode / typewriter effect.
+ * Aerospace telemetry scramble-decode effect (乱码解码).
  */
-export function scrambleText(el, targetText, duration = 640) {
+export function scrambleText(el, targetText, duration = 680) {
   if (!el) return;
   const text = targetText ?? el.dataset.scramble ?? el.textContent;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -45,6 +45,34 @@ export function scrambleText(el, targetText, duration = 640) {
 }
 
 /**
+ * Precision console typewriter effect (打字机).
+ */
+export function typewriterText(el, targetText, speedMs = 34) {
+  if (!el) return;
+  const text = targetText ?? el.dataset.typewriter ?? el.textContent;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reducedMotion || !text) {
+    el.textContent = text;
+    el.classList.add("done");
+    return;
+  }
+
+  if (el._typeTimer) clearInterval(el._typeTimer);
+  el.classList.remove("done");
+  let idx = 0;
+  el.textContent = "";
+  el._typeTimer = setInterval(() => {
+    idx++;
+    el.textContent = text.slice(0, idx);
+    if (idx >= text.length) {
+      clearInterval(el._typeTimer);
+      el._typeTimer = null;
+      setTimeout(() => el.classList.add("done"), 1400);
+    }
+  }, speedMs);
+}
+
+/**
  * Smooth count-up animation for architectural KPI numbers.
  */
 export function animateCount(el) {
@@ -76,49 +104,86 @@ export function animateCount(el) {
 }
 
 /**
- * Initialize scroll reveals, scramble triggers, parallax choreography, scroll-spy, and spotlight hover.
+ * Initialize editorial motion choreography & native CSS Scroll-Driven Animation fallbacks.
  */
 export function initMotionSystem() {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const supportsScrollTimeline =
+    typeof CSS !== "undefined" && CSS.supports("animation-timeline", "scroll()");
+  const supportsViewTimeline =
+    typeof CSS !== "undefined" &&
+    CSS.supports("(animation-timeline: view()) and (animation-range: entry)");
+
   document.documentElement.classList.add("js-ready");
 
-  // 1. Staggered reveal + automatic scramble & count-up trigger
-  const revealEls = [...document.querySelectorAll(".rv")];
+  function activateElement(target) {
+    target.classList.add("in");
+    target.querySelectorAll("[data-scramble]").forEach((s) => {
+      if (!s.dataset.scrambled) {
+        s.dataset.scrambled = "1";
+        scrambleText(s, s.dataset.scramble, 680);
+      }
+    });
+    target.querySelectorAll("[data-typewriter]").forEach((tw) => {
+      if (!tw.dataset.typed) {
+        tw.dataset.typed = "1";
+        typewriterText(tw, tw.dataset.typewriter, 32);
+      }
+    });
+    target.querySelectorAll("[data-count]").forEach((c) => animateCount(c));
+  }
+
+  // 1. Staggered reveal (.rv & .rv-curtain)
+  const revealEls = [...document.querySelectorAll(".rv, .rv-curtain")];
   const revealObs = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
-        const target = entry.target;
-        target.classList.add("in");
-        target.querySelectorAll("[data-scramble]").forEach((s) => {
-          if (!s.dataset.scrambled) {
-            s.dataset.scrambled = "1";
-            scrambleText(s, s.dataset.scramble, 680);
-          }
-        });
-        target.querySelectorAll("[data-count]").forEach((c) => animateCount(c));
-        revealObs.unobserve(target);
+        activateElement(entry.target);
+        revealObs.unobserve(entry.target);
       }
     },
-    { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }
+    { rootMargin: "0px 0px -6% 0px", threshold: 0.06 }
   );
-
   revealEls.forEach((el) => revealObs.observe(el));
 
-  // Trigger top hero monument scramble immediately on load
+  // Trigger top hero reveals immediately on load
   document.querySelectorAll("#hero [data-scramble]").forEach((s) => {
     s.dataset.scrambled = "1";
     scrambleText(s, s.dataset.scramble, 780);
   });
+  document.querySelectorAll("#hero [data-typewriter]").forEach((tw) => {
+    tw.dataset.typed = "1";
+    typewriterText(tw, tw.dataset.typewriter, 32);
+  });
+  requestAnimationFrame(() => {
+    document.querySelectorAll("#hero .rv").forEach((el) => el.classList.add("in"));
+  });
 
-  // 2. Scroll-spy, progress hairline & subtle hardware parallax
+  // 2. WCAG 2.2.2 Pause/Play control for continuous telemetry marquee (label toggles, no aria-pressed)
+  const marquee = document.getElementById("telemetryMarquee");
+  const marqueeBtn = document.getElementById("btnMarqueePause");
+  if (marquee && marqueeBtn) {
+    marqueeBtn.addEventListener("click", () => {
+      const paused = marquee.classList.toggle("paused");
+      marqueeBtn.textContent = paused ? "播放" : "暂停";
+    });
+  }
+
+  // 3. Scroll-spy, chapter rail, parallax & Scroll-Driven Animation JS fallbacks
   const topbar = document.getElementById("topbar");
   const progressBar = document.getElementById("scrollProgressBar");
+  const bridgeBeam = document.getElementById("bridgeBeamFill");
   const navLinks = [...document.querySelectorAll("#mainNav a")];
+  const chapterLinks = [...document.querySelectorAll("#chapterRail a")];
   const sections = [...document.querySelectorAll("section[data-sec]")];
   const parallaxNodes = reducedMotion
     ? []
     : [...document.querySelectorAll("[data-parallax]")];
+  const hscrollNodes =
+    reducedMotion || supportsViewTimeline
+      ? []
+      : [...document.querySelectorAll("[data-hscroll]")];
 
   let ticking = false;
   function onScrollFrame() {
@@ -127,12 +192,15 @@ export function initMotionSystem() {
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
 
     if (topbar) topbar.classList.toggle("scrolled", sy > 24);
-    if (progressBar) {
-      progressBar.style.width = `${Math.min(100, (sy / maxScroll) * 100)}%`;
+
+    // Compositor-only scaleX fallback ONLY when native CSS animation-timeline: scroll() is unsupported
+    if (progressBar && (!supportsScrollTimeline || reducedMotion)) {
+      const ratio = Math.min(1, Math.max(0, sy / maxScroll));
+      progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
     }
 
-    // Active navigation highlight
-    let activeId = "";
+    // Active navigation & right-edge chapter rail highlight
+    let activeId = "hero";
     const threshold = vh * 0.36;
     for (const sec of sections) {
       if (sec.getBoundingClientRect().top <= threshold) {
@@ -142,8 +210,11 @@ export function initMotionSystem() {
     for (const link of navLinks) {
       link.classList.toggle("active", link.dataset.sec === activeId);
     }
+    for (const link of chapterLinks) {
+      link.classList.toggle("active", link.dataset.sec === activeId);
+    }
 
-    // Parallax offsets (only when desktop & element near viewport)
+    // Multi-layer vertical parallax
     if (window.innerWidth > 1120) {
       for (const el of parallaxNodes) {
         const rect = el.getBoundingClientRect();
@@ -152,6 +223,26 @@ export function initMotionSystem() {
         const centerOffset = rect.top + rect.height * 0.5 - vh * 0.5;
         const shift = Math.max(-44, Math.min(44, centerOffset * speed));
         el.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0)`;
+      }
+    }
+
+    // JS fallback for View-Timeline horizontal glide & bridge beam when unsupported
+    if (!reducedMotion && !supportsViewTimeline) {
+      if (window.innerWidth > 960) {
+        for (const el of hscrollNodes) {
+          const wrap = el.parentElement;
+          if (!wrap) continue;
+          const rect = wrap.getBoundingClientRect();
+          if (rect.bottom < -80 || rect.top > vh + 80) continue;
+          const progress = Math.max(0, Math.min(1, (vh - rect.top) / (vh + rect.height)));
+          const tx = 44 - progress * 120;
+          el.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
+        }
+      }
+      if (bridgeBeam) {
+        const rect = bridgeBeam.getBoundingClientRect();
+        const progress = Math.max(0, Math.min(1, (vh * 0.85 - rect.top) / (vh * 0.52)));
+        bridgeBeam.style.transform = `scaleX(${progress.toFixed(4)})`;
       }
     }
 
@@ -170,7 +261,7 @@ export function initMotionSystem() {
   );
   onScrollFrame();
 
-  // 3. Pointer-tracked spotlight hover sheen
+  // 4. Pointer-tracked spotlight hover sheen
   document.addEventListener(
     "pointermove",
     (e) => {

@@ -1,3 +1,286 @@
+/* ================= Telemetry Marquee, Horizontal Epoch Strip & Chapter Rail ================= */
+.telemetry-marquee {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-void);
+  border-bottom: 1px solid var(--line-subtle);
+  padding: 11px 0;
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+.telemetry-marquee:hover .marquee-track,
+.telemetry-marquee.paused .marquee-track {
+  animation-play-state: paused;
+}
+
+.marquee-pause {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 3px;
+  border: 1px solid var(--line-default);
+  background: rgba(0, 0, 0, 0.92);
+  color: var(--ink-secondary);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.marquee-pause:hover {
+  color: var(--amber-bright);
+  border-color: rgba(229, 141, 53, 0.52);
+}
+
+/* ================= 幕间尺度跃迁转场 ================= */
+.act-bridge {
+  position: relative;
+  min-height: 76svh;
+  display: flex;
+  align-items: center;
+  padding: 108px 0;
+  background: var(--bg-void);
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.bridge-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 38px;
+}
+
+.bridge-eyebrow {
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  color: var(--ink-muted);
+}
+
+.bridge-thesis {
+  margin: 0;
+  font-size: clamp(28px, 3.8vw, 56px);
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+  color: var(--ink-primary);
+}
+
+.bridge-thesis .indent {
+  padding-left: clamp(0px, 14vw, 220px);
+}
+
+.bridge-beam {
+  position: relative;
+  height: 2px;
+  width: 100%;
+  background: rgba(226, 240, 236, 0.07);
+  overflow: hidden;
+}
+
+.bridge-beam-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(1);
+  background: linear-gradient(90deg, var(--mint) 0%, var(--amber-bright) 68%, #fff3d6 100%);
+  box-shadow: 0 0 18px rgba(229, 141, 53, 0.5);
+}
+
+.bridge-ratios {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.bridge-ratio {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(226, 240, 236, 0.14);
+}
+
+.br-k {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+}
+
+.br-v {
+  font-size: clamp(24px, 2.5vw, 38px);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.br-v small {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 760px) {
+  .bridge-ratios {
+    grid-template-columns: 1fr;
+  }
+}
+
+.marquee-group {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding-right: 24px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.marquee-group b {
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.marquee-group i {
+  font-style: normal;
+  color: var(--ink-dim);
+}
+
+.epoch-hscroll-wrap {
+  margin-top: 56px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line-subtle);
+  overflow: hidden;
+}
+
+.epoch-hscroll-track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(220px, 1fr));
+  gap: 14px;
+  will-change: transform;
+}
+
+.epoch-item {
+  position: relative;
+  padding: 14px 16px;
+  background: rgba(4, 6, 8, 0.86);
+  border: 1px solid var(--line-subtle);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.25s var(--ease-expo);
+}
+
+.epoch-item:hover {
+  border-color: var(--line-strong);
+}
+
+.epoch-item.accent {
+  border-color: rgba(229, 141, 53, 0.36);
+  background: linear-gradient(135deg, rgba(229, 141, 53, 0.08), rgba(4, 6, 8, 0.92));
+}
+
+.epoch-yr {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--frost);
+  line-height: 1;
+}
+
+.epoch-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.epoch-meta {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.chapter-rail {
+  position: fixed;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.chapter-rail a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  padding: 2px 4px;
+  color: var(--ink-dim);
+  transition: color 0.2s var(--ease-expo);
+}
+
+.chapter-rail .cr-lbl {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 0.2s var(--ease-expo), transform 0.2s var(--ease-expo);
+}
+
+.chapter-rail .cr-dot {
+  width: 10px;
+  height: 1.5px;
+  background: rgba(226, 240, 236, 0.22);
+  transition: width 0.25s var(--ease-expo), background-color 0.25s var(--ease-expo), box-shadow 0.25s;
+}
+
+.chapter-rail a:hover .cr-lbl,
+.chapter-rail a.active .cr-lbl {
+  opacity: 1;
+  transform: translateX(0);
+  color: var(--amber-bright);
+}
+
+.chapter-rail a:hover .cr-dot,
+.chapter-rail a.active .cr-dot {
+  width: 22px;
+  background: var(--amber-bright);
+  box-shadow: 0 0 8px rgba(229, 141, 53, 0.6);
+}
+
+@media (max-width: 1240px) {
+  .chapter-rail {
+    display: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .epoch-hscroll-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    transform: none !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .epoch-hscroll-track {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ================= Spotlight Hover Glow (Machined Aerospace Surface) ================= */
 .spotlight {
   --mx: 50%;
@@ -149,10 +432,10 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: rgba(7, 10, 12, 0.78);
+  background: rgba(3, 5, 7, 0.84);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px dashed rgba(226, 240, 236, 0.18);
+  border: 1px dashed rgba(226, 240, 236, 0.17);
   margin: -0.5px;
 }
 
@@ -377,7 +660,9 @@
 .train-progress-track i {
   display: block;
   height: 100%;
-  width: 0%;
+  width: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
   background: linear-gradient(90deg, var(--mint), var(--amber-bright));
   box-shadow: 0 0 8px rgba(122, 216, 197, 0.55);
 }
@@ -553,12 +838,12 @@
 .hud-island {
   position: absolute;
   z-index: 6;
-  background: rgba(7, 11, 13, 0.74);
+  background: rgba(3, 5, 7, 0.82);
   backdrop-filter: blur(18px) saturate(135%);
   -webkit-backdrop-filter: blur(18px) saturate(135%);
   border: 1px solid var(--line-default);
   border-radius: 6px;
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.055);
 }
 
 .hud-tl {

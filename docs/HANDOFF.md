@@ -4,9 +4,9 @@
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
 status: IDLE
 owner: Antigravity
-started_at: 2026-11-28T01:12:00+08:00
-updated_at: 2026-11-28T01:32:00+08:00
-finished_at: 2026-11-28T01:32:00+08:00
+started_at: 2026-11-28T01:36:00+08:00
+updated_at: 2026-11-28T01:58:00+08:00
+finished_at: 2026-11-28T01:58:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -62,6 +62,15 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-11-28 01:58 (+08:00) · Antigravity
+- **状态**：已完成并推送 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要**：
+  1. **修复首屏地球与乱线（`src/data/corridors.js`、`src/modules/hero.js`、`src/modules/scenes.js`）**：移除假扁椭圆 `.horizon-dome`，重构为面向中国的真实三维正射球面地球（接入自然资源部 `china.json` 省界/国界/南海九段线 + 全半球欧亚及印太大陆轮廓 + 真实球面经纬网 + 瑞利大气散射弧光），并将首屏/Act 2/Act 4 原始 344 条散乱直线弦替换为 22 条真实多站「八纵八横」骨干走廊。
+  2. **首屏双轨立体环绕字幕（`src/modules/hero.js`）**：围绕地球渲染前后深度遮挡的双倾角反向旋转星环文字（外环冰薄荷承载空间骨干走廊，内环轨道琥珀承载 CR400AF 与时空压缩指标，寓意「双线对开 · 八纵八横」），不遮挡中国主视觉。
+  3. **复兴号暗黑科技质感与蓝图线框双模式（`src/modules/trainShowcase.js`）**：将写实红白涂装升级为契合全站调性的「暗黑航天钛合金实体 + 琥珀流光色带 + 冰薄荷 CAD 边缘线框」（`钛金实体`），并在右上角新增一键切换 **`蓝图线框`** 全息 CAD 透视模式；Act 3 滚动行程扩展至 `440vh` 四段叙事（进站 → 透视 → 拆解 → 测控）。
+  4. **纯黑基底与现代动效/长叙事升级（`tokens.css`、`layout.css`、`components.css`、`motion.js`、`index.html`）**：全站底色压深至 `#000000` OLED 纯黑（颗粒层改为 `overlay` 混合不发灰）；新增流光文字、按行遮罩揭示、模糊/幕布揭示、打字机、乱码解码、带 WCAG 2.2.2 暂停/播放按钮的遥测跑马灯、滚动横向五纪元编年轨、Act 3→4 尺度跃迁转场幕（`#bridge`）及右侧章节快速定位轨；全面遵循 `modern-web-guidance`，以原生 CSS Scroll-Driven Animations（`animation-timeline: scroll()` / `view()` + `@supports` 特性检测与 JS 回退）驱动合成器线程 `scaleX`/`translate3d`，移除全局 `0.01ms` 动画覆盖并改为按规则 opt-in `prefers-reduced-motion: no-preference`。
+- **验证情况**：全部 ES Modules 已通过 `node --check` 静态语法校验且本地服务器（`:4174`）正常运行；因服务端重启后内置 webview 浏览器会话断开，本轮最新视觉画面尚未完成自动截图目检，需在浏览器刷新复核首屏双环地球、纯黑层次与复兴号双模式渲染效果。
 
 ### 2026-11-28 01:32 (+08:00) · Antigravity
 - **状态**：已完成并经真浏览器目检验收，锁已释放（`IDLE`），已同步推送 `origin/main`。

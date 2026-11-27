@@ -16,12 +16,12 @@ async function bootstrap() {
   // Act 3 real SolidWorks CR400AF 3D arrival & disassembly stage (starts loading GLB in parallel)
   const trainCtrl = initTrainShowcase();
 
-  const { data } = await loadDatasets();
+  const { china, data } = await loadDatasets();
 
-  // Act 1-4 bespoke canvas scenes
-  initHero(data);
-  initManifestoScene(data);
-  initConstellationScene(data);
+  // Act 1-4 bespoke canvas scenes (with real MNR China GeoJSON + clean 八纵八横 corridors)
+  initHero(data, china);
+  initManifestoScene(data, china);
+  initConstellationScene(data, china);
 
   // Interactive WebGL, ECharts & table controllers
   const controllers = [

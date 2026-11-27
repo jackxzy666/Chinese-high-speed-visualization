@@ -21,6 +21,18 @@
   <!-- Subtle cinematic film-grain texture -->
   <div class="grain-overlay" aria-hidden="true"></div>
 
+  <!-- Minimal Right-Edge 7-Act Chapter Snap Rail -->
+  <aside class="chapter-rail" id="chapterRail" aria-label="章节快速定位">
+    <a href="#hero" data-sec="hero" aria-label="首屏"><span class="cr-dot"></span><span class="cr-lbl mono">00</span></a>
+    <a href="#manifesto" data-sec="manifesto" aria-label="宏观态势"><span class="cr-dot"></span><span class="cr-lbl mono">01</span></a>
+    <a href="#train" data-sec="train" aria-label="复兴号三维拆解"><span class="cr-dot"></span><span class="cr-lbl mono">02</span></a>
+    <a href="#constellation" data-sec="constellation" aria-label="星群洞察"><span class="cr-dot"></span><span class="cr-lbl mono">03</span></a>
+    <a href="#evolution" data-sec="evolution" aria-label="时空演化"><span class="cr-dot"></span><span class="cr-lbl mono">04</span></a>
+    <a href="#reachability" data-sec="reachability" aria-label="省会可达性"><span class="cr-dot"></span><span class="cr-lbl mono">05</span></a>
+    <a href="#analytics" data-sec="analytics" aria-label="运能结构"><span class="cr-dot"></span><span class="cr-lbl mono">06</span></a>
+    <a href="#ledger" data-sec="ledger" aria-label="区段台账"><span class="cr-dot"></span><span class="cr-lbl mono">07</span></a>
+  </aside>
+
   <!-- ================= Minimal Floating Telemetry Topbar ================= -->
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
@@ -46,42 +58,21 @@
 
   <main>
     <!-- ================= ACT 1: 全幅轨道日蚀首屏 (ORVION × Orbital Horizon) ================= -->
-    <section class="act-hero" id="hero">
+    <section class="act-hero" id="hero" data-sec="hero">
       <div class="hero-atmosphere" aria-hidden="true"></div>
 
       <!-- Full-bleed monumental chrome display title -->
       <div class="hero-monument">
-        <div class="monument-en" aria-hidden="true">CHINA HSR</div>
+        <div class="monument-en shimmer-chrome" aria-hidden="true">CHINA HSR</div>
         <div class="monument-sub-row">
           <span class="mono" data-scramble="ORBITAL RAIL TELEMETRY // 2008—2026">ORBITAL RAIL TELEMETRY // 2008—2026</span>
-          <span class="mono">357 SEGMENTS · 284 CITIES</span>
+          <span class="mono type-caret" data-typewriter="357 SEGMENTS · 284 CITIES · 4.8万 KM">357 SEGMENTS · 284 CITIES · 4.8万 KM</span>
         </div>
       </div>
 
-      <!-- Centerpiece: Orbital Horizon Dome + Precision SVG Reticle + Live HSR Star-Map Canvas -->
-      <div class="hero-stage" data-parallax="-0.08">
-        <div class="horizon-dome" aria-hidden="true"></div>
-        <svg class="orbital-reticle" viewBox="0 0 800 800" aria-hidden="true">
-          <defs>
-            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="rgba(224,242,237,0.42)"/>
-              <stop offset="50%" stop-color="rgba(142,174,168,0.12)"/>
-              <stop offset="100%" stop-color="rgba(229,141,53,0.34)"/>
-            </linearGradient>
-          </defs>
-          <circle cx="400" cy="400" r="356" fill="none" stroke="rgba(224,242,237,0.08)" stroke-width="1" stroke-dasharray="2 8"/>
-          <circle cx="400" cy="400" r="312" fill="none" stroke="url(#ringGrad)" stroke-width="1"/>
-          <circle cx="400" cy="400" r="248" fill="none" stroke="rgba(224,242,237,0.06)" stroke-width="1"/>
-          <g class="reticle-spin">
-            <line x1="400" y1="36" x2="400" y2="54" stroke="rgba(229,141,53,0.8)" stroke-width="1.5"/>
-            <line x1="400" y1="746" x2="400" y2="764" stroke="rgba(224,242,237,0.5)" stroke-width="1"/>
-            <line x1="36" y1="400" x2="54" y2="400" stroke="rgba(224,242,237,0.5)" stroke-width="1"/>
-            <line x1="746" y1="400" x2="764" y2="400" stroke="rgba(224,242,237,0.5)" stroke-width="1"/>
-            <polygon points="400,82 405,88 400,94 395,88" fill="#E58D35"/>
-            <polygon points="712,400 706,405 700,400 706,395" fill="#C5F0E6"/>
-          </g>
-        </svg>
-        <canvas class="hero-canvas" id="heroCanvas" aria-label="中国高速铁路 357 条区段空间拓扑动态星图"></canvas>
+      <!-- Centerpiece: True 3D Orthographic Earth Globe facing China + Clean 八纵八横 HSR Network -->
+      <div class="hero-stage" data-parallax="-0.06">
+        <canvas class="hero-canvas" id="heroCanvas" aria-label="面向中国的三维球面地球与八纵八横高速铁路骨干网络"></canvas>
       </div>
 
       <!-- Bottom asymmetric corners (ORVION composition) -->
@@ -91,28 +82,60 @@
             <span class="beacon-sm" aria-hidden="true"></span>
             <span data-scramble="NATIONAL HIGH-SPEED RAIL NETWORK">NATIONAL HIGH-SPEED RAIL NETWORK</span>
           </div>
-          <h1>中国高速铁路网络<br>时空演化与可达性分析</h1>
+          <h1>
+            <span class="line-mask"><span style="--ld:0">中国高速铁路网络</span></span>
+            <span class="line-mask"><span style="--ld:1">时空演化与可达性分析</span></span>
+          </h1>
         </div>
 
         <div class="hero-cta-group rv" style="--d:2">
-          <a href="#evolution" class="btn-orbital">
-            <span>启动时空演化指挥舱</span>
+          <a href="#train" class="btn-orbital">
+            <span>进入复兴号三维叙事</span>
             <span class="btn-arrow" aria-hidden="true">→</span>
           </a>
         </div>
       </div>
     </section>
 
+    <!-- ================= 极简发丝级轨道遥测跑马灯 ================= -->
+    <div class="telemetry-marquee" id="telemetryMarquee" role="region" aria-label="全国高铁关键走廊与运能速览">
+      <div class="marquee-track mono">
+        <div class="marquee-group">
+          <span>京沪高铁 <b>1,318 KM</b> · 350 KM/H</span><i>/</i>
+          <span>京广高铁 <b>2,298 KM</b> · 350 KM/H</span><i>/</i>
+          <span>沪昆高铁 <b>2,252 KM</b> · 东西大动脉</span><i>/</i>
+          <span>兰新高铁 <b>1,776 KM</b> · 亚欧陆桥</span><i>/</i>
+          <span class="amber">CR400AF · 8 编组 4M4T · 10,140 KW</span><i>/</i>
+          <span>最大连通子图 <b class="mint">93.7%</b></span><i>/</i>
+          <span>郑州 4 小时直达 <b>15 省会</b></span><i>/</i>
+          <span>平均时空压缩 <b class="amber">−59%</b></span><i>/</i>
+        </div>
+        <div class="marquee-group" aria-hidden="true">
+          <span>京沪高铁 <b>1,318 KM</b> · 350 KM/H</span><i>/</i>
+          <span>京广高铁 <b>2,298 KM</b> · 350 KM/H</span><i>/</i>
+          <span>沪昆高铁 <b>2,252 KM</b> · 东西大动脉</span><i>/</i>
+          <span>兰新高铁 <b>1,776 KM</b> · 亚欧陆桥</span><i>/</i>
+          <span class="amber">CR400AF · 8 编组 4M4T · 10,140 KW</span><i>/</i>
+          <span>最大连通子图 <b class="mint">93.7%</b></span><i>/</i>
+          <span>郑州 4 小时直达 <b>15 省会</b></span><i>/</i>
+          <span>平均时空压缩 <b class="amber">−59%</b></span><i>/</i>
+        </div>
+      </div>
+      <button type="button" class="marquee-pause mono" id="btnMarqueePause">暂停</button>
+    </div>
+
     <!-- ================= ACT 2: 非对称宏观宣言与 3+1 阶梯叠压矩阵 (ORVION) ================= -->
     <section class="act-manifesto" id="manifesto" data-sec="manifesto">
       <div class="container">
-        <div class="manifesto-eyebrow mono rv">·· 01 / NETWORK ARCHITECTURE ··</div>
+        <div class="manifesto-eyebrow mono rv">
+          <span class="type-caret" data-typewriter="·· 01 / NETWORK ARCHITECTURE ··">·· 01 / NETWORK ARCHITECTURE ··</span>
+        </div>
 
         <div class="manifesto-thesis rv" style="--d:1">
           <h2>
-            <span class="thesis-line">十七年营业里程增长七十倍，</span>
-            <span class="thesis-line indent">连接二百八十四座地级以上城市，</span>
-            <span class="thesis-line indent">构筑覆盖全国的四小时高铁路网。</span>
+            <span class="thesis-line line-mask"><span style="--ld:0">十七年营业里程增长七十倍，</span></span>
+            <span class="thesis-line indent line-mask"><span style="--ld:1">连接二百八十四座地级以上城市，</span></span>
+            <span class="thesis-line indent line-mask"><span style="--ld:2">构筑覆盖全国的四小时高铁路网。</span></span>
           </h2>
         </div>
 
@@ -141,7 +164,38 @@
             </article>
             <article class="metric-cell metric-stepped spotlight rv" style="--d:3">
               <div class="metric-top"><span class="mono">04 /</span> 平均时空压缩</div>
-              <div class="metric-val amber"><span class="num" id="kpiCompress" data-count="59" data-dec="0" data-prefix="−">−59</span><small>%</small></div>
+              <div class="metric-val shimmer-amber"><span class="num" id="kpiCompress" data-count="59" data-dec="0" data-prefix="−">−59</span><small>%</small></div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Scroll-Driven Horizontal Epoch Rail bridging Macro KPIs into CR400AF 3D Act -->
+        <div class="epoch-hscroll-wrap rv" style="--d:2">
+          <div class="epoch-hscroll-track" data-hscroll="-140">
+            <article class="epoch-item">
+              <span class="epoch-yr num">2008</span>
+              <span class="epoch-title">京津城际首通</span>
+              <span class="epoch-meta mono">350 KM/H · 零的突破</span>
+            </article>
+            <article class="epoch-item">
+              <span class="epoch-yr num">2011</span>
+              <span class="epoch-title">京沪高铁贯通</span>
+              <span class="epoch-meta mono">1,318 KM · 东部纵贯</span>
+            </article>
+            <article class="epoch-item">
+              <span class="epoch-yr num">2012</span>
+              <span class="epoch-title">京广全线运营</span>
+              <span class="epoch-meta mono">2,298 KM · 南北主脊</span>
+            </article>
+            <article class="epoch-item accent">
+              <span class="epoch-yr num amber">2017</span>
+              <span class="epoch-title">复兴号 CR400AF 首发</span>
+              <span class="epoch-meta mono">中国标准动车组 · 350 KM/H 达速</span>
+            </article>
+            <article class="epoch-item">
+              <span class="epoch-yr num mint">2024</span>
+              <span class="epoch-title">路网突破 4.8 万公里</span>
+              <span class="epoch-meta mono">占全球高速铁路总里程超 70%</span>
             </article>
           </div>
         </div>
@@ -164,12 +218,13 @@
           </div>
           <div class="train-step-rail" role="tablist" aria-label="叙事阶段">
             <button type="button" class="train-step active" data-train-step="arrive"><span class="mono">01</span>进站</button>
-            <button type="button" class="train-step" data-train-step="explode"><span class="mono">02</span>拆解</button>
-            <button type="button" class="train-step" data-train-step="inspect"><span class="mono">03</span>测控</button>
+            <button type="button" class="train-step" data-train-step="reveal"><span class="mono">02</span>透视</button>
+            <button type="button" class="train-step" data-train-step="explode"><span class="mono">03</span>拆解</button>
+            <button type="button" class="train-step" data-train-step="inspect"><span class="mono">04</span>测控</button>
           </div>
         </div>
 
-        <!-- Top-Right Live Telemetry & Assemble/Explode Toggle -->
+        <!-- Top-Right Live Telemetry, Stealth/Wireframe Switch & Assemble/Explode Toggle -->
         <div class="hud-island train-hud-tr">
           <div class="train-metric">
             <span class="k">运行速度</span>
@@ -181,6 +236,10 @@
             <span class="v num mint" id="trainExplodeVal">0%</span>
           </div>
           <span class="hud-sep" aria-hidden="true"></span>
+          <div class="pill-group train-mode-switch" role="group" aria-label="模型渲染风格">
+            <button type="button" class="pill active" data-train-mode="tech">钛金实体</button>
+            <button type="button" class="pill" data-train-mode="wireframe">蓝图线框</button>
+          </div>
           <button type="button" class="pill train-toggle-btn" id="btnTrainExplode">拆解部件</button>
         </div>
 
@@ -210,6 +269,36 @@
       </div>
     </section>
 
+    <!-- ================= 幕间尺度跃迁转场：从装备工程到全国路网 ================= -->
+    <section class="act-bridge" id="bridge" aria-label="从单列动车组到全国高铁路网的尺度跃迁">
+      <div class="container bridge-inner">
+        <div class="bridge-eyebrow mono rv">
+          <span data-scramble="·· SCALE TRANSITION // ROLLING STOCK → NATIONAL NETWORK ··">·· SCALE TRANSITION // ROLLING STOCK → NATIONAL NETWORK ··</span>
+        </div>
+        <h2 class="bridge-thesis rv" style="--d:1">
+          <span class="line-mask"><span style="--ld:0">从一列标准动车组，</span></span>
+          <span class="line-mask indent"><span style="--ld:1">到覆盖全国的立体高速轨网。</span></span>
+        </h2>
+        <div class="bridge-beam" aria-hidden="true">
+          <i class="bridge-beam-fill" id="bridgeBeamFill"></i>
+        </div>
+        <div class="bridge-ratios rv" style="--d:2">
+          <div class="bridge-ratio">
+            <span class="mono br-k">01 / 单列标准编组</span>
+            <span class="num br-v">209 <small>m · 8 节</small></span>
+          </div>
+          <div class="bridge-ratio">
+            <span class="mono br-k">02 / 全国动车组保有</span>
+            <span class="num br-v mint">4,806 <small>标准组</small></span>
+          </div>
+          <div class="bridge-ratio">
+            <span class="mono br-k">03 / 全国高铁营业总程</span>
+            <span class="num br-v shimmer-amber">48,000 <small>km</small></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ================= ACT 4: 悬浮星群洞察画布 (Behance 经典对角三浮卡构成) ================= -->
     <section class="act-constellation" id="constellation" data-sec="constellation">
       <canvas class="constellation-canvas" id="constellationCanvas" aria-label="全国高铁拓扑星群背景"></canvas>
@@ -218,7 +307,10 @@
       <div class="container constellation-layer">
         <div class="constellation-head rv">
           <div class="mono sec-kicker" data-scramble="03 // MULTI-DIMENSIONAL TOPOLOGY">03 // MULTI-DIMENSIONAL TOPOLOGY</div>
-          <h2>复杂路网，<br>三维结构洞察。</h2>
+          <h2>
+            <span class="line-mask"><span style="--ld:0">复杂路网，</span></span>
+            <span class="line-mask"><span style="--ld:1">三维结构洞察。</span></span>
+          </h2>
         </div>
 
         <div class="float-cards-field">
@@ -408,7 +500,7 @@
         </div>
 
         <!-- Mode A: Orbital Isochrone Radar -->
-        <div class="reach-panel rv" id="viewIsochrone" style="--d:2">
+        <div class="reach-panel rv-curtain" id="viewIsochrone" style="--d:1">
           <div class="iso-grid">
             <div class="glass-frame iso-map-frame">
               <div class="iso-radar-glow" aria-hidden="true"></div>
@@ -493,7 +585,7 @@
         </div>
 
         <!-- Top Asymmetric Split: Unified Tabbed Macro Deck (Left 64%) + Stepped Phases & CAGR (Right 36%) -->
-        <div class="macro-split rv" style="--d:1">
+        <div class="macro-split rv-curtain" style="--d:1">
           <div class="glass-frame chart-card spotlight">
             <div class="card-head">
               <div class="pill-group" id="macroChartSwitch" role="tablist" aria-label="宏观趋势指标切换">
@@ -609,7 +701,7 @@
           </select>
         </div>
 
-        <div class="glass-frame table-frame rv" style="--d:2">
+        <div class="glass-frame table-frame rv-curtain" style="--d:1">
           <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="ledgerCaption">
             <table id="ledgerTable" class="data-table">
               <caption id="ledgerCaption" class="sr-only">中国高速铁路 357 条线路区段台账</caption>

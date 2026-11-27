@@ -11,7 +11,9 @@ const SUBSYSTEMS = {
     code: "SYS-01 // AERODYNAMIC SHELL",
     name: "流线型铝合金车体",
     accent: "#7ad8c5",
+    edgeColor: 0x7ad8c5,
     explode: [0, 0, 0],
+    stage: 0, // anchor
     delay: 0.0,
     focus: { pos: [19, 6.2, 23], target: [2.5, 2.0, 0] },
     specs: [
@@ -25,8 +27,10 @@ const SUBSYSTEMS = {
     code: "SYS-02 // ROOF FAIRING & HVAC",
     name: "车顶导流罩与空调舱",
     accent: "#e6f2ef",
-    explode: [0, 3.8, 0],
-    delay: 0.06,
+    edgeColor: 0xbfece2,
+    explode: [0, 3.9, 0],
+    stage: 1, // opens first during Phase 2 Cabin Reveal!
+    delay: 0.0,
     focus: { pos: [14, 10.5, 26], target: [-4.0, 5.2, 0] },
     specs: [
       ["气动构型", "全平顺嵌入式车顶导流"],
@@ -39,8 +43,10 @@ const SUBSYSTEMS = {
     code: "SYS-03 // CURRENT COLLECTION",
     name: "高压单臂受电弓系统",
     accent: "#f4ae60",
-    explode: [0, 6.4, 0],
-    delay: 0.14,
+    edgeColor: 0xf4ae60,
+    explode: [0, 6.5, 0],
+    stage: 1, // rises with roof in Phase 2
+    delay: 0.08,
     focus: { pos: [-7, 13.0, 19], target: [-18.5, 8.2, 0] },
     specs: [
       ["牵引网压", "AC 25 kV / 50 Hz"],
@@ -53,8 +59,10 @@ const SUBSYSTEMS = {
     code: "SYS-04 // BUSINESS CABIN",
     name: "商务座舱总成",
     accent: "#f4ae60",
-    explode: [0.3, 2.15, 0.55],
-    delay: 0.10,
+    edgeColor: 0xf4ae60,
+    explode: [0.3, 2.2, 0.55],
+    stage: 2, // separates in Phase 3 Full Disassembly
+    delay: 0.04,
     focus: { pos: [13, 6.8, 13.5], target: [4.0, 3.5, 0.4] },
     specs: [
       ["布置位置", "01 / 08 头车前部独立舱室"],
@@ -67,8 +75,10 @@ const SUBSYSTEMS = {
     code: "SYS-05 // PASSENGER CABIN",
     name: "二等客室座椅系统",
     accent: "#7ad8c5",
-    explode: [0, 2.05, 0.35],
-    delay: 0.12,
+    edgeColor: 0x7ad8c5,
+    explode: [0, 2.1, 0.35],
+    stage: 2,
+    delay: 0.08,
     focus: { pos: [6, 7.6, 17.5], target: [-5.5, 3.4, 0.2] },
     specs: [
       ["列编定员", "8 节标准编组定员 576 人"],
@@ -81,8 +91,10 @@ const SUBSYSTEMS = {
     code: "SYS-06 // RUNNING GEAR",
     name: "无摇枕高速转向架",
     accent: "#7ad8c5",
-    explode: [0, -2.45, 0],
-    delay: 0.08,
+    edgeColor: 0x7ad8c5,
+    explode: [0, -2.5, 0],
+    stage: 2,
+    delay: 0.06,
     focus: { pos: [14, 1.8, 22], target: [-2.0, -1.6, 0] },
     specs: [
       ["悬挂体系", "空气弹簧 + 抗蛇行油压减振器"],
@@ -95,8 +107,10 @@ const SUBSYSTEMS = {
     code: "SYS-07 // WHEELSET & BRAKE",
     name: "锻钢轮对与轴盘制动",
     accent: "#f4ae60",
-    explode: [0, -4.65, 0],
-    delay: 0.16,
+    edgeColor: 0xf4ae60,
+    explode: [0, -4.75, 0],
+    stage: 2,
+    delay: 0.14,
     focus: { pos: [13, -1.2, 21], target: [-2.0, -3.9, 0] },
     specs: [
       ["标准轨距", "1,435 mm · 车轮直径 920 mm"],
@@ -104,6 +118,23 @@ const SUBSYSTEMS = {
       ["紧急制动", "350 km/h 初速制动距离 ≤ 6,500 m"],
     ],
   },
+};
+
+/**
+ * Orbital Stealth Titanium material palette harmonizing CR400AF with our dark aerospace site.
+ */
+const TECH_PALETTE = {
+  cr_shell_silver: { color: 0x162127, metalness: 0.80, roughness: 0.28, emissive: 0x050c10, emissiveIntensity: 0.25 },
+  cr_livery_red:   { color: 0xe58d35, metalness: 0.55, roughness: 0.22, emissive: 0xe58d35, emissiveIntensity: 0.58 },
+  cr_glass_dark:   { color: 0x030709, metalness: 0.94, roughness: 0.06, emissive: 0x061618, emissiveIntensity: 0.32 },
+  cr_trim_dark:    { color: 0x0d1418, metalness: 0.72, roughness: 0.38, emissive: 0x000000, emissiveIntensity: 0.0 },
+  cr_trim_steel:   { color: 0x30424a, metalness: 0.84, roughness: 0.30, emissive: 0x040b0e, emissiveIntensity: 0.15 },
+  cr_bogie_iron:   { color: 0x1a262c, metalness: 0.88, roughness: 0.36, emissive: 0x040b0e, emissiveIntensity: 0.18 },
+  cr_wheel_steel:  { color: 0x709094, metalness: 0.94, roughness: 0.18, emissive: 0x0b1a1c, emissiveIntensity: 0.22 },
+  cr_panto_metal:  { color: 0x567a7a, metalness: 0.88, roughness: 0.24, emissive: 0x0d2220, emissiveIntensity: 0.25 },
+  cr_panto_red:    { color: 0xf4ae60, metalness: 0.48, roughness: 0.26, emissive: 0xe58d35, emissiveIntensity: 0.62 },
+  cr_seat_biz:     { color: 0x5c3416, metalness: 0.22, roughness: 0.42, emissive: 0xe58d35, emissiveIntensity: 0.20 },
+  cr_seat_2nd:     { color: 0x1b3037, metalness: 0.36, roughness: 0.48, emissive: 0x7ad8c5, emissiveIntensity: 0.10 },
 };
 
 function clamp(v, lo, hi) {
@@ -119,11 +150,6 @@ function smoothstep(a, b, x) {
   return t * t * (3 - 2 * t);
 }
 
-function easeOutQuart(t) {
-  const k = 1 - clamp(t, 0, 1);
-  return 1 - k * k * k * k;
-}
-
 function easeInOutCubic(t) {
   const x = clamp(t, 0, 1);
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -133,23 +159,23 @@ function createTrackGroup() {
   const track = new THREE.Group();
   const trackLen = 460;
 
-  // Dark obsidian ballast slab
+  // Pitch-black obsidian slab track
   const slabGeo = new THREE.BoxGeometry(trackLen, 0.24, 4.4);
   const slabMat = new THREE.MeshStandardMaterial({
-    color: 0x090e11,
-    roughness: 0.88,
-    metalness: 0.15,
+    color: 0x040709,
+    roughness: 0.90,
+    metalness: 0.20,
   });
   const slab = new THREE.Mesh(slabGeo, slabMat);
   slab.position.set(-40, -0.26, 0);
   track.add(slab);
 
-  // Two standard-gauge 1435mm steel rails (Z = ±0.7175 m)
+  // Machined steel rails at standard gauge 1,435mm
   const railGeo = new THREE.BoxGeometry(trackLen, 0.14, 0.085);
   const railMat = new THREE.MeshStandardMaterial({
-    color: 0x8ea4a0,
-    roughness: 0.24,
-    metalness: 0.9,
+    color: 0x6c8886,
+    roughness: 0.22,
+    metalness: 0.92,
   });
   for (const sz of [-0.7175, 0.7175]) {
     const rail = new THREE.Mesh(railGeo, railMat);
@@ -157,17 +183,17 @@ function createTrackGroup() {
     track.add(rail);
   }
 
-  // Subtle glowing mint & amber guide rails flanking the trackbed
-  const glowGeo = new THREE.BoxGeometry(trackLen, 0.025, 0.035);
+  // Luminous Orbital Mint & Amber flanking telemetry rails
+  const glowGeo = new THREE.BoxGeometry(trackLen, 0.024, 0.036);
   const mintGlowMat = new THREE.MeshBasicMaterial({
     color: 0x7ad8c5,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.52,
   });
   const amberGlowMat = new THREE.MeshBasicMaterial({
     color: 0xe58d35,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.42,
   });
   const guideL = new THREE.Mesh(glowGeo, mintGlowMat);
   guideL.position.set(-40, -0.13, 2.24);
@@ -177,13 +203,13 @@ function createTrackGroup() {
   guideR.position.set(-40, -0.13, -2.24);
   track.add(guideR);
 
-  // Instanced concrete sleepers
+  // Dark stealth sleepers
   const sleeperCount = 460;
   const sleeperGeo = new THREE.BoxGeometry(0.28, 0.11, 2.6);
   const sleeperMat = new THREE.MeshStandardMaterial({
-    color: 0x162024,
-    roughness: 0.84,
-    metalness: 0.2,
+    color: 0x0d1518,
+    roughness: 0.85,
+    metalness: 0.25,
   });
   const sleepers = new THREE.InstancedMesh(sleeperGeo, sleeperMat, sleeperCount);
   const dummy = new THREE.Object3D();
@@ -195,7 +221,7 @@ function createTrackGroup() {
   sleepers.instanceMatrix.needsUpdate = true;
   track.add(sleepers);
 
-  // Architectural telemetry horizon grid under track (pure LineSegments — zero shader NaN risk)
+  // Subtle architectural telemetry horizon grid
   const gridVerts = [];
   const halfX = 160;
   const halfZ = 48;
@@ -210,7 +236,7 @@ function createTrackGroup() {
   const gridMat = new THREE.LineBasicMaterial({
     color: 0x7ad8c5,
     transparent: true,
-    opacity: 0.08,
+    opacity: 0.085,
   });
   track.add(new THREE.LineSegments(gridGeo, gridMat));
 
@@ -218,16 +244,13 @@ function createTrackGroup() {
 }
 
 function createExplodeGuides() {
-  // Precision vertical engineering alignment hairlines linking exploded layers
   const anchors = [
-    // Head car roof & interior & bogie/wheel datum lines
-    { x: 9.2, z: 0, y0: -4.6, y1: 7.4 },
-    { x: -10.8, z: 0, y0: -4.6, y1: 7.8 },
-    { x: 3.8, z: 0.55, y0: 1.4, y1: 4.9 },
-    { x: -5.4, z: 0.35, y0: 1.4, y1: 5.0 },
-    // Pantograph vertical alignment axis on Car 2
-    { x: -18.4, z: 0, y0: 0.0, y1: 10.6 },
-    { x: -35.8, z: 0, y0: -4.6, y1: 7.6 },
+    { x: 9.2, z: 0, y0: -4.7, y1: 7.5 },
+    { x: -10.8, z: 0, y0: -4.7, y1: 7.9 },
+    { x: 3.8, z: 0.55, y0: 1.4, y1: 5.0 },
+    { x: -5.4, z: 0.35, y0: 1.4, y1: 5.1 },
+    { x: -18.2, z: 0, y0: 0.0, y1: 10.7 },
+    { x: -35.8, z: 0, y0: -4.7, y1: 7.7 },
   ];
 
   const verts = [];
@@ -252,7 +275,7 @@ function createExplodeGuides() {
 function createHeadlightGlow() {
   const group = new THREE.Group();
   const lampGeo = new THREE.SphereGeometry(0.14, 12, 12);
-  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd599 });
   for (const sz of [-0.88, 0.88]) {
     const lamp = new THREE.Mesh(lampGeo, lampMat);
     lamp.position.set(12.35, 1.42, sz);
@@ -274,6 +297,7 @@ export function initTrainShowcase() {
     progressFill: document.getElementById("trainProgressFill"),
     stepDots: Array.from(section.querySelectorAll("[data-train-step]")),
     partBtns: Array.from(section.querySelectorAll("[data-train-part]")),
+    modeBtns: Array.from(section.querySelectorAll("[data-train-mode]")),
     toggleBtn: document.getElementById("btnTrainExplode"),
     loading: document.getElementById("trainLoading"),
     card: document.getElementById("trainTooltip"),
@@ -284,7 +308,6 @@ export function initTrainShowcase() {
 
   const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // WebGL Renderer (clean PBR without NaN-prone bloom pass)
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
@@ -301,38 +324,36 @@ export function initTrainShowcase() {
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.24;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x040709, 0.0042);
+  scene.fog = new THREE.FogExp2(0x000000, 0.0044);
 
-  // Studio environment lighting via RoomEnvironment (offline self-hosted)
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
   pmrem.dispose();
 
-  // 3-point Orbital studio lights
-  const hemi = new THREE.HemisphereLight(0xd8eee9, 0x0a1114, 0.72);
+  // Calibrated Orbital Studio Lighting (sculpts dark brushed titanium & amber ribbon sharply)
+  const hemi = new THREE.HemisphereLight(0xbce8e0, 0x05090b, 0.65);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xf3faf8, 2.35);
+  const keyLight = new THREE.DirectionalLight(0xeef8f6, 2.7);
   keyLight.position.set(28, 26, 22);
   scene.add(keyLight);
 
-  const rimMint = new THREE.DirectionalLight(0x7ad8c5, 1.55);
-  rimMint.position.set(-32, 18, -26);
+  const rimMint = new THREE.DirectionalLight(0x7ad8c5, 2.4);
+  rimMint.position.set(-32, 18, -24);
   scene.add(rimMint);
 
-  const underAmber = new THREE.DirectionalLight(0xf4ae60, 1.05);
-  underAmber.position.set(16, -8, 18);
+  const underAmber = new THREE.DirectionalLight(0xf4ae60, 1.45);
+  underAmber.position.set(16, -9, 18);
   scene.add(underAmber);
 
   const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.25, 650);
   camera.position.set(20, 6.4, 28);
 
-  // World groups
   const trackGroup = createTrackGroup();
   scene.add(trackGroup);
 
@@ -348,51 +369,138 @@ export function initTrainShowcase() {
   const explodeGuides = createExplodeGuides();
   heroGroup.add(explodeGuides);
 
-  // Subsystem tracking for smooth explosion & raycast hover highlighting
-  const explodableLayers = []; // { obj, basePos, subsystemId }
-  const interactiveMeshes = []; // Mesh[] tagged with userData.subsystemId
-  const materialRegistry = new Map(); // subsystemId -> Set<MeshStandardMaterial>
-  const meshBaseColors = new WeakMap(); // material -> { emissive, emissiveIntensity }
+  // Subsystem registries for dual-mode rendering (Stealth Tech Titanium vs CAD Blueprint Wireframe)
+  const explodableLayers = [];
+  const interactiveMeshes = [];
+  const subsystemEntries = new Map(); // subsystemId -> { techMats: [], wireMats: [], edgeLines: [] }
+  const trailingEntries = []; // { mesh, techMat, wireMat, edgeLine }
 
-  Object.keys(SUBSYSTEMS).forEach((k) => materialRegistry.set(k, new Set()));
+  Object.keys(SUBSYSTEMS).forEach((k) =>
+    subsystemEntries.set(k, { meshes: [], edgeLines: [] })
+  );
 
-  function tagSubsystem(obj, subsystemId, isExplodable = true) {
-    if (!obj) return;
-    if (isExplodable) {
-      explodableLayers.push({
-        obj,
-        basePos: obj.position.clone(),
-        subsystemId,
-      });
+  // Cache EdgesGeometry per BufferGeometry so instanced wheels/bogies/seats only compute edges ONCE!
+  const edgeGeoCache = new WeakMap();
+  function getCachedEdges(geo, thresholdAngle) {
+    let cached = edgeGeoCache.get(geo);
+    if (!cached) {
+      cached = new THREE.EdgesGeometry(geo, thresholdAngle);
+      edgeGeoCache.set(geo, cached);
     }
-    obj.traverse((child) => {
-      if (!child.isMesh) return;
-      child.userData.subsystemId = subsystemId;
-      interactiveMeshes.push(child);
+    return cached;
+  }
 
-      // Clone material per subsystem so hover highlight never bleeds across unrelated subsystems
-      if (Array.isArray(child.material)) {
-        child.material = child.material.map((m) => cloneAndTrackMat(m, subsystemId));
-      } else if (child.material) {
-        child.material = cloneAndTrackMat(child.material, subsystemId);
-      }
+  function makeTechMaterial(origMat) {
+    const preset = TECH_PALETTE[origMat?.name] || TECH_PALETTE.cr_shell_silver;
+    return new THREE.MeshStandardMaterial({
+      name: origMat?.name || "tech",
+      color: preset.color,
+      metalness: preset.metalness,
+      roughness: preset.roughness,
+      emissive: new THREE.Color(preset.emissive),
+      emissiveIntensity: preset.emissiveIntensity,
+      envMapIntensity: 1.25,
+      side: THREE.DoubleSide,
     });
   }
 
-  function cloneAndTrackMat(mat, subsystemId) {
-    const cloned = mat.clone();
-    cloned.envMapIntensity = 0.92;
-    if (!meshBaseColors.has(cloned)) {
-      meshBaseColors.set(cloned, {
-        emissive: cloned.emissive ? cloned.emissive.clone() : new THREE.Color(0x000000),
-        emissiveIntensity: cloned.emissiveIntensity ?? 0,
-      });
-    }
-    materialRegistry.get(subsystemId).add(cloned);
-    return cloned;
+  function makeWireShellMaterial(origMat) {
+    const isAccent = origMat?.name === "cr_livery_red" || origMat?.name === "cr_panto_red";
+    return new THREE.MeshStandardMaterial({
+      name: (origMat?.name || "wire") + "_shell",
+      color: isAccent ? 0x261406 : 0x03080b,
+      metalness: 0.2,
+      roughness: 0.7,
+      emissive: new THREE.Color(isAccent ? 0xe58d35 : 0x051418),
+      emissiveIntensity: isAccent ? 0.35 : 0.22,
+      transparent: true,
+      opacity: isAccent ? 0.52 : 0.36,
+      depthWrite: true,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
+    });
   }
 
-  // Load real SolidWorks CR400AF GLB
+  function stylizeHeroSubsystem(obj, subsystemId) {
+    if (!obj) return;
+    explodableLayers.push({
+      obj,
+      basePos: obj.position.clone(),
+      subsystemId,
+    });
+
+    const reg = subsystemEntries.get(subsystemId);
+    const sysCfg = SUBSYSTEMS[subsystemId];
+    const isDensePart = subsystemId === "seats_2nd" || subsystemId === "bogie" || subsystemId === "wheels";
+    const angleThreshold = isDensePart ? 34 : 22;
+
+    obj.traverse((child) => {
+      if (!child.isMesh || !child.geometry) return;
+      child.userData.subsystemId = subsystemId;
+      interactiveMeshes.push(child);
+
+      const origMat = Array.isArray(child.material) ? child.material[0] : child.material;
+      const techMat = makeTechMaterial(origMat);
+      const wireMat = makeWireShellMaterial(origMat);
+      child.userData.techMat = techMat;
+      child.userData.wireMat = wireMat;
+      child.userData.techBaseEmissive = techMat.emissive.clone();
+      child.userData.techBaseIntensity = techMat.emissiveIntensity;
+      child.material = techMat;
+
+      // Crisp CAD technical edge wireframe overlay
+      const isLivery = origMat?.name === "cr_livery_red" || origMat?.name === "cr_panto_red";
+      const baseEdgeHex = isLivery ? 0xf4ae60 : sysCfg.edgeColor;
+      const edgeGeo = getCachedEdges(child.geometry, angleThreshold);
+      const edgeMat = new THREE.LineBasicMaterial({
+        color: baseEdgeHex,
+        transparent: true,
+        opacity: isLivery ? 0.45 : isDensePart ? 0.16 : 0.24,
+      });
+      const edgeLine = new THREE.LineSegments(edgeGeo, edgeMat);
+      edgeLine.raycast = () => {}; // never interfere with mesh hover picking
+      edgeLine.userData.baseColor = new THREE.Color(baseEdgeHex);
+      edgeLine.userData.techOpacity = isLivery ? 0.45 : isDensePart ? 0.16 : 0.24;
+      edgeLine.userData.wireOpacity = isLivery ? 0.92 : isDensePart ? 0.56 : 0.78;
+      child.add(edgeLine);
+
+      reg.meshes.push(child);
+      reg.edgeLines.push(edgeLine);
+    });
+  }
+
+  function stylizeTrailingGroup(group) {
+    group.traverse((child) => {
+      if (!child.isMesh || !child.geometry) return;
+      const origMat = Array.isArray(child.material) ? child.material[0] : child.material;
+      const techMat = makeTechMaterial(origMat);
+      const wireMat = makeWireShellMaterial(origMat);
+      child.material = techMat;
+
+      const isLivery = origMat?.name === "cr_livery_red";
+      const edgeGeo = getCachedEdges(child.geometry, 32);
+      const edgeMat = new THREE.LineBasicMaterial({
+        color: isLivery ? 0xf4ae60 : 0x7ad8c5,
+        transparent: true,
+        opacity: isLivery ? 0.36 : 0.14,
+      });
+      const edgeLine = new THREE.LineSegments(edgeGeo, edgeMat);
+      edgeLine.raycast = () => {};
+      child.add(edgeLine);
+
+      trailingEntries.push({
+        mesh: child,
+        techMat,
+        wireMat,
+        edgeLine,
+        techEdgeOp: isLivery ? 0.36 : 0.14,
+        wireEdgeOp: isLivery ? 0.82 : 0.48,
+      });
+    });
+  }
+
   let modelReady = false;
   const loader = new GLTFLoader();
   loader.load(
@@ -408,7 +516,7 @@ export function initTrainShowcase() {
         return;
       }
 
-      // 0) Clone Car 8 Tail Head BEFORE tagging Hero Car 1 materials so hover highlight stays isolated to Hero cars
+      // 0) Clone Car 8 Tail Head BEFORE stylizing Car 1 Hero
       const tailPivot = new THREE.Group();
       const tailBody = carHead.getObjectByName("head_body").clone(true);
       const tailRoof = carHead.getObjectByName("head_roof").clone(true);
@@ -418,21 +526,20 @@ export function initTrainShowcase() {
       tailPivot.rotation.y = Math.PI;
       tailPivot.position.set(-185.04, 0, 0);
 
-      // 1) Hero Car 1 (Real SolidWorks Head Car at X ∈ [-13.8, +13.8])
+      // 1) Hero Car 1 (Real SolidWorks Head Car)
       heroGroup.add(carHead);
       const headBody = carHead.getObjectByName("head_body");
       if (headBody) {
+        stylizeHeroSubsystem(headBody, "body");
         headBody.add(createHeadlightGlow());
-        tagSubsystem(headBody, "body");
       }
-      tagSubsystem(carHead.getObjectByName("head_roof"), "roof");
-      tagSubsystem(carHead.getObjectByName("head_seats_biz"), "seats_biz");
-      tagSubsystem(carHead.getObjectByName("head_seats_2nd"), "seats_2nd");
-      tagSubsystem(carHead.getObjectByName("head_bogie"), "bogie");
-      tagSubsystem(carHead.getObjectByName("head_wheels"), "wheels");
+      stylizeHeroSubsystem(carHead.getObjectByName("head_roof"), "roof");
+      stylizeHeroSubsystem(carHead.getObjectByName("head_seats_biz"), "seats_biz");
+      stylizeHeroSubsystem(carHead.getObjectByName("head_seats_2nd"), "seats_2nd");
+      stylizeHeroSubsystem(carHead.getObjectByName("head_bogie"), "bogie");
+      stylizeHeroSubsystem(carHead.getObjectByName("head_wheels"), "wheels");
 
-      // 2) Hero Car 2 (Real SolidWorks Pantograph Car shifted forward & flipped 180° around its own center
-      //    so the real CAD Pantograph sits cleanly at X ≈ -17.9 m, right behind the Head Car!)
+      // 2) Hero Car 2 (Real SolidWorks Pantograph Car coupled flush behind Car 1)
       const car2Pivot = new THREE.Group();
       const carPantoOffset = new THREE.Group();
       carPantoOffset.position.set(53.04, 0, 0);
@@ -442,39 +549,43 @@ export function initTrainShowcase() {
       car2Pivot.position.set(-26.78, 0, 0);
       heroGroup.add(car2Pivot);
 
-      tagSubsystem(carPanto.getObjectByName("panto_body"), "body");
-      tagSubsystem(carPanto.getObjectByName("panto_roof"), "roof");
-      tagSubsystem(carPanto.getObjectByName("panto_unit"), "panto");
-      tagSubsystem(carPanto.getObjectByName("panto_bogie"), "bogie");
-      tagSubsystem(carPanto.getObjectByName("panto_wheels"), "wheels");
+      stylizeHeroSubsystem(carPanto.getObjectByName("panto_body"), "body");
+      stylizeHeroSubsystem(carPanto.getObjectByName("panto_roof"), "roof");
+      stylizeHeroSubsystem(carPanto.getObjectByName("panto_unit"), "panto");
+      stylizeHeroSubsystem(carPanto.getObjectByName("panto_bogie"), "bogie");
+      stylizeHeroSubsystem(carPanto.getObjectByName("panto_wheels"), "wheels");
 
-      // 3) Trailing Cars 3–8 (Authentic 8-car CR400AF formation via shared GPU BufferGeometry clones!)
+      // 3) Trailing Cars 3–8 (Authentic 8-car formation)
       for (let idx = 2; idx <= 6; idx++) {
         const cloneCar = carMid.clone(true);
         cloneCar.position.set(-(idx - 1) * CAR_PITCH, 0, 0);
         trailingGroup.add(cloneCar);
       }
       trailingGroup.add(tailPivot);
+      stylizeTrailingGroup(trailingGroup);
 
       modelReady = true;
       if (ui.loading) ui.loading.hidden = true;
+      applyRenderMode(state.renderMode);
       updateScrollState(true);
     },
     undefined,
     (err) => {
       console.error("[CRH Atlas] Failed to load CR400AF GLB:", err);
       if (ui.loading) ui.loading.textContent = "CR400AF 三维模型加载失败";
-    },
+    }
   );
 
   // Interactive State
   const state = {
-    scrollP: prefersReduced ? 0.82 : 0,
-    explodeManual: null, // null = scroll-driven, 0 = forced assembled, 1 = forced exploded
-    explodeCurrent: prefersReduced ? 1 : 0,
-    trainXCurrent: prefersReduced ? 0 : -150,
-    focusedPart: null, // clicked subsystem lock or null
-    hoveredPart: null, // raycast hovered subsystem or null
+    renderMode: "tech", // "tech" (Stealth Orbital Titanium + CAD Edges) | "wireframe" (Holographic CAD Wireframe)
+    scrollP: prefersReduced ? 0.84 : 0,
+    explodeManual: null,
+    roofCurrent: prefersReduced ? 1 : 0,
+    fullCurrent: prefersReduced ? 1 : 0,
+    trainXCurrent: prefersReduced ? 0 : -154,
+    focusedPart: null,
+    hoveredPart: null,
     dragYaw: 0,
     dragPitch: 0,
     targetYaw: 0,
@@ -490,8 +601,31 @@ export function initTrainShowcase() {
     dragMoved: false,
   };
 
-  const camPosCurrent = new THREE.Vector3(20, 6.4, 28);
-  const camTargetCurrent = new THREE.Vector3(2, 2.0, 0);
+  function applyRenderMode(mode) {
+    state.renderMode = mode;
+    const isWire = mode === "wireframe";
+
+    for (const reg of subsystemEntries.values()) {
+      for (const mesh of reg.meshes) {
+        mesh.material = isWire ? mesh.userData.wireMat : mesh.userData.techMat;
+      }
+      for (const line of reg.edgeLines) {
+        line.material.opacity = isWire ? line.userData.wireOpacity : line.userData.techOpacity;
+      }
+    }
+    for (const item of trailingEntries) {
+      item.mesh.material = isWire ? item.wireMat : item.techMat;
+      item.edgeLine.material.opacity = isWire ? item.wireEdgeOp : item.techEdgeOp;
+    }
+
+    ui.modeBtns.forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.trainMode === mode);
+    });
+    applyHighlightAndCard(state.hoveredPart);
+  }
+
+  const camPosCurrent = new THREE.Vector3(24.5, 4.4, 24.0);
+  const camTargetCurrent = new THREE.Vector3(2.0, 2.2, 0);
   const desiredCamPos = new THREE.Vector3();
   const desiredCamTarget = new THREE.Vector3();
   const raycaster = new THREE.Raycaster();
@@ -522,18 +656,21 @@ export function initTrainShowcase() {
       state.scrollP = computeScrollProgress();
     }
     if (ui.progressFill) {
-      ui.progressFill.style.width = `${(state.scrollP * 100).toFixed(1)}%`;
+      ui.progressFill.style.transform = `scaleX(${state.scrollP.toFixed(4)})`;
     }
 
     const p = state.scrollP;
     let phaseKey = "arrive";
     let phaseLabel = "01 // 高速进站";
-    if (state.explodeManual === 1 || (state.explodeManual === null && p >= 0.76)) {
+    if (state.explodeManual === 1 || (state.explodeManual === null && p >= 0.78)) {
       phaseKey = "inspect";
-      phaseLabel = "03 // 悬停测控";
-    } else if (state.explodeManual === null && p >= 0.38) {
+      phaseLabel = "04 // 悬停测控";
+    } else if (state.explodeManual === null && p >= 0.50) {
       phaseKey = "explode";
-      phaseLabel = "02 // 分层拆解";
+      phaseLabel = "03 // 全系拆解";
+    } else if (state.explodeManual === null && p >= 0.28) {
+      phaseKey = "reveal";
+      phaseLabel = "02 // 车体透视";
     }
 
     if (force || phaseKey !== lastHudPhase) {
@@ -545,25 +682,42 @@ export function initTrainShowcase() {
     }
   }
 
-  // Highlight + Floating Telemetry Card management
   let activeCardPart = null;
   function applyHighlightAndCard(partId) {
     const active = partId || state.focusedPart;
+    const isWire = state.renderMode === "wireframe";
 
-    // Update material emissive accents
-    for (const [sysId, mats] of materialRegistry.entries()) {
+    for (const [sysId, reg] of subsystemEntries.entries()) {
       const info = SUBSYSTEMS[sysId];
       const accentColor = new THREE.Color(info.accent);
       const isActive = active === sysId;
-      for (const m of mats) {
-        const base = meshBaseColors.get(m);
-        if (!base || !m.emissive) continue;
+      const isDimmed = Boolean(active) && !isActive;
+
+      for (const mesh of reg.meshes) {
+        const m = mesh.material;
+        if (!m || !m.emissive) continue;
         if (isActive) {
           m.emissive.copy(accentColor);
-          m.emissiveIntensity = 0.38;
+          m.emissiveIntensity = isWire ? 0.65 : 0.48;
+        } else if (!isWire) {
+          m.emissive.copy(mesh.userData.techBaseEmissive);
+          m.emissiveIntensity = isDimmed
+            ? mesh.userData.techBaseIntensity * 0.4
+            : mesh.userData.techBaseIntensity;
         } else {
-          m.emissive.copy(base.emissive);
-          m.emissiveIntensity = base.emissiveIntensity;
+          m.emissive.setHex(0x051418);
+          m.emissiveIntensity = isDimmed ? 0.08 : 0.22;
+        }
+      }
+
+      for (const line of reg.edgeLines) {
+        const baseOp = isWire ? line.userData.wireOpacity : line.userData.techOpacity;
+        if (isActive) {
+          line.material.color.copy(accentColor);
+          line.material.opacity = 1.0;
+        } else {
+          line.material.color.copy(line.userData.baseColor);
+          line.material.opacity = isDimmed ? baseOp * 0.35 : baseOp;
         }
       }
     }
@@ -574,7 +728,6 @@ export function initTrainShowcase() {
         ? "pointer"
         : "grab";
 
-    // Render Telemetry Card if hovering or locked on a subsystem
     if (!ui.card) return;
     if (!active || !SUBSYSTEMS[active]) {
       ui.card.hidden = true;
@@ -595,7 +748,6 @@ export function initTrainShowcase() {
     }
     ui.card.hidden = false;
 
-    // Position card cleanly inside stage bounds without overlapping top/bottom HUDs
     if (ui.stage) {
       const rect = ui.stage.getBoundingClientRect();
       const cardW = ui.card.offsetWidth || 286;
@@ -609,7 +761,6 @@ export function initTrainShowcase() {
           left = state.pointerX - cardW - 20;
         }
       } else {
-        // Locked via bottom subsystem pill: anchor cleanly on upper-right telemetry slot
         left = rect.width - cardW - 24;
         top = 88;
       }
@@ -625,7 +776,9 @@ export function initTrainShowcase() {
       btn.classList.toggle("active", btn.dataset.trainPart === active);
     });
     if (ui.toggleBtn) {
-      const isExp = state.explodeManual === 1 || (state.explodeManual === null && state.explodeCurrent > 0.5);
+      const isExp =
+        state.explodeManual === 1 ||
+        (state.explodeManual === null && state.fullCurrent > 0.45);
       ui.toggleBtn.textContent = isExp ? "合拢整车" : "拆解部件";
       ui.toggleBtn.classList.toggle("active", isExp);
     }
@@ -634,7 +787,6 @@ export function initTrainShowcase() {
   // Event Listeners
   window.addEventListener("scroll", () => updateScrollState(false), { passive: true });
 
-  // Pointer hover + gentle drag orbit (never intercepts scroll wheel!)
   canvas.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     state.isDragging = true;
@@ -671,9 +823,8 @@ export function initTrainShowcase() {
     state.isDragging = false;
     try { canvas.releasePointerCapture(e.pointerId); } catch {}
     if (!state.dragMoved && state.hoveredPart) {
-      // Clicking a hovered 3D component toggles lock-focus on it
       state.focusedPart = state.focusedPart === state.hoveredPart ? null : state.hoveredPart;
-      if (state.focusedPart && state.explodeCurrent < 0.45) {
+      if (state.focusedPart && state.fullCurrent < 0.45) {
         state.explodeManual = 1;
       }
       updatePartButtons();
@@ -687,7 +838,12 @@ export function initTrainShowcase() {
     applyHighlightAndCard(null);
   });
 
-  // Bottom subsystem focus pills
+  ui.modeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyRenderMode(btn.dataset.trainMode);
+    });
+  });
+
   ui.partBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       const part = btn.dataset.trainPart;
@@ -708,11 +864,11 @@ export function initTrainShowcase() {
     });
   });
 
-  // Explode / Assemble manual presenter toggle
   if (ui.toggleBtn) {
     ui.toggleBtn.addEventListener("click", () => {
       const currentlyExploded =
-        state.explodeManual === 1 || (state.explodeManual === null && state.explodeCurrent > 0.5);
+        state.explodeManual === 1 ||
+        (state.explodeManual === null && state.fullCurrent > 0.45);
       state.explodeManual = currentlyExploded ? 0 : 1;
       if (state.explodeManual === 0) {
         state.focusedPart = null;
@@ -722,11 +878,11 @@ export function initTrainShowcase() {
     });
   }
 
-  // Click step indicators to scroll smoothly to exact narrative phase
   ui.stepDots.forEach((el) => {
     el.addEventListener("click", () => {
       const step = el.dataset.trainStep;
-      const targetP = step === "arrive" ? 0.22 : step === "explode" ? 0.58 : 0.86;
+      const mapP = { arrive: 0.16, reveal: 0.40, explode: 0.66, inspect: 0.88 };
+      const targetP = mapP[step] ?? 0.2;
       const stickyH = ui.stage ? ui.stage.offsetHeight : window.innerHeight;
       const scrollable = Math.max(1, section.offsetHeight - stickyH);
       const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
@@ -736,10 +892,10 @@ export function initTrainShowcase() {
     });
   });
 
-  // Pause rendering when scrolled offscreen to save GPU/battery
   let rafId = 0;
   let lastTime = performance.now();
   let lastToggleExpState = null;
+
   const io = new IntersectionObserver(
     (entries) => {
       state.inView = entries[0].isIntersecting;
@@ -748,7 +904,7 @@ export function initTrainShowcase() {
         rafId = requestAnimationFrame(tick);
       }
     },
-    { threshold: 0.01 },
+    { threshold: 0.01 }
   );
   io.observe(section);
 
@@ -767,50 +923,55 @@ export function initTrainShowcase() {
     }
 
     const p = state.scrollP;
-    const damp = 1 - Math.exp(-dt * 6.5);
+    const damp = 1 - Math.exp(-dt * 6.2);
 
-    // 1) Phase 1: Train Arrival glide along +X (nose arrives left -> center across 0..0.38)
-    const arriveRaw = clamp(p / 0.38, 0, 1);
+    // Phase 1 (0..0.28): 8-car Arrival glide (350 km/h -> 0 km/h)
+    const arriveRaw = clamp(p / 0.28, 0, 1);
     const arrivalNorm = prefersReduced ? 1 : 1 - Math.pow(1 - arriveRaw, 3);
-    const targetTrainX = -152 * (1 - arrivalNorm);
+    const targetTrainX = -154 * (1 - arrivalNorm);
     state.trainXCurrent = lerp(state.trainXCurrent, targetTrainX, damp);
     trainRoot.position.x = state.trainXCurrent;
 
-    // Live speed telemetry readout (350 km/h -> 0 km/h smoothly across arrival)
-    const simSpeed = p < 0.38 ? Math.round(350 * Math.pow(1 - arriveRaw, 1.45)) : 0;
+    const simSpeed = p < 0.28 ? Math.round(350 * Math.pow(1 - arriveRaw, 1.45)) : 0;
     if (ui.speedVal) ui.speedVal.textContent = String(simSpeed);
 
-    // 2) Phase 2: Layered Exploded Disassembly (scroll-driven across 0.38..0.76 or presenter override)
-    const scrollExplode = prefersReduced ? 1 : easeInOutCubic(clamp((p - 0.38) / 0.38, 0, 1));
-    const targetExplode = state.explodeManual !== null ? state.explodeManual : scrollExplode;
-    state.explodeCurrent = lerp(state.explodeCurrent, targetExplode, 1 - Math.exp(-dt * 5.2));
-    const eVal = state.explodeCurrent;
+    // Phase 2 (0.28..0.52): Roof & Pantograph open first -> Cabin Reveal!
+    // Phase 3 (0.50..0.78): Seats, Bogies & Wheelsets complete full layered disassembly!
+    const scrollRoof = prefersReduced ? 1 : easeInOutCubic(clamp((p - 0.28) / 0.26, 0, 1));
+    const scrollFull = prefersReduced ? 1 : easeInOutCubic(clamp((p - 0.48) / 0.30, 0, 1));
 
+    const targetRoof = state.explodeManual !== null ? state.explodeManual : scrollRoof;
+    const targetFull = state.explodeManual !== null ? state.explodeManual : scrollFull;
+
+    const expDamp = 1 - Math.exp(-dt * 5.2);
+    state.roofCurrent = lerp(state.roofCurrent, targetRoof, expDamp);
+    state.fullCurrent = lerp(state.fullCurrent, targetFull, expDamp);
+
+    const overallExplode = state.roofCurrent * 0.42 + state.fullCurrent * 0.58;
     if (ui.explodeVal) {
-      ui.explodeVal.textContent = `${Math.round(eVal * 100)}%`;
+      ui.explodeVal.textContent = `${Math.round(overallExplode * 100)}%`;
     }
-    const isExpNow = eVal > 0.5;
+    const isExpNow = state.fullCurrent > 0.45;
     if (isExpNow !== lastToggleExpState) {
       lastToggleExpState = isExpNow;
       updatePartButtons();
     }
 
-    // Apply staggered vertical/lateral offsets to each real CAD layer
     for (const layer of explodableLayers) {
       const cfg = SUBSYSTEMS[layer.subsystemId];
-      const localE = smoothstep(cfg.delay, 1.0, eVal);
+      const driver = cfg.stage === 1 ? state.roofCurrent : cfg.stage === 2 ? state.fullCurrent : 0;
+      const localE = smoothstep(cfg.delay, 1.0, driver);
       layer.obj.position.set(
         layer.basePos.x + cfg.explode[0] * localE,
         layer.basePos.y + cfg.explode[1] * localE,
-        layer.basePos.z + cfg.explode[2] * localE,
+        layer.basePos.z + cfg.explode[2] * localE
       );
     }
 
-    // Smoothly slide trailing Cars 3-8 clear of the left frame edge during full cutaway focus
-    trailingGroup.position.x = -eVal * 26.0;
-    explodeGuides.material.opacity = eVal * 0.32;
+    trailingGroup.position.x = -state.fullCurrent * 28.0;
+    explodeGuides.material.opacity = overallExplode * 0.36;
 
-    // 3) Camera choreography (Arrival tracking -> Hero 3/4 Cutaway -> Gentle Orbit Drift or Focused Subsystem)
+    // Camera choreography across 4 phases
     state.dragYaw = lerp(state.dragYaw, state.targetYaw, damp);
     state.dragPitch = lerp(state.dragPitch, state.targetPitch, damp);
 
@@ -819,29 +980,30 @@ export function initTrainShowcase() {
       desiredCamPos.set(f.pos[0], f.pos[1], f.pos[2]);
       desiredCamTarget.set(f.target[0], f.target[1], f.target[2]);
     } else {
-      // Phase blend from low arrival angle to elevated cutaway panorama framing Car 1 + Car 2 Pantograph
       const arriveCamPos = new THREE.Vector3(24.5, 4.4, 24.0);
       const arriveCamTgt = new THREE.Vector3(2.0, 2.2, 0.0);
+
+      const revealCamPos = new THREE.Vector3(19.0, 8.2, 29.0);
+      const revealCamTgt = new THREE.Vector3(-1.5, 2.4, 0.0);
 
       const explodeCamPos = new THREE.Vector3(16.5, 9.6, 36.5);
       const explodeCamTgt = new THREE.Vector3(-4.2, 1.7, 0.0);
 
-      const cutBlend = smoothstep(0.24, 0.62, p);
-      const effectiveCut = Math.max(cutBlend, eVal * 0.85);
-      desiredCamPos.lerpVectors(arriveCamPos, explodeCamPos, effectiveCut);
-      desiredCamTarget.lerpVectors(arriveCamTgt, explodeCamTgt, effectiveCut);
+      const t1 = Math.max(smoothstep(0.22, 0.48, p), state.roofCurrent * 0.85);
+      const t2 = Math.max(smoothstep(0.48, 0.76, p), state.fullCurrent * 0.9);
+      desiredCamPos.lerpVectors(arriveCamPos, revealCamPos, t1).lerp(explodeCamPos, t2);
+      desiredCamTarget.lerpVectors(arriveCamTgt, revealCamTgt, t1).lerp(explodeCamTgt, t2);
 
-      // Subtle cinematic orbit sweep in Phase 3 (0.76 -> 1.0)
-      if (!prefersReduced && p > 0.76) {
-        const orbitT = (p - 0.76) / 0.24;
-        const sweepAngle = Math.sin(orbitT * Math.PI) * 0.22;
+      // Phase 4 (0.78..1.0): Subtle orbital sweep for telemetry inspection
+      if (!prefersReduced && p > 0.78) {
+        const orbitT = (p - 0.78) / 0.22;
+        const sweepAngle = Math.sin(orbitT * Math.PI) * 0.24;
         const rel = desiredCamPos.clone().sub(desiredCamTarget);
         rel.applyAxisAngle(new THREE.Vector3(0, 1, 0), sweepAngle);
         desiredCamPos.copy(desiredCamTarget).add(rel);
       }
     }
 
-    // Apply gentle user drag offset around target
     if (Math.abs(state.dragYaw) > 0.0005 || Math.abs(state.dragPitch) > 0.0005) {
       const offset = desiredCamPos.clone().sub(desiredCamTarget);
       const spherical = new THREE.Spherical().setFromVector3(offset);
@@ -856,7 +1018,7 @@ export function initTrainShowcase() {
     camera.position.copy(camPosCurrent);
     camera.lookAt(camTargetCurrent);
 
-    // 4) Hover Raycasting against real CAD component meshes (throttled on pointer move)
+    // Hover Raycasting
     if (state.pointerDirty && !state.isDragging) {
       state.pointerDirty = false;
       raycaster.setFromCamera(pointerNdc, camera);
@@ -884,16 +1046,5 @@ export function initTrainShowcase() {
   updateScrollState(true);
   rafId = requestAnimationFrame(tick);
 
-  return {
-    resize,
-    // Test/inspection helper hook (read-only debug)
-    getState: () => ({
-      modelReady,
-      scrollP: state.scrollP,
-      explodeCurrent: state.explodeCurrent,
-      hoveredPart: state.hoveredPart,
-      focusedPart: state.focusedPart,
-      meshCount: interactiveMeshes.length,
-    }),
-  };
+  return { resize };
 }

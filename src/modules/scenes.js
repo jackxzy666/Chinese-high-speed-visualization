@@ -1,21 +1,40 @@
-import { fmtNum } from "../data/loader.js";
+import { HSR_CORRIDORS } from "../data/corridors.js";
+
+function extractChinaRings(chinaGeo) {
+  const rings = [];
+  if (!chinaGeo || !Array.isArray(chinaGeo.features)) return rings;
+  for (const feat of chinaGeo.features) {
+    const geom = feat.geometry;
+    if (!geom) continue;
+    if (geom.type === "Polygon") {
+      for (const r of geom.coordinates) rings.push(r);
+    } else if (geom.type === "MultiPolygon") {
+      for (const p of geom.coordinates) {
+        for (const r of p) rings.push(r);
+      }
+    }
+  }
+  return rings;
+}
 
 /**
- * Act 2: Tilted 3D Perspective Rail Corridor Field sitting behind ORVION 3+1 stepped metric grid.
+ * Act 2: Tilted 3D Perspective China Rail Corridor Field sitting behind ORVION 3+1 stepped metric grid.
+ * Uses clean MNR China border + verified "八纵八横" backbone corridors (zero chaotic chords).
  */
-export function initManifestoScene(data) {
+export function initManifestoScene(data, chinaGeo) {
   const canvas = document.getElementById("manifestoCanvas");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  const trunkLines = data.L.filter((d) => d.d !== 0 && d.a && d.b && d.sp >= 250);
+  const chinaRings = extractChinaRings(chinaGeo);
   const hubs = data.C.filter((c) => c.lvl === "直辖市" || c.lvl === "省会");
+  const primaryRoutes = HSR_CORRIDORS.filter((c) => c.tier === "primary");
 
-  const pulses = Array.from({ length: 24 }, (_, i) => ({
-    idx: Math.floor((i * trunkLines.length) / 24),
-    t: Math.random(),
-    speed: 0.004 + Math.random() * 0.004,
+  const pulses = Array.from({ length: 18 }, (_, i) => ({
+    route: primaryRoutes[i % primaryRoutes.length],
+    t: (i * 0.29) % 1,
+    speed: 0.0025 + (i % 4) * 0.0006,
   }));
 
   let w = 0,
@@ -24,15 +43,27 @@ export function initManifestoScene(data) {
     rafId = null,
     visible = false;
 
-  // Perspective camera projection (tilted orbital pass over Eastern/Central China)
+  // Perspective camera projection (tilted orbital pass over China)
   function proj3D(lon, lat) {
-    const nx = (lon - 108) / 24; // centered on Central-East China
-    const ny = (34.5 - lat) / 17;
-    const z = ny + 1.85;
-    const scale = 1.65 / Math.max(0.55, z);
-    const sx = w * 0.56 + nx * w * 0.55 * scale;
-    const sy = h * 0.44 + (ny * 0.65) * h * scale;
-    return [sx, sy, Math.min(1, Math.max(0.15, scale * 0.72))];
+    const cos35 = 0.819;
+    const nx = ((lon - 108) * cos35) / 21;
+    const ny = (34.5 - lat) / 16;
+    const z = ny + 1.95;
+    const scale = 1.68 / Math.max(0.55, z);
+    const sx = w * 0.56 + nx * w * 0.56 * scale;
+    const sy = h * 0.45 + ny * 0.64 * h * scale;
+    return [sx, sy, Math.min(1, Math.max(0.18, scale * 0.72))];
+  }
+
+  function sampleRoute(pts, t) {
+    const idxF = Math.max(0, Math.min(1, t)) * (pts.length - 1);
+    const i0 = Math.floor(idxF);
+    const i1 = Math.min(pts.length - 1, i0 + 1);
+    const f = idxF - i0;
+    return [
+      pts[i0][0] + (pts[i1][0] - pts[i0][0]) * f,
+      pts[i0][1] + (pts[i1][1] - pts[i0][1]) * f,
+    ];
   }
 
   function resize() {
@@ -50,39 +81,57 @@ export function initManifestoScene(data) {
     ctx.clearRect(0, 0, w, h);
 
     // Perspective horizon grid
-    ctx.strokeStyle = "rgba(200, 224, 218, 0.06)";
+    ctx.strokeStyle = "rgba(200, 224, 218, 0.055)";
     ctx.lineWidth = 1;
-    for (let lon = 88; lon <= 128; lon += 4) {
+    for (let lon = 84; lon <= 132; lon += 4) {
       const a = proj3D(lon, 18);
-      const b = proj3D(lon, 50);
+      const b = proj3D(lon, 52);
       ctx.beginPath();
       ctx.moveTo(a[0], a[1]);
       ctx.lineTo(b[0], b[1]);
       ctx.stroke();
     }
-    for (let lat = 20; lat <= 48; lat += 4) {
-      const a = proj3D(88, lat);
-      const b = proj3D(128, lat);
+    for (let lat = 20; lat <= 50; lat += 4) {
+      const a = proj3D(84, lat);
+      const b = proj3D(132, lat);
       ctx.beginPath();
       ctx.moveTo(a[0], a[1]);
       ctx.lineTo(b[0], b[1]);
       ctx.stroke();
     }
 
-    // Rail corridors in perspective
-    ctx.lineCap = "round";
-    for (const seg of trunkLines) {
-      const a = proj3D(seg.a[0], seg.a[1]);
-      const b = proj3D(seg.b[0], seg.b[1]);
-      const depth = (a[2] + b[2]) * 0.5;
+    // Subtle MNR China territory contour in perspective
+    ctx.strokeStyle = "rgba(156, 206, 198, 0.16)";
+    ctx.fillStyle = "rgba(18, 38, 42, 0.34)";
+    ctx.lineWidth = 0.7;
+    for (const ring of chinaRings) {
+      if (ring.length < 10) continue;
       ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
+      for (let i = 0; i < ring.length; i += 2) {
+        const p = proj3D(ring[i][0], ring[i][1]);
+        if (i === 0) ctx.moveTo(p[0], p[1]);
+        else ctx.lineTo(p[0], p[1]);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Clean "八纵八横" rail corridors in perspective
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const c of HSR_CORRIDORS) {
+      ctx.beginPath();
+      for (let i = 0; i < c.pts.length; i++) {
+        const p = proj3D(c.pts[i][0], c.pts[i][1]);
+        if (i === 0) ctx.moveTo(p[0], p[1]);
+        else ctx.lineTo(p[0], p[1]);
+      }
       ctx.strokeStyle =
-        seg.sp >= 350
-          ? `rgba(216, 240, 234, ${(depth * 0.62).toFixed(2)})`
-          : `rgba(128, 152, 148, ${(depth * 0.3).toFixed(2)})`;
-      ctx.lineWidth = seg.sp >= 350 ? 1.45 * depth : 0.85 * depth;
+        c.tier === "primary"
+          ? "rgba(176, 236, 224, 0.62)"
+          : "rgba(128, 166, 160, 0.34)";
+      ctx.lineWidth = c.tier === "primary" ? 1.45 : 0.9;
       ctx.stroke();
     }
 
@@ -90,7 +139,7 @@ export function initManifestoScene(data) {
     for (const c of hubs) {
       const p = proj3D(c.x, c.yy);
       ctx.beginPath();
-      ctx.arc(p[0], p[1], 2.2 * p[2] + 0.8, 0, Math.PI * 2);
+      ctx.arc(p[0], p[1], 2.0 * p[2] + 0.7, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(244, 250, 248, 0.85)";
       ctx.fill();
     }
@@ -99,25 +148,17 @@ export function initManifestoScene(data) {
     if (!reducedMotion) {
       for (const p of pulses) {
         if (advance) {
-          p.t += p.speed;
-          if (p.t > 1) {
-            p.t = 0;
-            p.idx = Math.floor(Math.random() * trunkLines.length);
-          }
+          p.t = (p.t + p.speed) % 1;
         }
-        const seg = trunkLines[p.idx];
-        if (!seg) continue;
-        const a = proj3D(seg.a[0], seg.a[1]);
-        const b = proj3D(seg.b[0], seg.b[1]);
-        const x = a[0] + (b[0] - a[0]) * p.t;
-        const y = a[1] + (b[1] - a[1]) * p.t;
-        const grad = ctx.createRadialGradient(x, y, 0, x, y, 7);
+        const [lon, lat] = sampleRoute(p.route.pts, p.t);
+        const [x, y] = proj3D(lon, lat);
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, 6.5);
         grad.addColorStop(0, "rgba(255, 224, 178, 0.95)");
         grad.addColorStop(0.45, "rgba(229, 141, 53, 0.52)");
         grad.addColorStop(1, "rgba(229, 141, 53, 0)");
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(x, y, 7, 0, Math.PI * 2);
+        ctx.arc(x, y, 6.5, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -147,14 +188,15 @@ export function initManifestoScene(data) {
 }
 
 /**
- * Act 3: Behance-style Full-Bleed Constellation Canvas + 3 Staggered Floating Cards with live regional highlight.
+ * Act 4: Behance-style Full-Bleed Constellation Canvas + 3 Staggered Floating Cards with live regional highlight.
+ * Renders MNR China map silhouette + aspect-correct clean "八纵八横" corridors.
  */
-export function initConstellationScene(data) {
+export function initConstellationScene(data, chinaGeo) {
   const canvas = document.getElementById("constellationCanvas");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
 
-  const segs = data.L.filter((d) => d.d !== 0 && d.a && d.b);
+  const chinaRings = extractChinaRings(chinaGeo);
   const cities = data.C;
   let activeRegion = null; // "east" | "west" | "central" | null
   let w = 0,
@@ -229,18 +271,18 @@ export function initConstellationScene(data) {
 
   // Render Mini SVG 3: Central Hub Radial Star Constellation
   const hubs = data.HUB.slice(0, 6);
-  const cx = 120,
-    cy = 52;
+  const hcx = 120,
+    hcy = 52;
   const spokes = hubs
     .map((hb, idx) => {
       const ang = (idx / hubs.length) * Math.PI * 2 - Math.PI / 2;
       const r = 34;
-      const x = cx + Math.cos(ang) * r;
-      const y = cy + Math.sin(ang) * r;
-      const tx = cx + Math.cos(ang) * (r + 16);
-      const ty = cy + Math.sin(ang) * (r + 12) + 3;
+      const x = hcx + Math.cos(ang) * r;
+      const y = hcy + Math.sin(ang) * r;
+      const tx = hcx + Math.cos(ang) * (r + 16);
+      const ty = hcy + Math.sin(ang) * (r + 12) + 3;
       return (
-        `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(122,216,197,0.45)" stroke-width="1"/>` +
+        `<line x1="${hcx}" y1="${hcy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(122,216,197,0.45)" stroke-width="1"/>` +
         `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="${idx === 0 ? "#F4AE60" : "#E6F2EF"}"/>` +
         `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" fill="#98ABA7" font-family="Space Grotesk, sans-serif" font-size="9.5">${hb.n} ${hb.c4}</text>`
       );
@@ -249,62 +291,70 @@ export function initConstellationScene(data) {
 
   document.getElementById("miniHubViz").innerHTML = `
     <svg viewBox="0 0 240 104" width="240" height="104" aria-hidden="true">
-      <circle cx="${cx}" cy="${cy}" r="34" fill="none" stroke="rgba(226,240,236,0.08)" stroke-dasharray="2 4"/>
-      <circle cx="${cx}" cy="${cy}" r="18" fill="none" stroke="rgba(226,240,236,0.08)"/>
+      <circle cx="${hcx}" cy="${hcy}" r="34" fill="none" stroke="rgba(226,240,236,0.08)" stroke-dasharray="2 4"/>
+      <circle cx="${hcx}" cy="${hcy}" r="18" fill="none" stroke="rgba(226,240,236,0.08)"/>
       ${spokes}
-      <circle cx="${cx}" cy="${cy}" r="5" fill="#7AD8C5"/>
+      <circle cx="${hcx}" cy="${hcy}" r="5" fill="#7AD8C5"/>
     </svg>`;
 
-  // Check if segment belongs to hovered focus region
-  function inRegion(seg, region) {
-    if (!region) return false;
-    const mx = (seg.a[0] + seg.b[0]) * 0.5;
-    const my = (seg.a[1] + seg.b[1]) * 0.5;
-    if (region === "east") return mx >= 114 && my >= 28 && my <= 41 && seg.sp >= 350;
-    if (region === "west") return mx < 109 || my > 41;
-    if (region === "central") return mx >= 108 && mx <= 119 && my >= 29 && my <= 37;
-    return false;
-  }
-
+  // True aspect-correct projection centered on China (cos(35°) longitudinal scaling)
   function project(lon, lat) {
-    const nx = (lon - 73.5) / 61.5;
-    const ny = 1 - (lat - 17.5) / 36.3;
-    const aspect = 1.38;
-    const mapH = Math.min(h * 0.88, w * 0.72);
-    const mapW = mapH * aspect;
-    const ox = (w - mapW) * 0.48;
-    const oy = (h - mapH) * 0.52;
-    return [ox + nx * mapW, oy + ny * mapH];
+    const cos35 = 0.81915;
+    const dx = (lon - 104.5) * cos35;
+    const dy = 35.8 - lat;
+    const scale = Math.min(w / 62, h / 43) * 0.92;
+    return [w * 0.49 + dx * scale, h * 0.52 + dy * scale];
   }
 
   function draw() {
     ctx.clearRect(0, 0, w, h);
 
     // Dot matrix backdrop
-    ctx.fillStyle = "rgba(180, 210, 204, 0.08)";
+    ctx.fillStyle = "rgba(180, 210, 204, 0.075)";
     for (let x = 24; x < w; x += 36) {
       for (let y = 24; y < h; y += 36) {
         ctx.fillRect(x, y, 1, 1);
       }
     }
 
-    // All network edges
-    ctx.lineCap = "round";
-    for (const seg of segs) {
-      const a = project(seg.a[0], seg.a[1]);
-      const b = project(seg.b[0], seg.b[1]);
-      const hi = inRegion(seg, activeRegion);
+    // Subtle MNR China national & provincial silhouette
+    ctx.fillStyle = "rgba(14, 28, 32, 0.46)";
+    ctx.strokeStyle = "rgba(164, 210, 202, 0.16)";
+    ctx.lineWidth = 0.8;
+    for (const ring of chinaRings) {
+      if (ring.length < 8) continue;
       ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
+      for (let i = 0; i < ring.length; i++) {
+        const p = project(ring[i][0], ring[i][1]);
+        if (i === 0) ctx.moveTo(p[0], p[1]);
+        else ctx.lineTo(p[0], p[1]);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Clean "八纵八横" backbone corridors with regional hover focus
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const c of HSR_CORRIDORS) {
+      const hi = activeRegion && c.region === activeRegion;
+      ctx.beginPath();
+      for (let i = 0; i < c.pts.length; i++) {
+        const p = project(c.pts[i][0], c.pts[i][1]);
+        if (i === 0) ctx.moveTo(p[0], p[1]);
+        else ctx.lineTo(p[0], p[1]);
+      }
       if (hi) {
-        ctx.strokeStyle = "rgba(244, 174, 96, 0.78)";
-        ctx.lineWidth = 1.75;
+        ctx.strokeStyle = "rgba(244, 174, 96, 0.86)";
+        ctx.lineWidth = 2.0;
       } else {
         ctx.strokeStyle = activeRegion
-          ? "rgba(120, 145, 142, 0.14)"
-          : "rgba(156, 188, 182, 0.25)";
-        ctx.lineWidth = seg.sp >= 350 ? 1.15 : 0.75;
+          ? "rgba(120, 148, 144, 0.18)"
+          : c.tier === "primary"
+          ? "rgba(122, 216, 197, 0.46)"
+          : "rgba(156, 188, 182, 0.28)";
+        ctx.lineWidth = c.tier === "primary" ? 1.35 : 0.9;
       }
       ctx.stroke();
     }
@@ -314,18 +364,18 @@ export function initConstellationScene(data) {
       const p = project(c.x, c.yy);
       const major = c.lvl === "直辖市" || c.lvl === "省会";
       ctx.beginPath();
-      ctx.arc(p[0], p[1], major ? 2.2 : 1.1, 0, Math.PI * 2);
+      ctx.arc(p[0], p[1], major ? 2.2 : 1.0, 0, Math.PI * 2);
       ctx.fillStyle = major
-        ? "rgba(226, 242, 238, 0.65)"
-        : "rgba(130, 152, 148, 0.32)";
+        ? "rgba(226, 242, 238, 0.72)"
+        : "rgba(130, 152, 148, 0.28)";
       ctx.fill();
     }
 
     // Target reticle on hovered region focal point
     if (activeRegion) {
       const foci = {
-        east: [118.8, 34.5],
-        west: [103.8, 36.0],
+        east: [119.2, 32.8],
+        west: [103.8, 35.8],
         central: [113.65, 34.75],
       };
       const fp = project(...foci[activeRegion]);

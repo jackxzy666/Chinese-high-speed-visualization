@@ -25,30 +25,30 @@
 :root {
   color-scheme: dark;
 
-  /* Obsidian & Space-Mist Surfaces (Orbital Systems × ORVION) */
-  --bg-void: #030506;
-  --bg-deep: #06090b;
-  --bg-elev: #0b1012;
-  --bg-glass: rgba(9, 13, 15, 0.72);
-  --bg-glass-strong: rgba(7, 10, 12, 0.88);
-  --bg-hover: rgba(214, 235, 230, 0.06);
+  /* True OLED Pitch-Black Space Void (Orbital Systems × ORVION) */
+  --bg-void: #000000;
+  --bg-deep: #020304;
+  --bg-elev: #050709;
+  --bg-glass: rgba(4, 6, 8, 0.84);
+  --bg-glass-strong: rgba(2, 3, 5, 0.94);
+  --bg-hover: rgba(214, 235, 230, 0.065);
 
   /* Platinum-Mist Typography */
-  --ink-primary: #eef4f2;
-  --ink-secondary: #98aba7;
-  --ink-muted: #5d706d;
-  --ink-dim: #3d4b4a;
+  --ink-primary: #f2f7f5;
+  --ink-secondary: #9bb0ac;
+  --ink-muted: #5d726e;
+  --ink-dim: #364443;
 
   /* Structural Hairlines & ORVION Corner Ticks */
   --line-subtle: rgba(226, 240, 236, 0.07);
   --line-default: rgba(226, 240, 236, 0.13);
-  --line-strong: rgba(226, 240, 236, 0.26);
-  --line-tick: rgba(242, 248, 246, 0.84);
+  --line-strong: rgba(226, 240, 236, 0.28);
+  --line-tick: rgba(242, 248, 246, 0.88);
 
   /* Behance Four-Orb Semantic Signal Palette */
   --frost: #e6f2ef;
   --mint: #7ad8c5;
-  --mint-soft: rgba(122, 216, 197, 0.16);
+  --mint-soft: rgba(122, 216, 197, 0.15);
   --amber: #e58d35;
   --amber-bright: #f4ae60;
   --amber-soft: rgba(229, 141, 53, 0.16);
@@ -62,12 +62,13 @@
 
   /* Motion & Dimensions */
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-quart: cubic-bezier(0.25, 1, 0.5, 1);
   --nav-h: 56px;
 
   /* Native Controls & Scrollbars */
   accent-color: var(--amber);
-  --scrollbar-thumb: rgba(152, 171, 167, 0.3);
-  --scrollbar-track: #040708;
+  --scrollbar-thumb: rgba(152, 171, 167, 0.26);
+  --scrollbar-track: #000000;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
@@ -101,8 +102,13 @@
 }
 
 html {
-  scroll-behavior: smooth;
   background-color: var(--bg-void);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body {
@@ -118,18 +124,19 @@ body {
   overflow-x: clip;
 }
 
-/* Subtle cinematic grain texture */
+/* Ultra-subtle film grain using overlay blend so #000000 stays true pitch black */
 .grain-overlay {
   position: fixed;
   inset: 0;
   z-index: 900;
   pointer-events: none;
-  opacity: 0.032;
+  opacity: 0.016;
+  mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 ::selection {
-  background: rgba(229, 141, 53, 0.3);
+  background: rgba(229, 141, 53, 0.32);
   color: #ffffff;
 }
 
@@ -165,41 +172,174 @@ body {
   border: 0;
 }
 
-/* ================= Scroll Entrance Choreography ================= */
-.js-ready .rv {
+/* ================= Editorial Motion Choreography (Opt-in via prefers-reduced-motion: no-preference) ================= */
+
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+}
+
+.line-mask > span {
+  display: block;
+}
+
+.shimmer-chrome {
+  background-image:
+    linear-gradient(110deg, transparent 36%, rgba(255, 255, 255, 0.92) 48%, rgba(122, 216, 197, 0.65) 52%, transparent 64%),
+    linear-gradient(180deg, #ffffff 6%, #c6dad6 52%, #2a3635 100%);
+  background-size: 240% 100%, 100% 100%;
+  background-position: 120% 0, 0 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.shimmer-amber {
+  background-image: linear-gradient(
+    110deg,
+    var(--amber) 0%,
+    var(--amber-bright) 38%,
+    #fff4e0 50%,
+    var(--amber-bright) 62%,
+    var(--amber) 100%
+  );
+  background-size: 240% 100%;
+  background-position: 120% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.type-caret::after {
+  content: "▍";
+  display: inline-block;
+  margin-left: 3px;
+  color: var(--amber-bright);
+}
+
+.type-caret.done::after {
   opacity: 0;
-  transform: translate3d(0, 26px, 0);
-  filter: blur(4px);
-  transition:
-    opacity 0.85s var(--ease-expo),
-    transform 0.9s var(--ease-expo),
-    filter 0.85s var(--ease-expo);
-  transition-delay: calc(var(--d, 0) * 90ms);
 }
 
-.js-ready .rv.in {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-  filter: blur(0);
+@keyframes chromeShimmer {
+  0%, 62% { background-position: 120% 0, 0 0; }
+  100% { background-position: -40% 0, 0 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
+@keyframes caretBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
 
+@keyframes marqueeSlide {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes grow-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes epoch-glide {
+  from { transform: translate3d(44px, 0, 0); }
+  to { transform: translate3d(-76px, 0, 0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
   .js-ready .rv {
-    opacity: 1;
-    transform: none;
-    filter: none;
-    transition: none;
+    opacity: 0;
+    transform: translate3d(0, 30px, 0) scale(0.985);
+    filter: blur(8px);
+    transition:
+      opacity 0.9s var(--ease-expo),
+      transform 0.95s var(--ease-expo),
+      filter 0.9s var(--ease-expo);
+    transition-delay: calc(var(--d, 0) * 95ms);
   }
 
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .js-ready .rv.in {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+
+  .js-ready .line-mask > span {
+    transform: translate3d(0, 112%, 0);
+    opacity: 0;
+    filter: blur(4px);
+    transition:
+      transform 0.95s var(--ease-expo),
+      opacity 0.75s var(--ease-expo),
+      filter 0.85s var(--ease-expo);
+    transition-delay: calc(var(--ld, 0) * 120ms);
+  }
+
+  .js-ready .rv.in .line-mask > span,
+  .js-ready .line-mask.in > span {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    filter: blur(0);
+  }
+
+  .js-ready .rv-curtain {
+    opacity: 0;
+    clip-path: inset(8% 0 0 0 round 6px);
+    transform: translate3d(0, 22px, 0);
+    transition:
+      clip-path 1.05s var(--ease-expo),
+      opacity 0.85s var(--ease-expo),
+      transform 1.0s var(--ease-expo);
+    transition-delay: calc(var(--d, 0) * 90ms);
+  }
+
+  .js-ready .rv-curtain.in {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 6px);
+    transform: translate3d(0, 0, 0);
+  }
+
+  .shimmer-chrome {
+    animation: chromeShimmer 7.5s var(--ease-quart) infinite;
+  }
+
+  .shimmer-amber {
+    animation: chromeShimmer 6.5s var(--ease-quart) infinite;
+  }
+
+  .type-caret:not(.done)::after {
+    animation: caretBlink 0.9s steps(1) infinite;
+  }
+
+  .marquee-track {
+    animation: marqueeSlide 38s linear infinite;
+  }
+
+  /* Native CSS Scroll-Driven Progress Indicator (Compositor-thread scaleX) */
+  @supports (animation-timeline: scroll()) {
+    #scrollProgressBar {
+      transform-origin: 0 50%;
+      animation: grow-progress auto linear;
+      animation-timeline: scroll();
+    }
+  }
+
+  /* Native CSS View-Timeline Scroll-Driven Narrative Beam & Horizontal Epoch Track */
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .bridge-beam-fill {
+      transform-origin: 0 50%;
+      animation: grow-progress auto linear both;
+      animation-timeline: view();
+      animation-range: entry 15% cover 68%;
+    }
+
+    @media (min-width: 961px) {
+      .epoch-hscroll-track {
+        animation: epoch-glide auto linear both;
+        animation-timeline: view();
+        animation-range: entry 0% exit 100%;
+      }
+    }
   }
 }
