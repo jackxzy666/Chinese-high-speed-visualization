@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中国高铁数据可视化</title>
+<meta name="description" content="中国高铁数据可视化设计项目">
+<style>
+  :root {
+    --ink: #14161a;
+    --ink-soft: #5c636e;
+    --ink-faint: #9aa1ad;
+    --rail: #1a6b9a;
+    --rail-glow: #4aa3d1;
+    --bg: #f6f7f8;
+    --line: #e3e6ea;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 48px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* 极淡的网格底纹，暗示图表坐标系 */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(20, 22, 26, 0.028) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(20, 22, 26, 0.028) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 20%, transparent 78%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 20%, transparent 78%);
+    pointer-events: none;
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 760px;
+    width: 100%;
+    text-align: center;
+    animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    font-weight: 600;
+    margin-bottom: 28px;
+  }
+
+  .eyebrow .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--rail-glow);
+    box-shadow: 0 0 0 3px rgba(74, 163, 209, 0.16);
+  }
+
+  h1 {
+    font-size: clamp(30px, 6vw, 52px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin-bottom: 18px;
+  }
+
+  .en {
+    display: block;
+    font-size: clamp(13px, 2vw, 15px);
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--ink-faint);
+    margin-top: 14px;
+    text-transform: uppercase;
+  }
+
+  /* 轨道意象：一条渐变线，两端各一个节点 */
+  .track {
+    position: relative;
+    height: 2px;
+    width: min(380px, 62%);
+    margin: 40px auto;
+    background: linear-gradient(to right,
+      transparent, var(--rail) 18%, var(--rail-glow) 50%, var(--rail) 82%, transparent);
+    border-radius: 2px;
+  }
+
+  .track::before,
+  .track::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid var(--rail);
+    transform: translateY(-50%);
+  }
+
+  .track::before { left: 0; }
+  .track::after  { right: 0; }
+
+  .lede {
+    font-size: 16px;
+    line-height: 1.85;
+    color: var(--ink-soft);
+    max-width: 30em;
+    margin: 0 auto;
+  }
+
+  .lede strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 40px;
+    padding: 9px 18px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    font-size: 13px;
+    color: var(--ink-soft);
+    box-shadow: 0 1px 2px rgba(20, 22, 26, 0.04);
+  }
+
+  .pulse {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--rail-glow);
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1;   transform: scale(1); }
+    50%      { opacity: 0.4; transform: scale(0.82); }
+  }
+
+  footer {
+    position: relative;
+    z-index: 1;
+    margin-top: 72px;
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    text-align: center;
+    line-height: 1.8;
+  }
+
+  footer a {
+    color: var(--ink-soft);
+    text-decoration: none;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 1px;
+    transition: color 0.2s, border-color 0.2s;
+  }
+
+  footer a:hover {
+    color: var(--rail);
+    border-color: var(--rail);
+  }
+
+  @media (max-width: 480px) {
+    .track { margin: 32px auto; }
+    footer { margin-top: 52px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    main { animation: none; }
+    .pulse { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<main>
+  <div class="eyebrow">
+    <span class="dot"></span>
+    Data Visualization
+  </div>
+
+  <h1>
+    中国高铁数据可视化
+    <span class="en">China High-Speed Rail</span>
+  </h1>
+
+  <div class="track" role="presentation"></div>
+
+  <p class="lede">
+    以数据为线索，观察中国高速铁路网络的生长轨迹。<br>
+    站点网络、里程演变与运营指标，正在整理成可交互的<strong>可视化作品</strong>。
+  </p>
+
+  <div class="status">
+    <span class="pulse"></span>
+    部署通道已就绪 · 内容建设中
+  </div>
+</main>
+
+<footer>
+  由 GitHub Pages 托管 · <a href="https://github.com/jackxzy666/Chinese-high-speed-visualization">仓库地址</a>
+</footer>
+
+</body>
+</html>
