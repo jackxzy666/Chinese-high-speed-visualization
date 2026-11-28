@@ -119,16 +119,30 @@ export const HSR_CORRIDORS = [
 ];
 
 /**
- * Sparse 6-spine national macro skeleton for the Hero 3D Earth Globe
- * (avoids line overcrowding while spotlighting the 京广 × 陆桥 Central Plains crosshair at 郑州).
+ * Complete 3-tier "八纵八横" national skeleton for the monumental Hero 3D Earth Globe:
+ * tier 1 (amber core): 京广 & 陆桥 crossing at 郑州
+ * tier 2 (mint primary): 京沪, 京哈—哈大, 沿海, 沿江, 沪昆, 京昆, 京港
+ * tier 3 (whisper feeder): 包银海, 兰广, 南广, 青银, 哈大/东北延伸, 海南环岛
  */
 export const HERO_MACRO_CORRIDORS = [
-  { name: "京广主脊", accent: true, pts: route(["北京", "石家庄", "郑州", "武汉", "长沙", "广州", "香港"]) },
-  { name: "陆桥横轴", accent: true, pts: route(["连云港", "徐州", "郑州", "西安", "兰州", "西宁", "嘉峪关", "哈密", "乌鲁木齐"]) },
-  { name: "京沪主脊", accent: false, pts: route(["北京", "济南", "徐州", "南京", "上海"]) },
-  { name: "京哈主脊", accent: false, pts: route(["哈尔滨", "长春", "沈阳", "秦皇岛", "北京"]) },
-  { name: "沿江横轴", accent: false, pts: route(["上海", "南京", "合肥", "武汉", "重庆", "成都"]) },
-  { name: "沪昆横轴", accent: false, pts: route(["上海", "杭州", "南昌", "长沙", "贵阳", "昆明"]) },
+  // Tier 1: Core amber crosshair passing through Zhengzhou
+  { name: "京广—广深港通道", level: 1, pts: route(["北京", "石家庄", "郑州", "武汉", "长沙", "广州", "深圳", "香港"]) },
+  { name: "陆桥（徐兰—兰新）通道", level: 1, pts: route(["连云港", "徐州", "郑州", "西安", "兰州", "西宁", "嘉峪关", "哈密", "乌鲁木齐"]) },
+  // Tier 2: Primary ice-mint national arteries
+  { name: "京沪通道", level: 2, pts: route(["北京", "天津", "济南", "徐州", "南京", "上海"]) },
+  { name: "京哈通道", level: 2, pts: route(["哈尔滨", "长春", "沈阳", "秦皇岛", "北京"]) },
+  { name: "沿海通道", level: 2, pts: route(["青岛", "连云港", "盐城", "南通", "上海", "杭州", "宁波", "温州", "福州", "厦门", "汕头", "深圳", "广州", "湛江"]) },
+  { name: "沿江（沪渝蓉）通道", level: 2, pts: route(["上海", "南京", "合肥", "武汉", "宜昌", "重庆", "成都"]) },
+  { name: "沪昆通道", level: 2, pts: route(["上海", "杭州", "南昌", "长沙", "怀化", "贵阳", "昆明"]) },
+  { name: "京昆通道", level: 2, pts: route(["北京", "石家庄", "太原", "西安", "汉中", "广元", "成都", "宜宾", "贵阳"]) },
+  { name: "京港通道", level: 2, pts: route(["商丘", "阜阳", "合肥", "南昌", "赣州", "深圳"]) },
+  // Tier 3: Subtle regional completion veins
+  { name: "包银海通道", level: 3, pts: route(["包头", "呼和浩特", "银川", "西安", "重庆", "贵阳", "南宁"]) },
+  { name: "贵广—南广通道", level: 3, pts: route(["贵阳", "桂林", "广州"]) },
+  { name: "南广通道", level: 3, pts: route(["南宁", "广州"]) },
+  { name: "青银通道", level: 3, pts: route(["青岛", "济南", "石家庄", "太原", "银川"]) },
+  { name: "东北延伸与哈大", level: 3, pts: route(["齐齐哈尔", "哈尔滨", "沈阳", "大连"]) },
+  { name: "海南环岛", level: 3, pts: route(["海口", "三亚"]) },
 ];
 
 /**

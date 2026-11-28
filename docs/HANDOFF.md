@@ -4,9 +4,9 @@
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
 status: IDLE
 owner: muamu925c
-started_at: 2026-11-28T02:19:00+08:00
-updated_at: 2026-11-28T02:22:00+08:00
-finished_at: 2026-11-28T02:22:00+08:00
+started_at: 2026-11-28T11:06:00+08:00
+updated_at: 2026-11-28T11:09:00+08:00
+finished_at: 2026-11-28T11:09:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -64,6 +64,13 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-11-28 11:09 (+08:00) · by muamu925c
+- **状态**：已完成并推送 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要**：
+  1. **修复 Act 2 地图被压扁失真（`src/modules/scenes.js`、`src/styles/layout.css`）**：移除 `initManifestoScene` 中将经纬度分别乘以画布 `w`/`h` 导致的 2.65× 横向拉伸透视公式，替换为等比例 `cos(35°)` 均匀投影（`Math.min(w / 58, h / 39)`），并适度增高 `.orvion-backdrop` 至 `360px`，保证中国版图比例端正舒展。
+  2. **补全首屏地球三层级 15 条「八纵八横」路网（`src/data/corridors.js`、`src/modules/hero.js`）**：在巨幅地球上构建清晰的三层级亮度梯度——一层琥珀核心轴（京广、陆桥交汇郑州）、二层冰薄荷主干（京沪、京哈、沿海、沿江、沪昆、京昆、京港）、三层极细支脉（包银海、贵广、南广、青银、东北延伸/哈大、海南环岛），兼顾全国版图完整度与视觉通透感。
+- **验证情况**：已通过 `node --check` 静态语法校验并推送线上。
 
 ### 2026-11-28 02:22 (+08:00) · by muamu925c
 - **状态**：已完成并推送 `origin/main`，锁已释放（`IDLE`）。

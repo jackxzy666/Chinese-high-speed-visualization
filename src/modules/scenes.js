@@ -43,16 +43,15 @@ export function initManifestoScene(data, chinaGeo) {
     rafId = null,
     visible = false;
 
-  // Perspective camera projection (tilted orbital pass over China)
-  function proj3D(lon, lat) {
-    const cos35 = 0.819;
-    const nx = ((lon - 108) * cos35) / 21;
-    const ny = (34.5 - lat) / 16;
-    const z = ny + 1.95;
-    const scale = 1.68 / Math.max(0.55, z);
-    const sx = w * 0.56 + nx * w * 0.56 * scale;
-    const sy = h * 0.45 + ny * 0.64 * h * scale;
-    return [sx, sy, Math.min(1, Math.max(0.18, scale * 0.72))];
+  // True isotropic aspect-correct projection (zero horizontal stretching or vertical flattening!)
+  function projMap(lon, lat) {
+    const cos35 = 0.81915;
+    const dx = (lon - 104.5) * cos35;
+    const dy = 35.6 - lat;
+    const scale = Math.min(w / 58, h / 39) * 0.96;
+    const sx = w * 0.56 + dx * scale;
+    const sy = h * 0.52 + dy * scale;
+    return [sx, sy, 1];
   }
 
   function sampleRoute(pts, t) {
@@ -80,35 +79,35 @@ export function initManifestoScene(data, chinaGeo) {
   function draw(advance) {
     ctx.clearRect(0, 0, w, h);
 
-    // Perspective horizon grid
-    ctx.strokeStyle = "rgba(200, 224, 218, 0.055)";
+    // Subtle architectural coordinate grid
+    ctx.strokeStyle = "rgba(200, 224, 218, 0.05)";
     ctx.lineWidth = 1;
-    for (let lon = 84; lon <= 132; lon += 4) {
-      const a = proj3D(lon, 18);
-      const b = proj3D(lon, 52);
+    for (let lon = 76; lon <= 136; lon += 6) {
+      const a = projMap(lon, 16);
+      const b = projMap(lon, 54);
       ctx.beginPath();
       ctx.moveTo(a[0], a[1]);
       ctx.lineTo(b[0], b[1]);
       ctx.stroke();
     }
-    for (let lat = 20; lat <= 50; lat += 4) {
-      const a = proj3D(84, lat);
-      const b = proj3D(132, lat);
+    for (let lat = 18; lat <= 54; lat += 6) {
+      const a = projMap(74, lat);
+      const b = projMap(136, lat);
       ctx.beginPath();
       ctx.moveTo(a[0], a[1]);
       ctx.lineTo(b[0], b[1]);
       ctx.stroke();
     }
 
-    // Subtle MNR China territory contour in perspective
-    ctx.strokeStyle = "rgba(156, 206, 198, 0.16)";
-    ctx.fillStyle = "rgba(18, 38, 42, 0.34)";
+    // Aspect-correct MNR China territory contour
+    ctx.strokeStyle = "rgba(156, 206, 198, 0.18)";
+    ctx.fillStyle = "rgba(18, 38, 42, 0.42)";
     ctx.lineWidth = 0.7;
     for (const ring of chinaRings) {
       if (ring.length < 10) continue;
       ctx.beginPath();
       for (let i = 0; i < ring.length; i += 2) {
-        const p = proj3D(ring[i][0], ring[i][1]);
+        const p = projMap(ring[i][0], ring[i][1]);
         if (i === 0) ctx.moveTo(p[0], p[1]);
         else ctx.lineTo(p[0], p[1]);
       }
@@ -117,29 +116,29 @@ export function initManifestoScene(data, chinaGeo) {
       ctx.stroke();
     }
 
-    // Clean "八纵八横" rail corridors in perspective
+    // Clean "八纵八横" rail corridors
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     for (const c of HSR_CORRIDORS) {
       ctx.beginPath();
       for (let i = 0; i < c.pts.length; i++) {
-        const p = proj3D(c.pts[i][0], c.pts[i][1]);
+        const p = projMap(c.pts[i][0], c.pts[i][1]);
         if (i === 0) ctx.moveTo(p[0], p[1]);
         else ctx.lineTo(p[0], p[1]);
       }
       ctx.strokeStyle =
         c.tier === "primary"
-          ? "rgba(176, 236, 224, 0.62)"
+          ? "rgba(176, 236, 224, 0.68)"
           : "rgba(128, 166, 160, 0.34)";
-      ctx.lineWidth = c.tier === "primary" ? 1.45 : 0.9;
+      ctx.lineWidth = c.tier === "primary" ? 1.4 : 0.85;
       ctx.stroke();
     }
 
     // Capital beacons
     for (const c of hubs) {
-      const p = proj3D(c.x, c.yy);
+      const p = projMap(c.x, c.yy);
       ctx.beginPath();
-      ctx.arc(p[0], p[1], 2.0 * p[2] + 0.7, 0, Math.PI * 2);
+      ctx.arc(p[0], p[1], 2.0, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(244, 250, 248, 0.85)";
       ctx.fill();
     }
@@ -151,7 +150,7 @@ export function initManifestoScene(data, chinaGeo) {
           p.t = (p.t + p.speed) % 1;
         }
         const [lon, lat] = sampleRoute(p.route.pts, p.t);
-        const [x, y] = proj3D(lon, lat);
+        const [x, y] = projMap(lon, lat);
         const grad = ctx.createRadialGradient(x, y, 0, x, y, 6.5);
         grad.addColorStop(0, "rgba(255, 224, 178, 0.95)");
         grad.addColorStop(0.45, "rgba(229, 141, 53, 0.52)");

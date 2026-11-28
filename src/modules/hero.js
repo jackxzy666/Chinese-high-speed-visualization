@@ -116,15 +116,16 @@ export function initHero(data, chinaGeo) {
     subdivideCorridor(poly, 3.0)
   );
 
-  // Sparse, luminous light packets gliding smoothly along the 6 macro spines
-  const packets = Array.from({ length: 10 }, (_, i) => {
-    const corridor = macroSpines[i % macroSpines.length];
+  // Luminous light packets gliding smoothly along Tier 1 & Tier 2 national spines
+  const activePacketSpines = macroSpines.filter((c) => c.level <= 2);
+  const packets = Array.from({ length: 14 }, (_, i) => {
+    const corridor = activePacketSpines[i % activePacketSpines.length];
     return {
       corridor,
-      t: (i * 0.41) % 1,
+      t: (i * 0.37) % 1,
       speed: 0.0014 + (i % 4) * 0.00032,
       dir: i % 2 === 0 ? 1 : -1,
-      amber: Boolean(corridor.accent),
+      amber: corridor.level === 1,
     };
   });
 
@@ -370,10 +371,12 @@ export function initHero(data, chinaGeo) {
       gctx.stroke();
     }
 
-    // 6. ONLY 6 Sparse Iconic National HSR Macro Spines (clean geometric breathing room!)
+    // 6. Complete 3-Tier "八纵八横" National Skeleton (visually complete without overcrowding)
     gctx.lineCap = "round";
     gctx.lineJoin = "round";
-    for (const c of macroSpines) {
+    // Draw subtle Tier 3 -> Tier 2 -> luminous Tier 1 so main spines always sit cleanly on top
+    const orderedSpines = [...macroSpines].sort((a, b) => b.level - a.level);
+    for (const c of orderedSpines) {
       gctx.beginPath();
       let started = false;
       for (const [lon, lat] of c.dense) {
@@ -389,20 +392,26 @@ export function initHero(data, chinaGeo) {
           started = false;
         }
       }
-      if (c.accent) {
-        // 京广 & 陆桥 crossing through 郑州
+      if (c.level === 1) {
+        // Tier 1: 京广 & 陆桥 crossing at 郑州
         gctx.strokeStyle = "rgba(229, 141, 53, 0.24)";
         gctx.lineWidth = 4.4;
         gctx.stroke();
-        gctx.strokeStyle = "rgba(246, 184, 112, 0.92)";
+        gctx.strokeStyle = "rgba(246, 184, 112, 0.94)";
         gctx.lineWidth = 1.45;
         gctx.stroke();
-      } else {
-        gctx.strokeStyle = "rgba(122, 216, 197, 0.20)";
-        gctx.lineWidth = 3.8;
+      } else if (c.level === 2) {
+        // Tier 2: Primary ice-mint national arteries (京沪/沿海/京哈/沿江/沪昆/京昆/京港)
+        gctx.strokeStyle = "rgba(122, 216, 197, 0.16)";
+        gctx.lineWidth = 3.2;
         gctx.stroke();
-        gctx.strokeStyle = "rgba(176, 238, 226, 0.82)";
-        gctx.lineWidth = 1.25;
+        gctx.strokeStyle = "rgba(176, 238, 226, 0.78)";
+        gctx.lineWidth = 1.15;
+        gctx.stroke();
+      } else {
+        // Tier 3: Whisper-fine regional completion veins (包银海/贵广/南广/青银/东北/海南)
+        gctx.strokeStyle = "rgba(148, 212, 202, 0.36)";
+        gctx.lineWidth = 0.75;
         gctx.stroke();
       }
     }
