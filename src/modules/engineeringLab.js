@@ -345,6 +345,7 @@ export function initEngineeringLab() {
   const carbonChart = window.echarts.init(carbonEl);
   carbonChart.setOption({
     backgroundColor: "transparent",
+    color: ["#7AD8C5", "#F4AE60"],
     textStyle: { fontFamily: FONT_SANS },
     animationDuration: 720,
     tooltip: {
@@ -363,14 +364,14 @@ export function initEngineeringLab() {
       },
     },
     legend: {
-      right: 0,
+      left: 0,
       top: 0,
       itemWidth: 10,
       itemHeight: 10,
-      itemGap: 14,
+      itemGap: 16,
       textStyle: { color: THEME.sub, fontSize: 11 },
     },
-    grid: { left: 44, right: 46, top: 44, bottom: 28 },
+    grid: { left: 44, right: 48, top: 56, bottom: 28 },
     xAxis: {
       type: "category",
       data: ["高速铁路", "民航客机", "公路自驾"],
@@ -382,6 +383,7 @@ export function initEngineeringLab() {
       {
         type: "value",
         name: "小时",
+        nameGap: 12,
         nameTextStyle: { color: THEME.muted, fontSize: 10, fontFamily: FONT_MONO },
         max: 10,
         axisLine: { show: false },
@@ -392,6 +394,7 @@ export function initEngineeringLab() {
       {
         type: "value",
         name: "g/人km",
+        nameGap: 12,
         nameTextStyle: { color: THEME.muted, fontSize: 10, fontFamily: FONT_MONO },
         max: 140,
         axisLine: { show: false },
@@ -406,12 +409,12 @@ export function initEngineeringLab() {
         type: "bar",
         barWidth: 22,
         barGap: "28%",
+        itemStyle: { color: THEME.mint, borderRadius: [3, 3, 0, 0] },
         data: [
           { value: 3.2, itemStyle: { color: THEME.mint } },
-          { value: 4.1, itemStyle: { color: "rgba(152,171,167,0.45)" } },
-          { value: 8.5, itemStyle: { color: "rgba(152,171,167,0.28)" } },
+          { value: 4.1, itemStyle: { color: "rgba(122, 216, 197, 0.45)" } },
+          { value: 8.5, itemStyle: { color: "rgba(122, 216, 197, 0.25)" } },
         ],
-        itemStyle: { borderRadius: [3, 3, 0, 0] },
         label: { show: true, position: "top", formatter: "{c}h", color: THEME.frost, fontSize: 10.5, fontFamily: FONT_MONO },
       },
       {
@@ -419,12 +422,12 @@ export function initEngineeringLab() {
         type: "bar",
         yAxisIndex: 1,
         barWidth: 22,
+        itemStyle: { color: THEME.amberBright, borderRadius: [3, 3, 0, 0] },
         data: [
-          { value: 18, itemStyle: { color: "#7AD8C5" } },
+          { value: 18, itemStyle: { color: "rgba(244, 174, 96, 0.42)" } },
           { value: 115, itemStyle: { color: THEME.amberBright } },
           { value: 78, itemStyle: { color: "#C8773A" } },
         ],
-        itemStyle: { borderRadius: [3, 3, 0, 0] },
         label: { show: true, position: "top", formatter: "{c}g", color: THEME.amberBright, fontSize: 10.5, fontFamily: FONT_MONO },
       },
     ],

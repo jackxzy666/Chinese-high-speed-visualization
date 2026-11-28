@@ -212,26 +212,26 @@ export function initConstellationScene(data, chinaGeo) {
   const shareEl = document.getElementById("fcHighSpeedShare");
   if (shareEl) shareEl.textContent = `${share350.toFixed(1)}%`;
 
-  // Render Mini SVG 1: Concentric Orbital Speed Rings
-  const c1 = 2 * Math.PI * 38;
-  const c2 = 2 * Math.PI * 26;
+  // Render Mini SVG 1: Concentric Orbital Speed Rings (wide viewBox so "%" never clips)
+  const c1 = 2 * Math.PI * 36;
+  const c2 = 2 * Math.PI * 24;
   document.getElementById("miniSpeedViz").innerHTML = `
-    <svg viewBox="0 0 220 104" width="220" height="104" aria-hidden="true">
-      <g transform="translate(56,52) rotate(-90)">
-        <circle r="38" fill="none" stroke="rgba(226,240,236,0.08)" stroke-width="4.5"/>
-        <circle r="38" fill="none" stroke="#7AD8C5" stroke-width="4.5" stroke-linecap="round"
+    <svg viewBox="0 0 256 104" width="256" height="104" aria-hidden="true">
+      <g transform="translate(50,52) rotate(-90)">
+        <circle r="36" fill="none" stroke="rgba(226,240,236,0.08)" stroke-width="4.5"/>
+        <circle r="36" fill="none" stroke="#7AD8C5" stroke-width="4.5" stroke-linecap="round"
           stroke-dasharray="${c1.toFixed(1)}" stroke-dashoffset="${(c1 * (1 - share350 / 100)).toFixed(1)}"/>
-        <circle r="26" fill="none" stroke="rgba(226,240,236,0.07)" stroke-width="3.5"/>
-        <circle r="26" fill="none" stroke="#E58D35" stroke-width="3.5" stroke-linecap="round"
+        <circle r="24" fill="none" stroke="rgba(226,240,236,0.07)" stroke-width="3.5"/>
+        <circle r="24" fill="none" stroke="#E58D35" stroke-width="3.5" stroke-linecap="round"
           stroke-dasharray="${c2.toFixed(1)}" stroke-dashoffset="${(c2 * (1 - share250 / 100)).toFixed(1)}"/>
       </g>
-      <g font-family="JetBrains Mono, monospace" font-size="10" fill="#98ABA7">
-        <circle cx="116" cy="34" r="3" fill="#7AD8C5"/>
-        <text x="125" y="38">≥350 km/h · ${share350.toFixed(1)}%</text>
-        <circle cx="116" cy="56" r="3" fill="#E58D35"/>
-        <text x="125" y="60">250–310 · ${share250.toFixed(1)}%</text>
-        <circle cx="116" cy="78" r="3" fill="#465756"/>
-        <text x="125" y="82">200 km/h · ${(100 - share350 - share250).toFixed(1)}%</text>
+      <g font-family="JetBrains Mono, monospace" font-size="9.5" fill="#98ABA7">
+        <circle cx="104" cy="34" r="3" fill="#7AD8C5"/>
+        <text x="112" y="38">≥350 km/h · ${share350.toFixed(1)}%</text>
+        <circle cx="104" cy="56" r="3" fill="#E58D35"/>
+        <text x="112" y="60">250–310 · ${share250.toFixed(1)}%</text>
+        <circle cx="104" cy="78" r="3" fill="#465756"/>
+        <text x="112" y="82">200 km/h · ${(100 - share350 - share250).toFixed(1)}%</text>
       </g>
     </svg>`;
 
@@ -268,32 +268,35 @@ export function initConstellationScene(data, chinaGeo) {
       <text x="226" y="100" text-anchor="end" fill="#5D706D" font-family="JetBrains Mono, monospace" font-size="9">2024</text>
     </svg>`;
 
-  // Render Mini SVG 3: Central Hub Radial Star Constellation
+  // Render Mini SVG 3: Central Hub Radial Star Constellation (generous label clearance)
   const hubs = data.HUB.slice(0, 6);
-  const hcx = 120,
-    hcy = 52;
+  const hcx = 132,
+    hcy = 54;
   const spokes = hubs
     .map((hb, idx) => {
       const ang = (idx / hubs.length) * Math.PI * 2 - Math.PI / 2;
-      const r = 34;
+      const r = 28;
       const x = hcx + Math.cos(ang) * r;
       const y = hcy + Math.sin(ang) * r;
-      const tx = hcx + Math.cos(ang) * (r + 16);
-      const ty = hcy + Math.sin(ang) * (r + 12) + 3;
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang);
+      const tx = hcx + cosA * (r + 22);
+      const ty = hcy + sinA * (r + 15) + 3;
+      const anchor = Math.abs(cosA) < 0.2 ? "middle" : cosA > 0 ? "start" : "end";
       return (
         `<line x1="${hcx}" y1="${hcy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(122,216,197,0.45)" stroke-width="1"/>` +
-        `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="${idx === 0 ? "#F4AE60" : "#E6F2EF"}"/>` +
-        `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" fill="#98ABA7" font-family="Space Grotesk, sans-serif" font-size="9.5">${hb.n} ${hb.c4}</text>`
+        `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.0" fill="${idx === 0 ? "#F4AE60" : "#E6F2EF"}"/>` +
+        `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" fill="#98ABA7" font-family="Space Grotesk, sans-serif" font-size="9.5">${hb.n} ${hb.c4}</text>`
       );
     })
     .join("");
 
   document.getElementById("miniHubViz").innerHTML = `
-    <svg viewBox="0 0 240 104" width="240" height="104" aria-hidden="true">
-      <circle cx="${hcx}" cy="${hcy}" r="34" fill="none" stroke="rgba(226,240,236,0.08)" stroke-dasharray="2 4"/>
-      <circle cx="${hcx}" cy="${hcy}" r="18" fill="none" stroke="rgba(226,240,236,0.08)"/>
+    <svg viewBox="0 0 264 108" width="264" height="108" aria-hidden="true">
+      <circle cx="${hcx}" cy="${hcy}" r="28" fill="none" stroke="rgba(226,240,236,0.08)" stroke-dasharray="2 4"/>
+      <circle cx="${hcx}" cy="${hcy}" r="15" fill="none" stroke="rgba(226,240,236,0.08)"/>
       ${spokes}
-      <circle cx="${hcx}" cy="${hcy}" r="5" fill="#7AD8C5"/>
+      <circle cx="${hcx}" cy="${hcy}" r="4.5" fill="#7AD8C5"/>
     </svg>`;
 
   // True aspect-correct projection centered on China (cos(35°) longitudinal scaling)

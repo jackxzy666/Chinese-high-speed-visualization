@@ -17,6 +17,32 @@ const ORIGINS = [
   { city: "广州市", station: "广州南站", tag: "大湾区核心" },
 ];
 
+// Non-overlapping label offsets for closely packed capitals
+const LC_LABEL_OFFSET = {
+  北京: [-62, -7],
+  天津: [7, 5],
+  石家庄: [7, -4],
+  太原: [-66, -4],
+  西安: [-62, 4],
+  济南: [7, -4],
+  合肥: [-64, 11],
+  南京: [7, -6],
+  上海: [7, 2],
+  杭州: [7, 13],
+  武汉: [-64, 7],
+  长沙: [-62, 6],
+  南昌: [7, 8],
+  银川: [-62, 3],
+  兰州: [-62, 4],
+  重庆: [-62, 6],
+  郑州: [8, -6],
+  沈阳: [7, -4],
+  长春: [7, -4],
+  呼和浩特: [-76, -8],
+  贵阳: [-62, 6],
+  福州: [7, 6],
+};
+
 function extractRings(chinaGeo) {
   const out = [];
   if (!chinaGeo || !Array.isArray(chinaGeo.features)) return out;
@@ -294,9 +320,12 @@ export function initLivingCircle(data, chinaGeo) {
       ctx.fill();
 
       if (reached) {
+        const [ox, oy] = LC_LABEL_OFFSET[d.short] || [7, 3];
+        const lx = Math.max(8, Math.min(w - 78, destPt[0] + ox));
+        const ly = Math.max(14, Math.min(h - 8, destPt[1] + oy));
         ctx.font = '500 10px "Space Grotesk", "PingFang SC", sans-serif';
         ctx.fillStyle = "#EAF6F3";
-        ctx.fillText(`${d.short} ${fmtClock(d.hours)}`, destPt[0] + 6, destPt[1] + 3);
+        ctx.fillText(`${d.short} ${fmtClock(d.hours)}`, lx, ly);
       }
     }
 

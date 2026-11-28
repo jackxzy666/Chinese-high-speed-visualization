@@ -12,6 +12,22 @@
 const HU_NORTH = [127.5, 50.2]; // 黑河 Heihe
 const HU_SOUTH = [98.5, 25.0];  // 腾冲 Tengchong
 
+// Non-overlapping per-prefecture label offsets (keeps 延边州 inside right edge & separates 文山/红河)
+const AUTO_LABEL_OFFSET = {
+  延边州: [-74, 3],
+  博尔塔拉州: [8, -6],
+  阿坝州: [-58, -6],
+  楚雄州: [8, 4],
+  大理州: [-68, -6],
+  红河州: [-66, 13],
+  文山州: [8, 9],
+  黔西南州: [-72, 2],
+  黔南州: [-56, -9],
+  黔东南州: [9, -4],
+  湘西州: [9, 6],
+  恩施州: [-60, -7],
+};
+
 function isWestOfHu(c) {
   const huLon =
     HU_SOUTH[0] +
@@ -378,9 +394,10 @@ export function initFrontiersStory(data, chinaGeo) {
         );
         ctx.font = '500 10px "Space Grotesk", "PingFang SC", sans-serif';
         ctx.fillStyle = `rgba(232, 246, 242, ${(0.92 * autoWeight).toFixed(3)})`;
-        const dx = i % 2 === 0 ? 8 : -58;
-        const dy = i % 3 === 0 ? -7 : 10;
-        ctx.fillText(`${shortN} ${c.y0}`, pt[0] + dx, pt[1] + dy);
+        const [dx, dy] = AUTO_LABEL_OFFSET[shortN] || [8, 4];
+        const lx = clamp(pt[0] + dx, 18, w - 84);
+        const ly = clamp(pt[1] + dy, 18, h - 14);
+        ctx.fillText(`${shortN} ${c.y0}`, lx, ly);
       }
       ctx.restore();
     }

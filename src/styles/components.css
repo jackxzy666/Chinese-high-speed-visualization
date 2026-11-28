@@ -262,7 +262,7 @@
   box-shadow: 0 0 8px rgba(229, 141, 53, 0.6);
 }
 
-@media (max-width: 1240px) {
+@media (max-width: 1580px) {
   .chapter-rail {
     display: none;
   }
@@ -1406,8 +1406,10 @@
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  padding-bottom: 2px;
+  padding: 0 24px 2px 0;
   scrollbar-width: thin;
+  mask-image: linear-gradient(90deg, #000 0%, #000 94%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 94%, transparent 100%);
 }
 
 .year-chip {

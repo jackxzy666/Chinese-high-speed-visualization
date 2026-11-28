@@ -196,6 +196,7 @@ export function initCadenceDiffusion(data) {
   const diffChart = window.echarts.init(diffEl);
   diffChart.setOption({
     backgroundColor: "transparent",
+    color: ["#E6F2EF", "#7AD8C5", "#E58D35", "#FFE0AE"],
     textStyle: { fontFamily: FONT_SANS },
     animationDuration: 760,
     tooltip: {
@@ -235,6 +236,7 @@ export function initCadenceDiffusion(data) {
         stack: "cities",
         smooth: true,
         symbol: "none",
+        itemStyle: { color: "#E6F2EF" },
         lineStyle: { width: 1.5, color: "#E6F2EF" },
         areaStyle: { color: "rgba(230, 242, 239, 0.24)" },
         data: tierCore,
@@ -245,6 +247,7 @@ export function initCadenceDiffusion(data) {
         stack: "cities",
         smooth: true,
         symbol: "none",
+        itemStyle: { color: "#7AD8C5" },
         lineStyle: { width: 1.5, color: "#7AD8C5" },
         areaStyle: { color: "rgba(122, 216, 197, 0.28)" },
         data: tierEastPref,
@@ -255,6 +258,7 @@ export function initCadenceDiffusion(data) {
         stack: "cities",
         smooth: true,
         symbol: "none",
+        itemStyle: { color: "#E58D35" },
         lineStyle: { width: 1.6, color: "#E58D35" },
         areaStyle: { color: "rgba(229, 141, 53, 0.30)" },
         data: tierWestPref,
@@ -265,6 +269,7 @@ export function initCadenceDiffusion(data) {
         stack: "cities",
         smooth: true,
         symbol: "none",
+        itemStyle: { color: "#FFE0AE" },
         lineStyle: { width: 1.6, color: "#FFE0AE" },
         areaStyle: { color: "rgba(255, 224, 174, 0.45)" },
         data: tierAuto,

@@ -4,9 +4,9 @@
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
 status: IDLE
 owner: muamu925c
-started_at: 2026-11-28T11:21:00+08:00
-updated_at: 2026-11-28T11:22:00+08:00
-finished_at: 2026-11-28T11:22:00+08:00
+started_at: 2026-11-28T11:27:00+08:00
+updated_at: 2026-11-28T11:36:00+08:00
+finished_at: 2026-11-28T11:36:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -69,6 +69,22 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-11-28 11:36 (+08:00) · by muamu925c
+- **状态**：已完成真浏览器全站 11 幕目检、全量修复并推送 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要（真浏览器全站质检修复 + 缓存破坏 + 外部测试交接文档）**：
+  1. **修复 GitHub Pages 静态资源旧缓存错位（`index.html`）**：为 `tokens.css`、`layout.css`、`components.css`、`echarts.min.js` 与 `src/main.js` 全部添加 `?v=20261128b` 版本后缀，彻底避免线上更新 `index.html` 后浏览器继续命中旧版 CSS/JS 导致的新模块无样式或数据占位符 `"—"` 问题。
+  2. **修复真浏览器 `1440×900` 逐幕质检发现的全部 11 项视觉与排版瑕疵**：
+     - `#chapterRail` 改为仅在 `> 1580px` 宽屏显示，彻底消除 `1440px` 下遮挡 `#evolution .hud-tr` 右侧度数、`#analytics` 坐标轴与 `#ledger` `LOCATE` 按钮的重叠问题；
+     - `#evolution .new-chips` 新增右端渐隐遮罩避免硬裁切；
+     - `#livingCircle` 新增 21 座省会精准标签避让偏移，消除 `太原/石家庄`、`合肥/南京` 标签碰撞；
+     - `#frontiers` Beat 2 新增 12 自治州精准偏移与边界限幅，彻底修复 `延边州 2015` 右边缘裁切与 `文山州/红河州` 重叠；
+     - `#engineering` 800 km 碳排双柱图与 `#cadence` 284 城扩散堆叠图均显式声明 `color` 与 `series.itemStyle.color`，修复 ECharts 默认蓝/绿图例错色，并调高 `grid.top` 消除图例与右侧 `g/人km` 轴标题重叠；
+     - `#reachability` 等时圈地图标签统一 `toFixed(1)` 并按经度左右分置，消除 `西安/银川` 与郑州枢纽徽标遮挡；
+     - `#constellation` 卡片 01 拓宽 SVG `viewBox` 修复 `50.5%` 缺失 `%` 裁切，卡片 03 加大星轨半径间隙消除节点撞字；
+     - 顶栏 `#mainNav` 统一为清爽无错位编号的 10 项全章节直达导航（补入 `生活圈` 与 `可达`）。
+  3. **新增外部测试 Agent 交接文档（`docs/QA-HANDOFF.md`）**：整理全站 11 幕测试清单、多视口矩阵、权威数据一致性基准与缺陷回传模板，方便直接转交其他 Agent 做独立交叉验收。
+- **验证情况**：已通过真浏览器 `1440×900` 完整复检，控制台错误 `0`、失败请求 `0`、横向溢出 `0`，上述 11 项缺陷均确认清零。
 
 ### 2026-11-28 11:22 (+08:00) · by muamu925c
 - **状态**：已完成并推送 `origin/main`，锁已释放（`IDLE`）。
