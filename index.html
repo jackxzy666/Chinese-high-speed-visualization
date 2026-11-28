@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <title>CHINA HSR // 中国高速铁路网络时空演化与可达性分析</title>
-  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261128b">
-  <link rel="stylesheet" href="./src/styles/layout.css?v=20261128b">
-  <link rel="stylesheet" href="./src/styles/components.css?v=20261128b">
+  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261128j">
+  <link rel="stylesheet" href="./src/styles/layout.css?v=20261128j">
+  <link rel="stylesheet" href="./src/styles/components.css?v=20261128j">
+  <link rel="stylesheet" href="./src/styles/running.css?v=20261128j">
   <script type="importmap">
     {
       "imports": {
@@ -56,9 +57,15 @@
         <a href="#reachability" data-sec="reachability">可达</a>
         <a href="#ledger" data-sec="ledger">台账</a>
       </nav>
-      <button type="button" class="btn-ghost" id="btnMethodology" command="show-modal" commandfor="methodologyDialog">
-        数据口径
-      </button>
+      <div class="topbar-actions">
+        <button type="button" class="btn-live-entry" data-open-running="live">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>实况运行图</span>
+        </button>
+        <button type="button" class="btn-ghost" id="btnMethodology" command="show-modal" commandfor="methodologyDialog">
+          数据口径
+        </button>
+      </div>
     </div>
     <div class="scroll-progress" aria-hidden="true"><i id="scrollProgressBar"></i></div>
   </header>
@@ -350,6 +357,11 @@
             <button type="button" class="pill" data-type="城际">城际</button>
           </div>
           <button type="button" class="btn-reset-view" id="btnResetMap" hidden>重置视角</button>
+          <span class="hud-sep" aria-hidden="true"></span>
+          <button type="button" class="btn-live-entry" data-open-running="live">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span>实况运行图</span>
+          </button>
         </div>
 
         <!-- Right Floating Graph Topology Island (Orbital SVG Gauges + Interactive Hubs) -->
@@ -1140,10 +1152,128 @@
         <h2>06 / 极限工程剖面与绿色低碳基准</h2>
         <p>西成、贵广、兰新与哈大四条走廊的桥隧比、海拔极值与耐寒指标引自国铁集团公开工程验收资料，高程剖面为沿线代表性地形示意；800 公里基准下的高铁、民航与公路人均碳排放及门到门耗时参考国际铁路联盟（UIC）、国际能源署（IEA）及国内城际交通测算中位数。</p>
       </section>
+      <section class="method-block">
+        <h2>07 / 实况列车运行图与正晚点修正</h2>
+        <p>内置 9,315 班 G / D / C 字头车次与 1,777 座车站的 GTFS 时刻表（CC BY 4.0，© wensimehrp &amp; OpenStreetMap 贡献者）用于图定位置推算；联网开启「实况修正」时，直接读取余票公开正晚点接口（全量快照 + 增量轮询），按车次号、始发日期与停站序合并到发偏差并在自有底图上着色呈现，断网或快照过期时自动回退图定推算。</p>
+      </section>
     </div>
   </dialog>
 
-  <script src="./public/vendor/echarts.min.js?v=20261128b"></script>
-  <script type="module" src="./src/main.js?v=20261128b"></script>
+  <!-- ================= 原生自绘：全国动车组正晚点实况与图定运行图 ================= -->
+  <dialog id="runningDialog" class="run-dialog" closedby="any" aria-labelledby="runHeading">
+    <header class="run-head">
+      <div class="run-head-title">
+        <span class="mono run-head-kicker">LIVE TELEMETRY // REAL-TIME RAIL RADAR</span>
+        <h1 id="runHeading">全国动车组实况运行图</h1>
+      </div>
+      <div class="pill-group" role="group" aria-label="位置数据模式">
+        <button type="button" class="pill active" id="runLiveButton" aria-pressed="true">实况修正</button>
+        <button type="button" class="pill" id="runPlanButton" aria-pressed="false">图定位置</button>
+      </div>
+      <span class="mono run-obs-badge" id="runObsTime">正在同步全国正晚点实况…</span>
+      <div class="run-head-right">
+        <button type="button" class="btn-ghost" id="btnRunRefresh">刷新实况</button>
+        <form method="dialog">
+          <button type="submit" class="run-close" aria-label="关闭实况运行图" autofocus>✕</button>
+        </form>
+      </div>
+    </header>
+
+    <div class="run-body">
+      <aside class="run-sidebar">
+        <div class="run-clock-card">
+          <div class="run-clock-meta mono">
+            <span>BEIJING TIME</span>
+            <span id="runDate"></span>
+          </div>
+          <time id="runClock">--:--:--</time>
+        </div>
+
+        <div class="run-kpi-grid">
+          <div class="run-kpi">
+            <span class="k">当前在途</span>
+            <span class="v num mint" id="runCount">—</span>
+          </div>
+          <div class="run-kpi">
+            <span class="k">实况已对齐</span>
+            <span class="v num frost" id="runLiveMatched">—</span>
+          </div>
+          <div class="run-kpi">
+            <span class="k">晚点 ≥6 分</span>
+            <span class="v num amber" id="runDelayCount">—</span>
+          </div>
+          <div class="run-kpi">
+            <span class="k">停运班次</span>
+            <span class="v num crimson" id="runStopCount">—</span>
+          </div>
+        </div>
+
+        <p class="run-banner" id="runLiveBanner" role="status" hidden></p>
+
+        <div class="run-filter-group" id="runFilterGroup" role="group" aria-label="在途状态筛选">
+          <button type="button" class="pill active" data-run-filter="all">全部在途</button>
+          <button type="button" class="pill" data-run-filter="delayed">仅看晚点</button>
+          <button type="button" class="pill" data-run-filter="liveOnly">实况覆盖</button>
+        </div>
+
+        <form id="runSearch" role="search" aria-label="按车次号查询定位">
+          <input id="runQuery" type="search" aria-label="车次号" placeholder="输入车次，如 G1 / G548" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
+          <button type="submit">定位</button>
+        </form>
+        <p id="runSearchStatus" class="run-message" role="status" hidden></p>
+        <button type="button" class="btn-ghost" id="runReplay" hidden></button>
+
+        <div id="runDetail" hidden>
+          <div class="run-code">
+            <strong id="runNumber"></strong>
+            <span class="run-state-badge" id="runState"></span>
+          </div>
+          <p class="run-route" id="runRoute"></p>
+          <dl class="run-calls">
+            <div><dt id="runFromLabel">上一站</dt><dd><span id="runFrom"></span><time id="runDepart"></time></dd></div>
+            <div><dt id="runToLabel">下一站</dt><dd><span id="runTo"></span><time id="runArrive"></time></dd></div>
+          </dl>
+          <p class="run-live-meta mono" id="runLiveMeta" hidden></p>
+        </div>
+      </aside>
+
+      <div class="run-geography">
+        <div id="runMap" role="img" aria-label="全国动车组实况运行地图"></div>
+        <canvas id="runRails" aria-hidden="true"></canvas>
+        <canvas id="runTrains" aria-hidden="true"></canvas>
+
+        <div class="run-legend mono" aria-hidden="true">
+          <span><i style="background:#7AD8C5"></i>实况正点 / 图定</span>
+          <span><i style="background:#F4AE60"></i>晚点 6–14 分</span>
+          <span><i style="background:#D14338"></i>晚点 ≥15 分</span>
+          <span><i style="background:rgba(176,212,206,0.5)"></i>图定推算</span>
+        </div>
+
+        <figure class="run-inset">
+          <canvas id="runSea" aria-hidden="true"></canvas>
+          <figcaption>南海诸岛</figcaption>
+        </figure>
+
+        <div class="map-zoom-ctrl run-zoom" role="group" aria-label="运行图视角缩放">
+          <button type="button" id="runZoomIn" aria-label="放大地图">+</button>
+          <button type="button" id="runZoomOut" aria-label="缩小地图">−</button>
+          <button type="button" id="runZoomReset" aria-label="重置全国视图">↺</button>
+        </div>
+
+        <p id="runMapStatus" role="status">正在载入全国时刻表与正晚点实况…</p>
+      </div>
+
+      <footer class="run-source">
+        <span id="runEdition">内置 9,315 班动车组时刻表 · 按正晚点观测实时修正</span>
+        <span>
+          <a href="https://github.com/wensimehrp/chinese-railway-gtfs" target="_blank" rel="noopener">时刻表 © wensimehrp (CC BY 4.0)</a> ·
+          <a href="https://www.yupiao.info/" target="_blank" rel="noopener">正晚点数据参考 yupiao.info ↗</a>
+        </span>
+      </footer>
+    </div>
+  </dialog>
+
+  <script src="./public/vendor/echarts.min.js?v=20261128j"></script>
+  <script type="module" src="./src/main.js?v=20261128j"></script>
 </body>
 </html>

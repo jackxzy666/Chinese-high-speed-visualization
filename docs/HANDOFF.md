@@ -4,9 +4,9 @@
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
 status: IDLE
 owner: muamu925c
-started_at: 2026-11-28T11:27:00+08:00
-updated_at: 2026-11-28T11:36:00+08:00
-finished_at: 2026-11-28T11:36:00+08:00
+started_at: 2026-11-28T17:15:00+08:00
+updated_at: 2026-11-28T17:42:00+08:00
+finished_at: 2026-11-28T17:42:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -44,7 +44,8 @@ current_task: ""
 - `public/models/cr400af.glb`（6.67 MB，gzip 约 3.18 MB）：直接从真实 SolidWorks 2020 参数化模型 `zongzhuangtu.easm`（HOOPS HSF V19.10 三角带流）无损解析并转换的标准 glTF 2.0 资产，采用节点实例化复用转向架、轮对、商务座椅与中间车厢几何，包含 `car_head` / `car_mid` / `car_panto` 三组可拆分工程层级。
 - `public/fonts/`：离线自托管 `Orbitron-500.woff2`、`SpaceGrotesk-400.woff2`、`JetBrainsMono-400.woff2`，已在 `src/styles/tokens.css` 注册 `@font-face`。
 - `public/vendor/`：离线自托管 `echarts.min.js` 与 `three/` r160（含 `GLTFLoader.js`、`RoomEnvironment.js`）。
-- `public/data/`：`china.json`（自然资源部标准行政区划底图）与 `hsr-data.json`（357 区段、174 衔接段、284 城市、32×32 最短时间矩阵、2008—2024 宏观序列）。
+- `public/data/`：`china.json`（自然资源部标准行政区划底图）、`hsr-data.json`（357 区段、174 衔接段、284 城市、32×32 最短时间矩阵、2008—2024 宏观序列）与 `running-trains.json`（2026-11-24 版 9,315 班 G/D/C 动车组时刻与 1,777 站折线坐标，CC BY 4.0）。
+- **原生全国实况运行图雷达（`#runningDialog`）**：由 `src/data/runningSchedule.js`、`src/data/liveDelayClient.js`、`src/modules/runningMap.js`、`src/modules/runningTrains.js` 与 `src/styles/running.css` 构成，直接消费 `https://www.yupiao.info/api/delay/live` 全量快照与 `&since=<rev>` 60 秒增量补丁，渲染于本站自研纯黑 OLED 轨道底图之上，断网或超时自动无感回退至离线 GTFS 图定推算。
 
 ---
 
@@ -69,6 +70,20 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-11-28 17:42 (+08:00) · by muamu925c
+- **状态**：已完成原生「全国动车组实况运行图」全栈开发、真实快照单元测试与桌面/移动端真浏览器验收，锁已释放（`IDLE`）。
+- **变更摘要（主站原生实况正晚点雷达 + 外部交付 `20261128i` 择优合入）**：
+  1. **完整保留主站全部设计灵魂**：坚守纯黑 OLED 视觉体系、Act 2 三行宣言、全部航天遥测角标、`#evolution` 实时 BFS 仪表与迷你折线、郑州中原「中 / 米」字枢纽叙事以及非裁切自然长卷滚动，未合入外部副本中被破坏的文案降级、14 幕过度定格穿帮或黑盒 iframe 嵌套方案。
+  2. **择优合入工程资产**：合入 `public/data/running-trains.json`（9,315 班 G/D/C、1,777 站）、`scripts/prepare-running.py`、`docs/列车运行图数据来源.md`、`src/modules/atlasGeometry.js`、`src/modules/mapLabels.js` 与海南环岛多锚点闭合线（`src/data/corridors.js`）。
+  3. **全新自研原生 `yupiao.info` 实况正晚点雷达（取代 iframe 方案）**：
+     - `src/data/liveDelayClient.js`：原生直连 `GET https://www.yupiao.info/api/delay/live?date=YYYY-MM-DD` 全量快照 + 60 秒 `&since=<rev>` 增量补丁轮询，支持 `null` 删项、`base_rev` 断档自动全量同步、跨零点日期自动切换、45 分钟过期告警及断网自动回退图定推算。
+     - `src/data/runningSchedule.js`：实现保序动态规划停站对齐（正确处理环线重复站）、严格单调实况时刻覆写、跨零点前日始发查找、停运班次隐藏与区间瞬时晚点插值。
+     - `src/modules/runningMap.js` & `src/modules/runningTrains.js` & `src/styles/running.css`：在主站顶栏与 `#evolution` HUD 新增脉冲入口按钮，打开纯黑 OLED `#runningDialog` 雷达弹窗，支持「实况修正 / 图定位置」双模切换、实况 KPI（当前在途 / 实况已对齐 / 晚点 ≥6 分 / 停运班次）、筛选药丸（全部在途 / 仅看晚点 / 实况覆盖）、语义分层渲染（正点冰薄荷 `#7AD8C5` / 晚点 6–14 分琥珀 `#F4AE60` / 严重晚点 ≥15 分告警红 `#D14338`）、选中车次全线高亮与检票口/最近观测站详情，以及南海诸岛附图与 `+ / − / ↺` 缩放。
+     - `index.html`：全站静态资源版本后缀升级至 `?v=20261128j`，并在「数据与方法口径」弹窗增补 `07 / 实况列车运行图与正晚点修正`。
+- **验证情况**：
+  - Node 静态语法校验 + 单元测试 100% 通过（真实 `yupiao.info` 快照对齐 `3,561` 班，覆盖环线重复站 DP、停运隐藏、跨零点查找、`patch` 合并/删除、`base_rev` 断档重同步与过期判定）。
+  - 真浏览器 `1440×900` 与 `390×844` 验收通过：`0` 控制台错误、`42/42` 本地请求 `200 OK`、真实直连 `yupiao.info` 实况成功并完成增量版本推进（`rev 29930977 → 29930978`，在线 `2,548` 班、实况对齐 `1,273` 班、晚点 ≥6 分 `26` 班），顶栏、`#evolution` HUD 与移动端均无重叠与横向溢出。
 
 ### 2026-11-28 11:36 (+08:00) · by muamu925c
 - **状态**：已完成真浏览器全站 11 幕目检、全量修复并推送 `origin/main`，锁已释放（`IDLE`）。

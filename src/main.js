@@ -13,6 +13,7 @@ import { initReachability } from "./modules/reachability.js";
 import { initAnalytics } from "./modules/analytics.js";
 import { initLedger } from "./modules/ledger.js";
 import { initMethodologyDialog } from "./modules/methodology.js";
+import { initRunningTrains } from "./modules/runningTrains.js";
 
 async function bootstrap() {
   initMotionSystem();
@@ -27,6 +28,9 @@ async function bootstrap() {
   initHero(data, china);
   initManifestoScene(data, china);
   initConstellationScene(data, china);
+
+  // Native live-delay & scheduled running trains radar modal
+  initRunningTrains(china, data.C);
 
   // Interactive WebGL, Scrollytelling Canvases, ECharts & Table controllers
   const controllers = [

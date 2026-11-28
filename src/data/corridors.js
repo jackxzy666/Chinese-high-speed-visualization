@@ -82,7 +82,9 @@ const CITY = {
   桂林: [110.28, 25.28],
   南宁: [108.37, 22.82],
   海口: [110.32, 20.03],
+  琼海: [110.47, 19.25],
   三亚: [109.50, 18.25],
+  东方: [108.65, 19.10],
 };
 
 function route(names) {
@@ -99,7 +101,7 @@ export const HSR_CORRIDORS = [
   { name: "京哈—哈大通道", tier: "primary", region: "east", pts: route(["哈尔滨", "长春", "沈阳", "秦皇岛", "天津", "北京"]) },
   { name: "哈大支线", tier: "trunk", region: "east", pts: route(["沈阳", "大连"]) },
   { name: "沿海通道", tier: "primary", region: "east", pts: route(["青岛", "连云港", "盐城", "南通", "上海", "杭州", "宁波", "温州", "福州", "厦门", "汕头", "深圳", "广州", "湛江"]) },
-  { name: "海南环岛", tier: "trunk", region: "east", pts: route(["海口", "三亚"]) },
+  { name: "海南环岛", tier: "trunk", region: "east", pts: route(["海口", "琼海", "三亚", "东方", "海口"]) },
   { name: "沪昆通道", tier: "primary", region: "central", pts: route(["上海", "杭州", "南昌", "长沙", "怀化", "贵阳", "昆明"]) },
   { name: "陆桥（徐兰—兰新）通道", tier: "primary", region: "west", pts: route(["连云港", "徐州", "商丘", "郑州", "洛阳", "西安", "宝鸡", "兰州", "西宁", "张掖", "嘉峪关", "哈密", "吐鲁番", "乌鲁木齐"]) },
   { name: "沿江（沪渝蓉）通道", tier: "primary", region: "central", pts: route(["上海", "南京", "合肥", "武汉", "宜昌", "重庆", "成都"]) },
@@ -142,7 +144,7 @@ export const HERO_MACRO_CORRIDORS = [
   { name: "南广通道", level: 3, pts: route(["南宁", "广州"]) },
   { name: "青银通道", level: 3, pts: route(["青岛", "济南", "石家庄", "太原", "银川"]) },
   { name: "东北延伸与哈大", level: 3, pts: route(["齐齐哈尔", "哈尔滨", "沈阳", "大连"]) },
-  { name: "海南环岛", level: 3, pts: route(["海口", "三亚"]) },
+  { name: "海南环岛", level: 3, pts: route(["海口", "琼海", "三亚", "东方", "海口"]) },
 ];
 
 /**
