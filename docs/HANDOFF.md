@@ -4,9 +4,9 @@
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
 status: IDLE
 owner: muamu925c
-started_at: 2026-11-28T11:10:00+08:00
-updated_at: 2026-11-28T11:19:00+08:00
-finished_at: 2026-11-28T11:19:00+08:00
+started_at: 2026-11-28T11:21:00+08:00
+updated_at: 2026-11-28T11:22:00+08:00
+finished_at: 2026-11-28T11:22:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -69,6 +69,11 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-11-28 11:22 (+08:00) · by muamu925c
+- **状态**：已完成并推送 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要（修复 GitHub Pages 部署 `No artifacts named "github-pages" were found` 报错）**：
+  - 将 `.github/workflows/pages.yml` 由单 Job 连续执行重构为官方标准的 **`build` → `deploy`（`needs: build`）双 Job 流水线**，消除上传后零延迟查询 Artifact 元数据偶发竞态；并新增 `_site` 精简打包步骤，仅上传 `index.html`、`.nojekyll`、`src/`、`public/` 静态站点资源。
 
 ### 2026-11-28 11:19 (+08:00) · by muamu925c
 - **状态**：已完成并推送 `origin/main`，锁已释放（`IDLE`）。
