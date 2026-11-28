@@ -1125,13 +1125,20 @@
   color: var(--ink-secondary);
 }
 
-/* Bottom-Left 5-Beat Scroll-Driven BFS Narrative Card */
+/* Bottom-Left 19-Year Continuous Scroll-Driven BFS Narrative Card */
 .evo-story-card {
   left: 22px;
   bottom: 184px;
-  width: 320px;
-  padding: 13px 15px;
+  width: 332px;
+  padding: 12px 15px;
   z-index: 6;
+}
+
+.evo-story-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .evo-story-code {
@@ -1140,8 +1147,23 @@
   color: var(--amber-bright);
 }
 
+.evo-resume-btn {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 3px;
+  border: 1px solid rgba(122, 216, 197, 0.45);
+  background: var(--mint-soft);
+  color: var(--mint);
+  font-size: 9.5px;
+  cursor: pointer;
+}
+
+.evo-resume-btn[hidden] {
+  display: none;
+}
+
 .evo-story-title {
-  margin: 4px 0 5px;
+  margin: 4px 0 4px;
   font-size: 15px;
   font-weight: 600;
   color: var(--ink-primary);
@@ -1149,10 +1171,17 @@
 }
 
 .evo-story-summary {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-size: 11.5px;
-  line-height: 1.55;
+  line-height: 1.52;
   color: var(--ink-secondary);
+}
+
+.evo-sparkline {
+  margin-bottom: 8px;
+  padding: 4px 2px 2px;
+  border-top: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--line-subtle);
 }
 
 .evo-beat-rail {
@@ -2528,4 +2557,462 @@ dialog::backdrop {
   font-size: 13px;
   line-height: 1.72;
   color: var(--ink-secondary);
+}
+
+/* ================= Act 5B: 07:00 Four-Hour Living Circle Simulator ================= */
+.lc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(320px, 0.62fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.lc-map-frame {
+  position: relative;
+  min-height: 540px;
+  overflow: hidden;
+  background: radial-gradient(60% 60% at 52% 52%, rgba(122, 216, 197, 0.05) 0%, #000000 74%);
+}
+
+.lc-canvas {
+  display: block;
+  width: 100%;
+  height: 540px;
+}
+
+.lc-console {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lc-clock-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lc-clock-val {
+  font-size: clamp(38px, 3.6vw, 52px);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--amber-bright);
+  text-shadow: 0 0 24px rgba(229, 141, 53, 0.25);
+}
+
+.lc-station-label {
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+
+.lc-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lc-slider-row input[type="range"] {
+  flex: 1;
+  margin: 0;
+  accent-color: var(--amber-bright);
+  cursor: pointer;
+}
+
+.lc-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.lc-preset-btn {
+  height: 26px;
+  border-radius: 3px;
+  border: 1px solid var(--line-subtle);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: color 0.16s, border-color 0.16s, background-color 0.16s;
+}
+
+.lc-preset-btn:hover,
+.lc-preset-btn.active {
+  color: var(--amber-bright);
+  border-color: rgba(229, 141, 53, 0.45);
+  background: var(--amber-soft);
+}
+
+.lc-kpis {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.lc-kpis .k {
+  display: block;
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.lc-kpis .v {
+  display: block;
+  margin-top: 3px;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.lc-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.lc-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 3px;
+  border: 1px solid var(--line-subtle);
+  background: rgba(255, 255, 255, 0.018);
+  font-size: 11px;
+  color: var(--ink-dim);
+  transition: border-color 0.2s, background-color 0.2s, color 0.2s;
+}
+
+.lc-chip.reached {
+  border-color: rgba(122, 216, 197, 0.36);
+  background: rgba(122, 216, 197, 0.09);
+  color: var(--ink-primary);
+}
+
+.lc-chip-t {
+  font-size: 10px;
+  color: var(--amber-bright);
+}
+
+.lc-chip:not(.reached) .lc-chip-t {
+  color: var(--ink-dim);
+}
+
+.lc-chip-n {
+  flex: 1;
+  font-weight: 500;
+}
+
+.lc-chip-h {
+  font-size: 9.5px;
+  color: var(--ink-muted);
+}
+
+/* ================= Act 6: Frontiers & Hu Huanyong Line Theatre ================= */
+.fr-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+
+.fr-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.56) 36%, rgba(0, 0, 0, 0.08) 64%, rgba(0, 0, 0, 0.36) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, transparent 16%, transparent 84%, rgba(0, 0, 0, 0.82) 100%);
+}
+
+.fr-overlay {
+  position: relative;
+  z-index: 4;
+  width: min(1440px, 100% - 64px);
+  height: 100%;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.fr-story-shell {
+  position: relative;
+  width: min(468px, 100%);
+  padding: 22px 24px 18px;
+  pointer-events: auto;
+  background: rgba(3, 5, 7, 0.88);
+  border-color: rgba(226, 240, 236, 0.16);
+}
+
+.fr-ext-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.fr-ext-cell {
+  padding: 10px 12px;
+  border: 1px dashed rgba(226, 240, 236, 0.16);
+  border-radius: 4px;
+  background: rgba(6, 10, 12, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fr-ext-cell .k {
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: var(--ink-muted);
+}
+
+.fr-ext-cell .v {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.fr-ext-cell .sub {
+  font-size: 10.5px;
+  color: var(--mint);
+}
+
+.fr-hu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.fr-hu-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 98px;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.fr-hu-yr {
+  color: var(--ink-muted);
+}
+
+.fr-hu-track {
+  height: 5px;
+  background: rgba(226, 240, 236, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.fr-hu-track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--mint), var(--amber-bright));
+}
+
+.fr-hu-val {
+  font-size: 10px;
+  text-align: right;
+  color: var(--ink-secondary);
+}
+
+.fr-auto-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.fr-auto-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(122, 216, 197, 0.24);
+  background: rgba(122, 216, 197, 0.06);
+  font-size: 11px;
+}
+
+.fr-auto-chip b {
+  font-weight: 500;
+  color: var(--ink-primary);
+  flex: 1;
+}
+
+.fr-auto-chip .sub {
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+/* ================= Act 7: Extreme Terrain Engineering & Low-Carbon Lab ================= */
+.eng-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(320px, 0.62fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.eng-profile-frame {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.eng-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.eng-code {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--amber-bright);
+}
+
+.eng-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+}
+
+.eng-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.eng-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.eng-profile-canvas {
+  display: block;
+  width: 100%;
+  height: 278px;
+  background: rgba(3, 6, 8, 0.72);
+  border: 1px solid var(--line-subtle);
+  border-radius: 5px;
+}
+
+.eng-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-subtle);
+}
+
+.eng-kpis .k {
+  display: block;
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.eng-kpis .v {
+  display: block;
+  margin-top: 3px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.eng-carbon-card {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.eng-carbon-chart {
+  width: 100%;
+  height: 330px;
+}
+
+.eng-carbon-note {
+  margin: 8px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-subtle);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+/* ================= Act 8: Engineering Cadence & City Diffusion ================= */
+.cad-top-grid {
+  display: grid;
+  grid-template-columns: minmax(310px, 0.78fr) minmax(0, 1.22fr);
+  gap: 16px;
+}
+
+.cad-bot-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.chart-cad-polar {
+  width: 100%;
+  height: 340px;
+}
+
+.chart-cad-heat {
+  width: 100%;
+  height: 340px;
+}
+
+.chart-cad-diff {
+  width: 100%;
+  height: 340px;
+}
+
+.cad-badge {
+  padding: 3px 8px;
+  font-size: 10.5px;
+  color: var(--amber-bright);
+  background: var(--amber-soft);
+  border: 1px solid rgba(229, 141, 53, 0.36);
+  border-radius: 3px;
+}
+
+@media (max-width: 1060px) {
+  .lc-grid,
+  .eng-grid,
+  .cad-top-grid,
+  .cad-bot-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .eng-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .fr-overlay {
+    width: min(1440px, 100% - 32px);
+    align-items: flex-end;
+    padding-bottom: 18px;
+  }
+
+  .fr-story-shell {
+    width: 100%;
+    padding: 16px 18px;
+  }
 }

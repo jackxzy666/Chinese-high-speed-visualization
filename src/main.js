@@ -5,6 +5,10 @@ import { initManifestoScene, initConstellationScene } from "./modules/scenes.js"
 import { initTrainShowcase } from "./modules/trainShowcase.js";
 import { initCommandMap } from "./modules/commandMap.js";
 import { initZhongyuanStory } from "./modules/zhongyuanStory.js";
+import { initLivingCircle } from "./modules/livingCircle.js";
+import { initFrontiersStory } from "./modules/frontiersStory.js";
+import { initEngineeringLab } from "./modules/engineeringLab.js";
+import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js";
 import { initReachability } from "./modules/reachability.js";
 import { initAnalytics } from "./modules/analytics.js";
 import { initLedger } from "./modules/ledger.js";
@@ -19,16 +23,20 @@ async function bootstrap() {
 
   const { china, data } = await loadDatasets();
 
-  // Act 1-4 bespoke canvas scenes (with real MNR China GeoJSON + clean 八纵八横 corridors)
+  // Bespoke canvas hero & editorial backdrops (with MNR China GeoJSON + verified corridors)
   initHero(data, china);
   initManifestoScene(data, china);
   initConstellationScene(data, china);
 
-  // Interactive WebGL, Scrollytelling Canvas, ECharts & table controllers
+  // Interactive WebGL, Scrollytelling Canvases, ECharts & Table controllers
   const controllers = [
     trainCtrl,
     initCommandMap(data),
     initZhongyuanStory(data, china),
+    initLivingCircle(data, china),
+    initFrontiersStory(data, china),
+    initEngineeringLab(),
+    initCadenceDiffusion(data),
     initReachability(data),
     initAnalytics(data),
     initLedger(data),

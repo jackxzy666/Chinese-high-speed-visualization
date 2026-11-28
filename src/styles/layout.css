@@ -458,10 +458,10 @@
   bottom: 0;
 }
 
-/* ================= ACT 4: 460vh 固定视口五幕拓扑相变指挥舱 ================= */
+/* ================= ACT 4: 600vh 固定视口 19 年连续拓扑相变指挥舱 ================= */
 .act-command {
   position: relative;
-  height: 460vh;
+  height: 600vh;
   background: var(--bg-void);
   scroll-margin-top: var(--nav-h);
   border-bottom: 1px solid var(--line-subtle);
@@ -496,14 +496,35 @@
   background: var(--bg-void);
 }
 
+/* ================= ACT 6: 360vh 固定视口跨越胡焕庸线与四极疆域 ================= */
+.act-frontiers {
+  position: relative;
+  height: 360vh;
+  background: var(--bg-void);
+  border-bottom: 1px solid var(--line-subtle);
+  scroll-margin-top: var(--nav-h);
+}
+
+.fr-sticky {
+  position: sticky;
+  top: var(--nav-h);
+  width: 100%;
+  height: calc(100svh - var(--nav-h));
+  min-height: 640px;
+  overflow: hidden;
+  background: var(--bg-void);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .act-command,
-  .act-zhongyuan {
+  .act-zhongyuan,
+  .act-frontiers {
     height: auto;
   }
 
   .command-stage,
-  .zy-sticky {
+  .zy-sticky,
+  .fr-sticky {
     position: relative;
     top: 0;
     height: clamp(660px, 86svh, 880px);
@@ -774,12 +795,14 @@
   }
 
   .act-command,
-  .act-zhongyuan {
+  .act-zhongyuan,
+  .act-frontiers {
     height: auto;
   }
 
   .command-stage,
-  .zy-sticky {
+  .zy-sticky,
+  .fr-sticky {
     position: relative;
     top: 0;
     height: 780px;

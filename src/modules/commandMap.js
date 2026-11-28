@@ -16,44 +16,36 @@ import { scrambleText } from "./motion.js";
 
 const MAJOR_LEVELS = new Set(["直辖市", "省会"]);
 const GAUGE_CIRC = 2 * Math.PI * 40; // 251.327
+const MIN_YEAR = 2008;
+const MAX_YEAR = 2026;
 
-const EVOLUTION_BEATS = [
-  {
-    idx: 0,
-    year: 2010,
-    code: "PHASE 01 // 2008—2010",
-    title: "离散点火 · 局部先行",
-    summary: "京津、武广、郑西、沪宁多点开通，路网呈区域离散片段。",
-  },
-  {
-    idx: 1,
-    year: 2013,
-    code: "PHASE 02 // 2011—2013",
-    title: "双脊纵贯 · 中原合龙",
-    summary: "京沪与京广全线贯通，中原枢纽接入全国南北主轴。",
-  },
-  {
-    idx: 2,
-    year: 2016,
-    code: "PHASE 03 // 2014—2016",
-    title: "东西合围 · 拓扑相变",
-    summary: "沪昆、兰新、贵广贯通，BFS 最大连通子图跨越临界跃升。",
-  },
-  {
-    idx: 3,
-    year: 2020,
-    code: "PHASE 04 // 2017—2020",
-    title: "峰值加密 · 挺进西部",
-    summary: "成网期年均新增 3,780 km，西成与京张打通西部干线。",
-  },
-  {
-    idx: 4,
-    year: 2026,
-    code: "PHASE 05 // 2021—2026",
-    title: "全网定格 · 自由探索",
-    summary: "284 城并网、最大连通子图 93.7%，底部时间轴与枢纽可自由操控。",
-  },
-];
+/**
+ * Continuous 19-year (2008-2026) verified historical chronology
+ * so scrolling moves year-by-year with zero jump-cuts across 2016-2020.
+ */
+const YEAR_CHRONICLE = {
+  2008: { era: 0, code: "PHASE 01 // 2008 启幕", title: "京津破冰 · 零的起点", summary: "京津城际 350 km/h 首发，合武、胶济客专同步开通，全国 10 城初入高铁时代。" },
+  2009: { era: 0, code: "PHASE 01 // 2009 纵深", title: "武广贯通 · 千公里提速", summary: "京广高铁武广段开通，单年新增 1,944 km，350 km/h 长距离干线首次跨省投运。" },
+  2010: { era: 0, code: "PHASE 01 // 2010 点火", title: "郑西通中原 · 环岛初试", summary: "徐兰高铁郑西段贯通中原与关中，海南东环首探热带高铁，累计通达 51 城。" },
+  2011: { era: 1, code: "PHASE 02 // 2011 东脊", title: "京沪全线 · 东部主轴", summary: "京沪高铁 1,318 km 全线运营，连通京津冀与长三角核心经济带，72 城并网。" },
+  2012: { era: 1, code: "PHASE 02 // 2012 合龙", title: "京广纵贯 · 哈大破寒", summary: "京广郑武段打通南北大动脉、世界首条高寒高铁哈大通车，中原核心枢纽成形。" },
+  2013: { era: 1, code: "PHASE 02 // 2013 沿海", title: "东南闭环 · 初探边疆", summary: "杭深沿海干线全线贯通，新疆博尔塔拉与云南楚雄率先接入，127 城跨入网内。" },
+  2014: { era: 2, code: "PHASE 03 // 2014 西进", title: "兰新贯漠 · 贵广入黔", summary: "兰新 1,776 km 穿越河西走廊，贵广穿行西南喀斯特，单年新增 5,863 km 创早期高峰。" },
+  2015: { era: 2, code: "PHASE 03 // 2015 扩网", title: "合福贯闽 · 热带闭环", summary: "合福高铁、长珲入延边、海南西环建成全球首条热带环岛高铁，195 城连通。" },
+  2016: { era: 2, code: "PHASE 03 // 2016 相变", title: "沪昆合龙 · 东西贯通", summary: "沪昆贵昆段与南昆百昆段开通，2,252 km 东西大动脉全线拉通，主网跨越连通相变。" },
+  2017: { era: 3, code: "PHASE 04 // 2017 越岭", title: "西成穿秦岭 · 复兴号首发", summary: "西成高铁 93.5% 桥隧比打破蜀道天堑（−81.2%），宝兰连接西北，CR400AF 正式投运。" },
+  2018: { era: 3, code: "PHASE 04 // 2018 跨境", title: "广深港入港 · 东北北拓", summary: "广深港高铁接入香港西九龙，承沈、哈佳、怀衡与大理段通车，单年新增 3,991 km。" },
+  2019: { era: 3, code: "PHASE 04 // 2019 峰值", title: "中原成米 · 京张智启", summary: "单年 29 段 / 4,400 km 集中爆发：郑渝郑襄段、昌赣、武西与京张通车，恩施/湘西入网。" },
+  2020: { era: 3, code: "PHASE 04 // 2020 加密", title: "银西纵贯 · 郑太补翼", summary: "银西 543 km 与郑太太焦段 354 km 贯通，宁夏接入主网，郑州「米」字骨架基本齐备。" },
+  2021: { era: 4, code: "PHASE 05 // 2021 极东", title: "赣深南下 · 牡佳抵极东", summary: "京港赣深段、张吉怀及沈佳牡佳段通车，路网东抵黑龙江双鸭山（131.15°E）。" },
+  2022: { era: 4, code: "PHASE 05 // 2022 八向", title: "郑渝全通 · 济郑合龙", summary: "郑渝襄万段与济郑濮郑段建成，郑州「米」字形八向高速放射走廊正式成型。" },
+  2023: { era: 4, code: "PHASE 05 // 2023 高原", title: "沪宁沿江 · 挺进阿坝", summary: "沪宁沿江、福漳高铁与川青铁路接入四川阿坝藏族羌族自治州，268 城入网。" },
+  2024: { era: 4, code: "PHASE 05 // 2024 跃升", title: "突破四万八 · 杭温兰张", summary: "杭温与兰张兰武段通车，全国高铁营业里程突破 4.8 万公里，占全球总程超七成。" },
+  2025: { era: 4, code: "PHASE 05 // 2025 补链", title: "包银广湛 · 黔省全通", summary: "包银包惠段、广湛高铁及黔西南州接入，贵州实现全部地州市通高铁，281 城联网。" },
+  2026: { era: 4, code: "PHASE 05 // 2026 定格", title: "雄商北极 · 全网自由探索", summary: "京港雄商段、十西段及最北端伊春入网，284 城最大连通率达 93.7%，可自由操控交互。" },
+};
+
+const ERA_TARGET_YEARS = [2010, 2012, 2016, 2019, 2026];
 
 export function initCommandMap(data) {
   const mapEl = document.getElementById("cMap");
@@ -64,6 +56,8 @@ export function initCommandMap(data) {
   const storyCodeEl = document.getElementById("evoStoryCode");
   const storyTitleEl = document.getElementById("evoStoryTitle");
   const storySummaryEl = document.getElementById("evoStorySummary");
+  const sparkEl = document.getElementById("evoSparkline");
+  const resumeBtn = document.getElementById("btnEvoResumeScroll");
   const storyStepBtns = [...document.querySelectorAll("[data-evo-beat]")];
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -71,13 +65,25 @@ export function initCommandMap(data) {
 
   const cityByName = new Map(data.C.map((c) => [c.n, c]));
 
-  let currentYear = reducedMotion ? 2026 : 2010;
+  // Precompute 19-year cumulative km & giant component ratio series once for the live SVG sparkline
+  const yearlySeries = [];
+  for (let y = MIN_YEAR; y <= MAX_YEAR; y++) {
+    const t = computeTopologyMetrics(data, y, "all", "all");
+    yearlySeries.push({
+      y,
+      totalKm: t.totalKm,
+      giantRatio: t.giantRatio,
+      cityCount: t.cityCount,
+    });
+  }
+  const maxSeriesKm = Math.max(...yearlySeries.map((d) => d.totalKm), 1);
+
+  let currentYear = reducedMotion ? 2026 : 2008;
   let speedFilter = "all";
   let typeFilter = "all";
   let focusedHub = null;
   let playTimer = null;
   let scrollDriven = !reducedMotion;
-  let activeBeatIdx = reducedMotion ? 4 : 0;
   let mapZoom = 1.18;
 
   const slider = document.getElementById("yearSlider");
@@ -161,7 +167,7 @@ export function initCommandMap(data) {
           ? { show: false }
           : {
               show: true,
-              period: 3.6,
+              period: 3.4,
               trailLength: 0.34,
               symbol: "circle",
               symbolSize: 3.2,
@@ -201,6 +207,55 @@ export function initCommandMap(data) {
     el.style.strokeDashoffset = (GAUGE_CIRC * (1 - clamped / 100)).toFixed(1);
   }
 
+  function renderSparkline(year) {
+    if (!sparkEl) return;
+    const W = 286;
+    const H = 44;
+    const padX = 4;
+    const padY = 5;
+    const spanW = W - padX * 2;
+    const spanH = H - padY * 2;
+    const curIdx = Math.max(0, Math.min(yearlySeries.length - 1, year - MIN_YEAR));
+
+    const kmPts = yearlySeries.map((d, i) => [
+      padX + (i / (yearlySeries.length - 1)) * spanW,
+      H - padY - (d.totalKm / maxSeriesKm) * spanH,
+    ]);
+    const bfsPts = yearlySeries.map((d, i) => [
+      padX + (i / (yearlySeries.length - 1)) * spanW,
+      H - padY - (d.giantRatio / 100) * spanH,
+    ]);
+
+    const toPoly = (arr) => arr.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+    const activeKm = kmPts.slice(0, curIdx + 1);
+    const activeBfs = bfsPts.slice(0, curIdx + 1);
+    const cx = kmPts[curIdx][0].toFixed(1);
+    const ky = kmPts[curIdx][1].toFixed(1);
+    const by = bfsPts[curIdx][1].toFixed(1);
+
+    sparkEl.innerHTML =
+      `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" aria-hidden="true">` +
+      `<polyline points="${toPoly(kmPts)}" fill="none" stroke="rgba(244,174,96,0.18)" stroke-width="1"/>` +
+      `<polyline points="${toPoly(bfsPts)}" fill="none" stroke="rgba(122,216,197,0.18)" stroke-width="1" stroke-dasharray="2 2"/>` +
+      `<line x1="${cx}" y1="2" x2="${cx}" y2="${H - 2}" stroke="rgba(226,240,236,0.22)" stroke-width="1"/>` +
+      `<polyline points="${toPoly(activeBfs)}" fill="none" stroke="#7AD8C5" stroke-width="1.4"/>` +
+      `<polyline points="${toPoly(activeKm)}" fill="none" stroke="#F4AE60" stroke-width="1.8"/>` +
+      `<circle cx="${cx}" cy="${by}" r="2.6" fill="#7AD8C5"/>` +
+      `<circle cx="${cx}" cy="${ky}" r="3.2" fill="#F4AE60"/>` +
+      `</svg>`;
+  }
+
+  function updateStoryCard(year) {
+    const info = YEAR_CHRONICLE[year] || YEAR_CHRONICLE[2026];
+    if (storyCodeEl) storyCodeEl.textContent = info.code;
+    if (storyTitleEl) storyTitleEl.textContent = info.title;
+    if (storySummaryEl) storySummaryEl.textContent = info.summary;
+    storyStepBtns.forEach((btn) => {
+      btn.classList.toggle("active", Number(btn.dataset.evoBeat) === info.era);
+    });
+    renderSparkline(year);
+  }
+
   function render(pulse = false) {
     const topo = computeTopologyMetrics(data, currentYear, speedFilter, typeFilter);
 
@@ -215,19 +270,19 @@ export function initCommandMap(data) {
         coords: [d.a, d.b],
         lineStyle: {
           color: isHubLink || isNew ? "#F4AE60" : speedColor(d.sp),
-          width: isHubLink ? 2.8 : isNew ? speedWidth(d.sp) + 0.65 : speedWidth(d.sp),
+          width: isHubLink ? 2.8 : isNew ? speedWidth(d.sp) + 0.75 : speedWidth(d.sp),
           opacity: focusedHub
             ? isHubLink
               ? 0.98
               : 0.16
             : isNew
-            ? 0.96
+            ? 0.98
             : d.sp >= 350
-            ? 0.72
-            : 0.42,
+            ? 0.68
+            : 0.40,
           curveness: 0.05,
           shadowBlur: isHubLink || isNew ? 10 : 0,
-          shadowColor: isHubLink || isNew ? "rgba(229, 141, 53, 0.75)" : "transparent",
+          shadowColor: isHubLink || isNew ? "rgba(229, 141, 53, 0.78)" : "transparent",
         },
         _d: d,
       };
@@ -340,7 +395,7 @@ export function initCommandMap(data) {
 
     chart.setOption(opt);
 
-    // Year & Milestone Scramble Update
+    // Year & Milestone Update
     yearEl.textContent = String(currentYear);
     if (pulse && !reducedMotion) {
       yearEl.classList.remove("pulse");
@@ -349,8 +404,10 @@ export function initCommandMap(data) {
     }
     const nextTag = getMilestoneTag(currentYear);
     if (milestoneTagEl.textContent !== nextTag) {
-      scrambleText(milestoneTagEl, nextTag, 420);
+      scrambleText(milestoneTagEl, nextTag, 360);
     }
+
+    updateStoryCard(currentYear);
 
     let activeM = milestoneBtns[0];
     for (const btn of milestoneBtns) {
@@ -464,27 +521,31 @@ export function initCommandMap(data) {
   }
 
   function setYear(y, pulse = true) {
-    currentYear = Math.max(2008, Math.min(2026, Number(y)));
+    const next = Math.max(MIN_YEAR, Math.min(MAX_YEAR, Number(y)));
+    if (next === currentYear && slider.value === String(next)) return;
+    currentYear = next;
     slider.value = String(currentYear);
     render(pulse);
   }
 
-  function updateStoryCard(beatIdx) {
-    const beat = EVOLUTION_BEATS[beatIdx] || EVOLUTION_BEATS[4];
-    activeBeatIdx = beat.idx;
-    if (storyCodeEl) storyCodeEl.textContent = beat.code;
-    if (storyTitleEl) storyTitleEl.textContent = beat.title;
-    if (storySummaryEl) storySummaryEl.textContent = beat.summary;
-    storyStepBtns.forEach((btn) => {
-      btn.classList.toggle("active", Number(btn.dataset.evoBeat) === beat.idx);
+  function releaseScrollControl() {
+    scrollDriven = false;
+    if (resumeBtn && !reducedMotion) resumeBtn.hidden = false;
+  }
+
+  if (resumeBtn) {
+    resumeBtn.addEventListener("click", () => {
+      stopPlay();
+      scrollDriven = true;
+      resumeBtn.hidden = true;
+      syncYearFromScroll();
     });
   }
 
-  function releaseScrollControl() {
-    scrollDriven = false;
-  }
-
-  function syncBeatFromScroll() {
+  // Continuous 19-year scroll-driven progression (2008 -> 2026, year-by-year!)
+  let scrollRaf = 0;
+  function syncYearFromScroll() {
+    scrollRaf = 0;
     if (!scrollDriven || !evoSection || !evoStage) return;
     const rect = evoSection.getBoundingClientRect();
     const stickyH = evoStage.offsetHeight || window.innerHeight;
@@ -492,28 +553,35 @@ export function initCommandMap(data) {
     const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
     if (rect.bottom < 0 || rect.top > window.innerHeight) return;
     const p = Math.max(0, Math.min(1, (navH - rect.top) / scrollable));
-    const idx = Math.min(4, Math.floor(p * 4.999));
-    if (idx !== activeBeatIdx) {
-      updateStoryCard(idx);
-      setYear(EVOLUTION_BEATS[idx].year, true);
+    // Smooth 19-year linear step across 2008..2026
+    const targetYear = Math.min(MAX_YEAR, MIN_YEAR + Math.floor(p * (MAX_YEAR - MIN_YEAR + 0.999)));
+    if (targetYear !== currentYear) {
+      setYear(targetYear, true);
     }
   }
 
-  window.addEventListener("scroll", syncBeatFromScroll, { passive: true });
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (!scrollRaf) scrollRaf = requestAnimationFrame(syncYearFromScroll);
+    },
+    { passive: true }
+  );
 
   storyStepBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
-      const idx = Number(btn.dataset.evoBeat);
-      const beat = EVOLUTION_BEATS[idx];
-      if (!beat) return;
+      const eraIdx = Number(btn.dataset.evoBeat);
+      const targetYear = ERA_TARGET_YEARS[eraIdx] ?? 2026;
       stopPlay();
-      updateStoryCard(idx);
-      setYear(beat.year, true);
+      scrollDriven = !reducedMotion;
+      if (resumeBtn) resumeBtn.hidden = true;
+      setYear(targetYear, true);
       if (evoSection && evoStage && !reducedMotion) {
         const stickyH = evoStage.offsetHeight || window.innerHeight;
         const scrollable = Math.max(1, evoSection.offsetHeight - stickyH);
         const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
-        const top = evoSection.offsetTop - navH + scrollable * ((idx + 0.25) / 5);
+        const frac = (targetYear - MIN_YEAR + 0.35) / (MAX_YEAR - MIN_YEAR + 1);
+        const top = evoSection.offsetTop - navH + scrollable * Math.min(1, frac);
         window.scrollTo({ top, behavior: "smooth" });
       }
     });
@@ -532,16 +600,16 @@ export function initCommandMap(data) {
       return;
     }
     if (focusedHub) resetCamera();
-    if (currentYear >= 2026) setYear(2008, true);
+    if (currentYear >= MAX_YEAR) setYear(MIN_YEAR, true);
     playIcon.textContent = "❚❚";
     playBtn.setAttribute("aria-label", "暂停演化动画");
     playTimer = setInterval(() => {
-      if (currentYear >= 2026) {
+      if (currentYear >= MAX_YEAR) {
         stopPlay();
         return;
       }
       setYear(currentYear + 1, true);
-    }, 780);
+    }, 760);
   });
 
   milestoneBtns.forEach((btn) => {
@@ -575,7 +643,6 @@ export function initCommandMap(data) {
   });
 
   slider.value = String(currentYear);
-  updateStoryCard(activeBeatIdx);
   render(false);
 
   return {

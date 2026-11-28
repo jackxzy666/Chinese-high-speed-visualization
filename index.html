@@ -26,12 +26,15 @@
     <a href="#hero" data-sec="hero" aria-label="首屏"><span class="cr-dot"></span><span class="cr-lbl mono">00</span></a>
     <a href="#manifesto" data-sec="manifesto" aria-label="宏观态势"><span class="cr-dot"></span><span class="cr-lbl mono">01</span></a>
     <a href="#train" data-sec="train" aria-label="复兴号三维拆解"><span class="cr-dot"></span><span class="cr-lbl mono">02</span></a>
-    <a href="#evolution" data-sec="evolution" aria-label="时空演化"><span class="cr-dot"></span><span class="cr-lbl mono">03</span></a>
-    <a href="#zhongyuan" data-sec="zhongyuan" aria-label="中原枢纽"><span class="cr-dot"></span><span class="cr-lbl mono">04</span></a>
-    <a href="#reachability" data-sec="reachability" aria-label="省会可达性"><span class="cr-dot"></span><span class="cr-lbl mono">05</span></a>
-    <a href="#constellation" data-sec="constellation" aria-label="星群洞察"><span class="cr-dot"></span><span class="cr-lbl mono">06</span></a>
-    <a href="#analytics" data-sec="analytics" aria-label="运能结构"><span class="cr-dot"></span><span class="cr-lbl mono">07</span></a>
-    <a href="#ledger" data-sec="ledger" aria-label="区段台账"><span class="cr-dot"></span><span class="cr-lbl mono">08</span></a>
+    <a href="#evolution" data-sec="evolution" aria-label="19年时空演化"><span class="cr-dot"></span><span class="cr-lbl mono">03</span></a>
+    <a href="#zhongyuan" data-sec="zhongyuan" aria-label="中原米字枢纽"><span class="cr-dot"></span><span class="cr-lbl mono">04</span></a>
+    <a href="#livingCircle" data-sec="livingCircle" aria-label="07:00四小时生活圈"><span class="cr-dot"></span><span class="cr-lbl mono">05</span></a>
+    <a href="#frontiers" data-sec="frontiers" aria-label="胡焕庸线与四极"><span class="cr-dot"></span><span class="cr-lbl mono">06</span></a>
+    <a href="#engineering" data-sec="engineering" aria-label="极限地貌与低碳"><span class="cr-dot"></span><span class="cr-lbl mono">07</span></a>
+    <a href="#cadence" data-sec="cadence" aria-label="工程节律与扩散"><span class="cr-dot"></span><span class="cr-lbl mono">08</span></a>
+    <a href="#reachability" data-sec="reachability" aria-label="省会可达性"><span class="cr-dot"></span><span class="cr-lbl mono">09</span></a>
+    <a href="#analytics" data-sec="analytics" aria-label="运能结构"><span class="cr-dot"></span><span class="cr-lbl mono">10</span></a>
+    <a href="#ledger" data-sec="ledger" aria-label="区段台账"><span class="cr-dot"></span><span class="cr-lbl mono">11</span></a>
   </aside>
 
   <!-- ================= Minimal Floating Telemetry Topbar ================= -->
@@ -46,9 +49,10 @@
         <a href="#train" data-sec="train"><span class="nav-idx">02</span>复兴号</a>
         <a href="#evolution" data-sec="evolution"><span class="nav-idx">03</span>演化</a>
         <a href="#zhongyuan" data-sec="zhongyuan"><span class="nav-idx">04</span>中原</a>
-        <a href="#reachability" data-sec="reachability"><span class="nav-idx">05</span>可达</a>
-        <a href="#analytics" data-sec="analytics"><span class="nav-idx">06</span>运能</a>
-        <a href="#ledger" data-sec="ledger"><span class="nav-idx">07</span>台账</a>
+        <a href="#frontiers" data-sec="frontiers"><span class="nav-idx">05</span>疆域</a>
+        <a href="#engineering" data-sec="engineering"><span class="nav-idx">06</span>工程</a>
+        <a href="#cadence" data-sec="cadence"><span class="nav-idx">07</span>节律</a>
+        <a href="#ledger" data-sec="ledger"><span class="nav-idx">08</span>台账</a>
       </nav>
       <button type="button" class="btn-ghost" id="btnMethodology" command="show-modal" commandfor="methodologyDialog">
         数据口径
@@ -391,17 +395,21 @@
           <ol class="hub-rank" id="topoHubList"></ol>
         </aside>
 
-        <!-- Bottom-Left 5-Beat Scroll-Driven BFS Narrative Card -->
-        <aside class="hud-island evo-story-card" aria-label="时空演化阶段叙事">
-          <div class="evo-story-code mono" id="evoStoryCode">PHASE 01 // 2008—2010</div>
-          <h3 class="evo-story-title" id="evoStoryTitle">离散点火 · 局部先行</h3>
-          <p class="evo-story-summary" id="evoStorySummary">京津、武广、郑西、沪宁多点开通，路网呈区域离散片段。</p>
-          <div class="evo-beat-rail" role="tablist" aria-label="演化叙事节点">
-            <button type="button" class="evo-beat-btn active" data-evo-beat="0">2010</button>
-            <button type="button" class="evo-beat-btn" data-evo-beat="1">2013</button>
-            <button type="button" class="evo-beat-btn" data-evo-beat="2">2016</button>
-            <button type="button" class="evo-beat-btn" data-evo-beat="3">2020</button>
-            <button type="button" class="evo-beat-btn" data-evo-beat="4">2026</button>
+        <!-- Bottom-Left 19-Year Continuous Scroll-Driven BFS Narrative Card -->
+        <aside class="hud-island evo-story-card" aria-label="19 年时空演化逐年叙事">
+          <div class="evo-story-head">
+            <div class="evo-story-code mono" id="evoStoryCode">PHASE 01 // 2008 启幕</div>
+            <button type="button" class="evo-resume-btn mono" id="btnEvoResumeScroll" hidden>恢复滚动</button>
+          </div>
+          <h3 class="evo-story-title" id="evoStoryTitle">京津破冰 · 零的起点</h3>
+          <p class="evo-story-summary" id="evoStorySummary">京津城际 350 km/h 首发，合武、胶济客专同步开通，全国 10 城初入高铁时代。</p>
+          <div class="evo-sparkline" id="evoSparkline" aria-label="2008 至 2026 累计里程与连通率双轨曲线"></div>
+          <div class="evo-beat-rail" role="tablist" aria-label="演化纪元定位">
+            <button type="button" class="evo-beat-btn active" data-evo-beat="0">起步</button>
+            <button type="button" class="evo-beat-btn" data-evo-beat="1">双脊</button>
+            <button type="button" class="evo-beat-btn" data-evo-beat="2">合围</button>
+            <button type="button" class="evo-beat-btn" data-evo-beat="3">爆发</button>
+            <button type="button" class="evo-beat-btn" data-evo-beat="4">定格</button>
           </div>
         </aside>
 
@@ -506,7 +514,7 @@
                   <span class="sub">亚欧大陆桥高速西延</span>
                 </div>
               </div>
-              <a href="#reachability" class="zy-next-link mono">进入 32 省会等时圈实时交互 →</a>
+              <a href="#livingCircle" class="zy-next-link mono">进入 07:00 四小时生活圈实时推演 →</a>
             </div>
 
             <div class="zy-progress-track" aria-hidden="true">
@@ -517,12 +525,231 @@
       </div>
     </section>
 
-    <!-- ================= ACT 5B: 省会可达性轨道雷达与矩阵联查 ================= -->
+    <!-- ================= ACT 5B: 07:00 出发 · 四小时中国生活圈实时推演 ================= -->
+    <section class="act-section" id="livingCircle" data-sec="livingCircle" aria-label="07:00 出发四小时生活圈实时推演">
+      <div class="container">
+        <div class="sec-header rv">
+          <div>
+            <div class="mono sec-kicker" data-scramble="05 // 07:00 LIVING CIRCLE SIMULATOR">05 // 07:00 LIVING CIRCLE SIMULATOR</div>
+            <h2>早发午至：07:00 四小时生活圈实时推演</h2>
+          </div>
+          <div class="pill-group" id="lcOriginSwitch" role="group" aria-label="选择始发核心枢纽"></div>
+        </div>
+
+        <div class="lc-grid rv-curtain" style="--d:1">
+          <div class="glass-frame lc-map-frame">
+            <canvas id="livingCanvas" class="lc-canvas" aria-label="07:00 出发等时波纹动态推演地图"></canvas>
+          </div>
+
+          <aside class="glass-frame lc-console spotlight">
+            <div>
+              <div class="lc-clock-top">
+                <span class="mono lc-station-label" id="lcStationLabel">郑州东站 07:00 始发 · 中原枢纽 #1</span>
+              </div>
+              <div class="lc-clock-val num" id="lcClockDisplay">09:36</div>
+            </div>
+
+            <div class="lc-slider-row">
+              <button type="button" class="play-btn" id="btnLcPlay" aria-label="播放 07:00 至 11:00 实时推演">
+                <span id="lcPlayIcon">▶</span>
+              </button>
+              <label for="lcTimeSlider" class="sr-only">推演时刻（07:00 至 11:00）</label>
+              <input type="range" id="lcTimeSlider" min="0" max="4" step="0.05" value="2.6">
+            </div>
+
+            <div class="lc-presets" role="group" aria-label="快捷时刻节点">
+              <button type="button" class="lc-preset-btn" data-lc-hour="1">08:00</button>
+              <button type="button" class="lc-preset-btn" data-lc-hour="2">09:00</button>
+              <button type="button" class="lc-preset-btn" data-lc-hour="3">10:00</button>
+              <button type="button" class="lc-preset-btn" data-lc-hour="4">11:00</button>
+            </div>
+
+            <div class="lc-kpis">
+              <div><span class="k">此时已抵达省会</span><span class="v num mint" id="lcReachedCount">—</span></div>
+              <div><span class="k">最远触达半径</span><span class="v num amber" id="lcMaxDist">—</span></div>
+            </div>
+
+            <div class="lc-board" id="lcArrivalBoard" aria-label="四小时可达省会时刻表"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ACT 6: 360vh 固定视口跨越胡焕庸线与四极疆域 ================= -->
+    <section class="act-frontiers" id="frontiers" data-sec="frontiers" aria-label="跨越胡焕庸线与四极疆域">
+      <div class="fr-sticky">
+        <canvas id="frontiersCanvas" class="fr-canvas" aria-label="中国高铁四极极点与胡焕庸线突破态势"></canvas>
+        <div class="fr-vignette" aria-hidden="true"></div>
+
+        <div class="fr-overlay">
+          <div class="hud-island fr-story-shell">
+            <div class="zy-shell-top">
+              <span class="mono zy-kicker" data-scramble="06 // FRONTIERS & HU HUANYONG LINE">06 // FRONTIERS &amp; HU HUANYONG LINE</span>
+              <div class="zy-step-rail" role="tablist" aria-label="疆域叙事阶段">
+                <button type="button" class="zy-step active" data-fr-beat="0"><span class="mono">01</span>四极疆域</button>
+                <button type="button" class="zy-step" data-fr-beat="1"><span class="mono">02</span>胡焕庸线</button>
+                <button type="button" class="zy-step" data-fr-beat="2"><span class="mono">03</span>十二自治州</button>
+              </div>
+            </div>
+
+            <!-- Beat 0: Geographic Extremes -->
+            <div class="zy-panel active" data-fr-panel="0">
+              <h2>跨越 29.5° 纬度与 49.1° 经度</h2>
+              <p class="zy-lead">从东北高寒林海到热带海南环岛，从新疆戈壁大风区到三江平原极东端，高速轨网勾勒出完整陆疆经纬。</p>
+              <div class="fr-ext-grid">
+                <div class="fr-ext-cell">
+                  <span class="mono k">NORTH / 最北</span>
+                  <span class="v">黑龙江伊春</span>
+                  <span class="mono sub">47.73°N · 2026</span>
+                </div>
+                <div class="fr-ext-cell">
+                  <span class="mono k">SOUTH / 最南</span>
+                  <span class="v">海南三亚</span>
+                  <span class="mono sub">18.25°N · 2010</span>
+                </div>
+                <div class="fr-ext-cell">
+                  <span class="mono k">WEST / 最西</span>
+                  <span class="v">新疆博尔塔拉</span>
+                  <span class="mono sub">82.07°E · 2013</span>
+                </div>
+                <div class="fr-ext-cell">
+                  <span class="mono k">EAST / 最东</span>
+                  <span class="v">黑龙江双鸭山</span>
+                  <span class="mono sub">131.15°E · 2021</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Beat 1: Hu Huanyong Line -->
+            <div class="zy-panel" data-fr-panel="1" hidden>
+              <h2>历史性跨越胡焕庸线</h2>
+              <p class="zy-lead">黑河—腾冲线以东已通达 <b class="mint">238 城（83.8%）</b>，线西从 2008 年的 0 城稳步推进至 <b class="amber">46 城（16.2%）</b>，打破传统人口与地理壁垒。</p>
+              <div class="fr-hu-list" id="frHuTimeline"></div>
+            </div>
+
+            <!-- Beat 2: 12 Autonomous Prefectures -->
+            <div class="zy-panel" data-fr-panel="2" hidden>
+              <h2>十二个少数民族自治州入网</h2>
+              <p class="zy-lead">2013—2025 年间，云贵、川西、湘鄂、延边与新疆共 <b class="mint">12 座自治州</b>先后迈入高铁时代，区域可达公平显著提升。</p>
+              <div class="fr-auto-grid" id="frAutoList"></div>
+            </div>
+
+            <div class="zy-progress-track" aria-hidden="true">
+              <i id="frProgressFill"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ACT 7: 穿山越海 · 四大极限地貌工程剖面与低碳革命 ================= -->
+    <section class="act-section" id="engineering" data-sec="engineering" aria-label="四大极限地貌工程剖面与绿色低碳对比">
+      <div class="container">
+        <div class="sec-header rv">
+          <div>
+            <div class="mono sec-kicker" data-scramble="07 // EXTREME TERRAIN & LOW-CARBON BENCHMARK">07 // EXTREME TERRAIN &amp; LOW-CARBON BENCHMARK</div>
+            <h2>穿山越海：极限地貌工程与低碳革命</h2>
+          </div>
+          <div class="pill-group" role="tablist" aria-label="极限工程走廊切换">
+            <button type="button" class="pill active" role="tab" aria-selected="true" data-eng-id="xicheng">西成 · 秦岭</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-eng-id="guiguang">贵广 · 喀斯特</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-eng-id="lanxin">兰新 · 高原风区</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-eng-id="hada">哈大 · 极寒冻土</button>
+          </div>
+        </div>
+
+        <div class="eng-grid rv-curtain" style="--d:1">
+          <div class="glass-frame eng-profile-frame spotlight">
+            <div class="eng-head-row">
+              <span class="mono eng-code" id="engCode">ENG-01 // QINLING TUNNEL CHAIN</span>
+              <div class="eng-legend mono">
+                <span><i class="sw sw-new"></i>地下隧道</span>
+                <span><i class="sw sw-350"></i>高架桥梁</span>
+                <span><i class="sw sw-250"></i>路基区段</span>
+              </div>
+            </div>
+            <p class="eng-summary" id="engSummary">—</p>
+            <canvas id="engProfileCanvas" class="eng-profile-canvas" aria-label="高速铁路地形高程与桥隧工程剖面雷达图"></canvas>
+            <div class="eng-kpis">
+              <div><span class="k">线路全长</span><span class="v num" id="engKpiLen">—</span></div>
+              <div><span class="k">工程特征</span><span class="v num amber" id="engKpiBt">—</span></div>
+              <div><span class="k">极限环境</span><span class="v num mint" id="engKpiExt">—</span></div>
+              <div><span class="k">时空价值</span><span class="v" id="engKpiImp">—</span></div>
+            </div>
+          </div>
+
+          <div class="glass-frame eng-carbon-card spotlight">
+            <div class="card-head">
+              <h3>800 km 黄金半径：耗时与人均碳排</h3>
+              <span class="mono card-unit">HSR vs AIR vs AUTO</span>
+            </div>
+            <div id="cCarbonCompare" class="eng-carbon-chart"></div>
+            <p class="eng-carbon-note">
+              按 800 km 典型城际走廊测算（含机场候机与市内接驳），高速铁路门到门总耗时优于民航与公路，人均二氧化碳排放约仅为民航的 1/6、小汽车的 1/4。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ACT 8: 工程节律罗盘与城市扩散动力学 ================= -->
+    <section class="act-section" id="cadence" data-sec="cadence" aria-label="工程节律罗盘与城市扩散动力学">
+      <div class="container">
+        <div class="sec-header rv">
+          <div>
+            <div class="mono sec-kicker" data-scramble="08 // ENGINEERING CADENCE & URBAN DIFFUSION">08 // ENGINEERING CADENCE &amp; URBAN DIFFUSION</div>
+            <h2>工程投产节律与城市扩散波次</h2>
+          </div>
+          <span class="mono cad-badge">12 月集中开通 · <b id="cadenceDecShare">187 条（52.4%）</b></span>
+        </div>
+
+        <div class="cad-top-grid rv-curtain" style="--d:1">
+          <div class="glass-frame chart-card spotlight">
+            <div class="card-head">
+              <h3>12 月工程节律极坐标罗盘</h3>
+              <span class="mono card-unit">357 SEGMENTS BY MONTH</span>
+            </div>
+            <div id="cCadencePolar" class="chart-cad-polar"></div>
+          </div>
+
+          <div class="glass-frame chart-card spotlight">
+            <div class="card-head">
+              <h3>2008—2026 年度×月份投产窗口矩阵</h3>
+              <span class="mono card-unit">19 YRS × 12 MOS</span>
+            </div>
+            <div id="cCadenceHeat" class="chart-cad-heat"></div>
+          </div>
+        </div>
+
+        <div class="cad-bot-grid rv" style="--d:2">
+          <div class="glass-frame chart-card spotlight">
+            <div class="card-head">
+              <h3>284 城行政层级扩散波次（2008—2026）</h3>
+              <span class="mono card-unit">CITY TIER DIFFUSION</span>
+            </div>
+            <div id="cDiffusionArea" class="chart-cad-diff"></div>
+          </div>
+
+          <div class="glass-frame chart-card spotlight">
+            <div class="card-head">
+              <div class="pill-group" id="distHubSwitch" role="tablist" aria-label="路网结构分布切换">
+                <button type="button" class="pill active" role="tab" aria-selected="true" data-dist="pairs">435 省会对耗时分布</button>
+                <button type="button" class="pill" role="tab" aria-selected="false" data-dist="stations">多站枢纽 Top 10</button>
+              </div>
+              <span class="mono card-unit">32×32 MATRIX &amp; STATIONS</span>
+            </div>
+            <div id="cDistHub" class="chart-cad-diff"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ACT 9: 省会可达性轨道雷达与矩阵联查 ================= -->
     <section class="act-section" id="reachability" data-sec="reachability">
       <div class="container">
         <div class="sec-header rv">
           <div>
-            <div class="mono sec-kicker" data-scramble="05 // ISOCHRONE RADAR & MATRIX">05 // ISOCHRONE RADAR &amp; MATRIX</div>
+            <div class="mono sec-kicker" data-scramble="09 // ISOCHRONE RADAR & MATRIX">09 // ISOCHRONE RADAR &amp; MATRIX</div>
             <h2>省会可达性与四小时交通圈</h2>
           </div>
           <div class="pill-group" id="reachViewSwitch" role="tablist" aria-label="可达性视图切换">
@@ -627,7 +854,7 @@
 
       <div class="container constellation-layer">
         <div class="constellation-head rv">
-          <div class="mono sec-kicker" data-scramble="06 // MULTI-DIMENSIONAL TOPOLOGY">06 // MULTI-DIMENSIONAL TOPOLOGY</div>
+          <div class="mono sec-kicker" data-scramble="10 // MULTI-DIMENSIONAL TOPOLOGY">10 // MULTI-DIMENSIONAL TOPOLOGY</div>
           <h2>
             <span class="line-mask"><span style="--ld:0">复杂路网，</span></span>
             <span class="line-mask"><span style="--ld:1">三维结构洞察。</span></span>
@@ -682,7 +909,7 @@
       <div class="container">
         <div class="sec-header rv">
           <div>
-            <div class="mono sec-kicker" data-scramble="07 // SCALE & CAPACITY ANALYTICS">07 // SCALE &amp; CAPACITY ANALYTICS</div>
+            <div class="mono sec-kicker" data-scramble="11 // SCALE & CAPACITY ANALYTICS">11 // SCALE &amp; CAPACITY ANALYTICS</div>
             <h2>规模演进与运能结构</h2>
           </div>
           <span class="mono sec-range">2008 — 2024 NATIONAL SERIES</span>
@@ -773,7 +1000,7 @@
       <div class="container">
         <div class="sec-header rv">
           <div>
-            <div class="mono sec-kicker" data-scramble="08 // FULL SEGMENT REGISTRY">08 // FULL SEGMENT REGISTRY</div>
+            <div class="mono sec-kicker" data-scramble="12 // FULL SEGMENT REGISTRY">12 // FULL SEGMENT REGISTRY</div>
             <h2>全量线路区段台账</h2>
           </div>
           <div class="mono ledger-summary" id="ledgerCount">—</div>
@@ -906,6 +1133,10 @@
       <section class="method-block">
         <h2>05 / 复兴号三维工程模型</h2>
         <p>第三幕 CR400AF 八节编组三维模型转换自 SolidWorks 2020 参数化工程装配体，保留头车流线车体、车顶导流盖板、高压受电弓、商务/二等客室座椅、无摇枕转向架与锻钢轮对等真实零部件层级，技术参数引自公开标准动车组技术规范。</p>
+      </section>
+      <section class="method-block">
+        <h2>06 / 极限工程剖面与绿色低碳基准</h2>
+        <p>西成、贵广、兰新与哈大四条走廊的桥隧比、海拔极值与耐寒指标引自国铁集团公开工程验收资料，高程剖面为沿线代表性地形示意；800 公里基准下的高铁、民航与公路人均碳排放及门到门耗时参考国际铁路联盟（UIC）、国际能源署（IEA）及国内城际交通测算中位数。</p>
       </section>
     </div>
   </dialog>

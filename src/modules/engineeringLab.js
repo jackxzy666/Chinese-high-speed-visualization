@@ -1,0 +1,481 @@
+import {
+  DARK_AXIS_LABEL,
+  DARK_AXIS_LINE,
+  DARK_SPLIT_LINE,
+  DARK_TOOLTIP,
+  FONT_MONO,
+  FONT_SANS,
+  THEME,
+} from "../data/loader.js";
+
+/**
+ * Act 7: Extreme Terrain Engineering Profiles & Low-Carbon Comparison Lab
+ * - Left: Interactive Canvas 2D Topographic Elevation + Bridge/Tunnel Radar Profile for 4 legendary corridors
+ * - Right: ECharts 800 km Golden Radius Door-to-Door Travel Time & Per-Passenger Carbon Emissions benchmark
+ */
+
+const CORRIDOR_PROFILES = [
+  {
+    id: "xicheng",
+    name: "西成高铁 · 秦岭隧道群",
+    code: "ENG-01 // QINLING TUNNEL CHAIN",
+    length: "658 km",
+    btRatio: "93.5%",
+    extreme: "最高海拔 1,384 m",
+    impact: "16h → 3h（−81.2%）",
+    summary: "连续 135 km 穿越秦岭山脉，以 25‰ 大坡度隧道群贯通南北地理分界线，彻底打破「蜀道难」。",
+    maxAlt: 2200,
+    stations: [
+      { f: 0.04, n: "西安北", alt: 400 },
+      { f: 0.34, n: "秦岭隧道群", alt: 1384, peak: true },
+      { f: 0.56, n: "汉中", alt: 520 },
+      { f: 0.78, n: "广元", alt: 540 },
+      { f: 0.96, n: "成都东", alt: 500 },
+    ],
+    // Normalized [frac, groundAlt, trackAlt, mode: "surface"|"tunnel"|"bridge"]
+    profile: [
+      [0.0, 410, 410, "surface"],
+      [0.10, 560, 540, "bridge"],
+      [0.18, 1280, 780, "tunnel"],
+      [0.26, 1890, 1080, "tunnel"],
+      [0.34, 2120, 1384, "tunnel"],
+      [0.42, 1650, 1020, "tunnel"],
+      [0.50, 980, 680, "tunnel"],
+      [0.56, 520, 520, "bridge"],
+      [0.64, 1140, 640, "tunnel"],
+      [0.72, 1320, 610, "tunnel"],
+      [0.78, 540, 540, "bridge"],
+      [0.88, 690, 530, "bridge"],
+      [1.0, 500, 500, "surface"],
+    ],
+  },
+  {
+    id: "guiguang",
+    name: "贵广高铁 · 西南喀斯特",
+    code: "ENG-02 // KARST VIADUCT & TUNNELS",
+    length: "857 km",
+    btRatio: "83.0%",
+    extreme: "238 隧道 · 510 桥梁",
+    impact: "21h → 4h（−81.0%）",
+    summary: "纵贯云贵高原至珠江三角洲，穿越世界罕见岩溶喀斯特地貌，桥隧交替如「空中地铁」。",
+    maxAlt: 1800,
+    stations: [
+      { f: 0.04, n: "贵阳北", alt: 1120 },
+      { f: 0.32, n: "都匀/榕江", alt: 680, peak: true },
+      { f: 0.58, n: "桂林西", alt: 170 },
+      { f: 0.80, n: "肇庆东", alt: 45 },
+      { f: 0.96, n: "广州南", alt: 18 },
+    ],
+    profile: [
+      [0.0, 1120, 1120, "bridge"],
+      [0.10, 1480, 1020, "tunnel"],
+      [0.20, 1360, 880, "tunnel"],
+      [0.32, 620, 680, "bridge"],
+      [0.42, 1150, 510, "tunnel"],
+      [0.50, 860, 340, "tunnel"],
+      [0.58, 170, 190, "bridge"],
+      [0.68, 590, 140, "tunnel"],
+      [0.78, 120, 90, "bridge"],
+      [0.88, 65, 45, "bridge"],
+      [1.0, 18, 18, "surface"],
+    ],
+  },
+  {
+    id: "lanxin",
+    name: "兰新高铁 · 百里风区高原",
+    code: "ENG-03 // QILIAN HIGHLAND & WIND ZONE",
+    length: "1,776 km",
+    btRatio: "防风墙 462 km",
+    extreme: "最高海拔 3,607 m",
+    impact: "亚欧大陆桥高速西延",
+    summary: "翻越海拔 3,607 m 祁连山隧道并穿越百里风区与达坂城大风区，建成世界最长一次性建高铁。",
+    maxAlt: 4400,
+    stations: [
+      { f: 0.04, n: "兰州西", alt: 1520 },
+      { f: 0.24, n: "祁连山隧道", alt: 3607, peak: true },
+      { f: 0.52, n: "嘉峪关南", alt: 1620 },
+      { f: 0.76, n: "百里风区", alt: 780 },
+      { f: 0.96, n: "乌鲁木齐", alt: 820 },
+    ],
+    profile: [
+      [0.0, 1520, 1520, "surface"],
+      [0.12, 2320, 2260, "bridge"],
+      [0.24, 4280, 3607, "tunnel"],
+      [0.34, 3180, 2650, "tunnel"],
+      [0.44, 1950, 1880, "surface"],
+      [0.54, 1620, 1620, "surface"],
+      [0.66, 1180, 1160, "bridge"],
+      [0.76, 820, 780, "bridge"],
+      [0.86, 480, 520, "bridge"],
+      [1.0, 820, 820, "surface"],
+    ],
+  },
+  {
+    id: "hada",
+    name: "哈大高铁 · 极寒冻土首创",
+    code: "ENG-04 // ALPINE PERMAFROST LINE",
+    length: "921 km",
+    btRatio: "73.3%",
+    extreme: "−40℃ ~ +40℃ 温差",
+    impact: "世界首条高寒高速铁路",
+    summary: "攻克松辽平原深季节性冻土路基冻胀与高寒接触网除冰难题，树立国际高寒高铁工程标杆。",
+    maxAlt: 600,
+    stations: [
+      { f: 0.04, n: "哈尔滨西", alt: 145 },
+      { f: 0.30, n: "长春西", alt: 225, peak: true },
+      { f: 0.60, n: "沈阳北", alt: 55 },
+      { f: 0.80, n: "营口东", alt: 22 },
+      { f: 0.96, n: "大连北", alt: 38 },
+    ],
+    profile: [
+      [0.0, 145, 165, "bridge"],
+      [0.16, 190, 210, "bridge"],
+      [0.30, 225, 240, "bridge"],
+      [0.46, 150, 175, "bridge"],
+      [0.60, 55, 75, "bridge"],
+      [0.72, 130, 110, "tunnel"],
+      [0.82, 22, 42, "bridge"],
+      [0.92, 175, 95, "tunnel"],
+      [1.0, 38, 38, "surface"],
+    ],
+  },
+];
+
+export function initEngineeringLab() {
+  const canvas = document.getElementById("engProfileCanvas");
+  const carbonEl = document.getElementById("cCarbonCompare");
+  if (!canvas || !carbonEl) return null;
+
+  const ctx = canvas.getContext("2d");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tabBtns = [...document.querySelectorAll("[data-eng-id]")];
+  const codeEl = document.getElementById("engCode");
+  const summaryEl = document.getElementById("engSummary");
+  const kpiLen = document.getElementById("engKpiLen");
+  const kpiBt = document.getElementById("engKpiBt");
+  const kpiExt = document.getElementById("engKpiExt");
+  const kpiImp = document.getElementById("engKpiImp");
+
+  let active = CORRIDOR_PROFILES[0];
+  let w = 0;
+  let h = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let scanT = 0.25;
+  let inView = false;
+  let rafId = 0;
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    w = Math.max(1, Math.round(rect.width));
+    h = Math.max(1, Math.round(rect.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawProfile();
+  }
+
+  function updateCopy() {
+    if (codeEl) codeEl.textContent = active.code;
+    if (summaryEl) summaryEl.textContent = active.summary;
+    if (kpiLen) kpiLen.textContent = active.length;
+    if (kpiBt) kpiBt.textContent = active.btRatio;
+    if (kpiExt) kpiExt.textContent = active.extreme;
+    if (kpiImp) kpiImp.textContent = active.impact;
+  }
+
+  function sampleTrack(f) {
+    const pts = active.profile;
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (f >= pts[i][0] && f <= pts[i + 1][0]) {
+        const t = (f - pts[i][0]) / Math.max(0.0001, pts[i + 1][0] - pts[i][0]);
+        return {
+          ground: pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t,
+          track: pts[i][2] + (pts[i + 1][2] - pts[i][2]) * t,
+          mode: pts[i + 1][3],
+        };
+      }
+    }
+    const last = pts[pts.length - 1];
+    return { ground: last[1], track: last[2], mode: last[3] };
+  }
+
+  function drawProfile() {
+    ctx.clearRect(0, 0, w, h);
+    const padL = 46;
+    const padR = 24;
+    const padT = 28;
+    const padB = 42;
+    const plotW = Math.max(10, w - padL - padR);
+    const plotH = Math.max(10, h - padT - padB);
+    const maxAlt = active.maxAlt;
+
+    const toX = (f) => padL + f * plotW;
+    const toY = (alt) => padT + plotH - (alt / maxAlt) * plotH;
+
+    // 1. Horizontal elevation ticks
+    ctx.strokeStyle = "rgba(226, 240, 236, 0.06)";
+    ctx.fillStyle = "rgba(116, 140, 136, 0.85)";
+    ctx.font = '400 9.5px "JetBrains Mono", monospace';
+    ctx.lineWidth = 1;
+    const steps = 4;
+    for (let i = 0; i <= steps; i++) {
+      const alt = Math.round((maxAlt / steps) * i);
+      const y = toY(alt);
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(w - padR, y);
+      ctx.stroke();
+      ctx.fillText(`${alt}m`, 4, y + 3);
+    }
+
+    // 2. Mountain / Topographic Ground Silhouette
+    const pts = active.profile;
+    ctx.beginPath();
+    ctx.moveTo(toX(pts[0][0]), padT + plotH);
+    for (const p of pts) {
+      ctx.lineTo(toX(p[0]), toY(p[1]));
+    }
+    ctx.lineTo(toX(pts[pts.length - 1][0]), padT + plotH);
+    ctx.closePath();
+
+    const terrainGrad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+    terrainGrad.addColorStop(0, "rgba(32, 64, 70, 0.56)");
+    terrainGrad.addColorStop(1, "rgba(4, 10, 12, 0.16)");
+    ctx.fillStyle = terrainGrad;
+    ctx.fill();
+
+    // Ridge contour line
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const x = toX(pts[i][0]);
+      const y = toY(pts[i][1]);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "rgba(164, 214, 206, 0.34)";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    // 3. Track Alignment Line (color-coded by Tunnel = Amber dashed / Bridge = Mint / Surface = Frost)
+    ctx.lineCap = "round";
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const mode = b[3];
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(toX(a[0]), toY(a[2]));
+      ctx.lineTo(toX(b[0]), toY(b[2]));
+      if (mode === "tunnel") {
+        ctx.strokeStyle = "#F4AE60";
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([6, 4]);
+      } else if (mode === "bridge") {
+        ctx.strokeStyle = "#7AD8C5";
+        ctx.lineWidth = 2.4;
+      } else {
+        ctx.strokeStyle = "#E6F2EF";
+        ctx.lineWidth = 2.0;
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Draw slender viaduct piers under elevated bridges
+      if (mode === "bridge") {
+        const piers = 4;
+        ctx.strokeStyle = "rgba(122, 216, 197, 0.26)";
+        ctx.lineWidth = 1;
+        for (let k = 1; k < piers; k++) {
+          const tf = a[0] + ((b[0] - a[0]) * k) / piers;
+          const tAlt = a[2] + ((b[2] - a[2]) * k) / piers;
+          const x = toX(tf);
+          ctx.beginPath();
+          ctx.moveTo(x, toY(tAlt));
+          ctx.lineTo(x, padT + plotH);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 4. Station & Landmark Pins
+    for (const st of active.stations) {
+      const x = toX(st.f);
+      const y = toY(st.alt);
+      ctx.beginPath();
+      ctx.arc(x, y, st.peak ? 4.2 : 3.0, 0, Math.PI * 2);
+      ctx.fillStyle = st.peak ? "#F4AE60" : "#E6F2EF";
+      ctx.fill();
+
+      ctx.font = '500 10.5px "Space Grotesk", "PingFang SC", sans-serif';
+      ctx.fillStyle = st.peak ? "#F4AE60" : "#D6E6E2";
+      ctx.textAlign = st.f < 0.12 ? "left" : st.f > 0.88 ? "right" : "center";
+      ctx.fillText(st.n, x, padT + plotH + 18);
+      ctx.font = '400 9px "JetBrains Mono", monospace';
+      ctx.fillStyle = "rgba(130, 156, 152, 0.85)";
+      ctx.fillText(`${st.alt}m`, x, padT + plotH + 31);
+    }
+    ctx.textAlign = "left";
+
+    // 5. Animated Telemetry Train Cursor gliding along track
+    const sample = sampleTrack(scanT);
+    const cx = toX(scanT);
+    const cy = toY(sample.track);
+
+    ctx.strokeStyle = "rgba(244, 174, 96, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx, padT);
+    ctx.lineTo(cx, padT + plotH);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#FFF4DE";
+    ctx.fill();
+
+    const modeLbl = sample.mode === "tunnel" ? "地下隧道" : sample.mode === "bridge" ? "高架桥梁" : "路基区段";
+    ctx.font = '500 10px "JetBrains Mono", monospace';
+    ctx.fillStyle = "#F4AE60";
+    const lblX = cx > w - 150 ? cx - 122 : cx + 10;
+    ctx.fillText(`${Math.round(sample.track)}m · ${modeLbl}`, lblX, Math.max(padT + 12, cy - 10));
+  }
+
+  // Right ECharts: 800 km Golden Radius — Door-to-Door Hours & Per-Passenger CO2 (g/pkm)
+  const carbonChart = window.echarts.init(carbonEl);
+  carbonChart.setOption({
+    backgroundColor: "transparent",
+    textStyle: { fontFamily: FONT_SANS },
+    animationDuration: 720,
+    tooltip: {
+      ...DARK_TOOLTIP,
+      trigger: "axis",
+      axisPointer: { type: "shadow", shadowStyle: { color: "rgba(229,141,53,0.06)" } },
+      formatter: (ps) => {
+        const mode = ps[0].axisValue;
+        const hrs = ps[0].value;
+        const co2 = ps[1].value;
+        return (
+          `<b>${mode}（800 km 基准）</b><br>` +
+          `门到门总耗时 <b style="color:${THEME.mint}">${hrs} 小时</b><br>` +
+          `人均碳排放 <b style="color:${THEME.amberBright}">${co2} g CO₂ / 人·km</b>`
+        );
+      },
+    },
+    legend: {
+      right: 0,
+      top: 0,
+      itemWidth: 10,
+      itemHeight: 10,
+      itemGap: 14,
+      textStyle: { color: THEME.sub, fontSize: 11 },
+    },
+    grid: { left: 44, right: 46, top: 44, bottom: 28 },
+    xAxis: {
+      type: "category",
+      data: ["高速铁路", "民航客机", "公路自驾"],
+      axisLine: DARK_AXIS_LINE,
+      axisTick: { show: false },
+      axisLabel: { color: THEME.ink, fontSize: 11.5 },
+    },
+    yAxis: [
+      {
+        type: "value",
+        name: "小时",
+        nameTextStyle: { color: THEME.muted, fontSize: 10, fontFamily: FONT_MONO },
+        max: 10,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: DARK_AXIS_LABEL,
+        splitLine: DARK_SPLIT_LINE,
+      },
+      {
+        type: "value",
+        name: "g/人km",
+        nameTextStyle: { color: THEME.muted, fontSize: 10, fontFamily: FONT_MONO },
+        max: 140,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: DARK_AXIS_LABEL,
+        splitLine: { show: false },
+      },
+    ],
+    series: [
+      {
+        name: "门到门耗时（h）",
+        type: "bar",
+        barWidth: 22,
+        barGap: "28%",
+        data: [
+          { value: 3.2, itemStyle: { color: THEME.mint } },
+          { value: 4.1, itemStyle: { color: "rgba(152,171,167,0.45)" } },
+          { value: 8.5, itemStyle: { color: "rgba(152,171,167,0.28)" } },
+        ],
+        itemStyle: { borderRadius: [3, 3, 0, 0] },
+        label: { show: true, position: "top", formatter: "{c}h", color: THEME.frost, fontSize: 10.5, fontFamily: FONT_MONO },
+      },
+      {
+        name: "碳排放（g CO₂/人km）",
+        type: "bar",
+        yAxisIndex: 1,
+        barWidth: 22,
+        data: [
+          { value: 18, itemStyle: { color: "#7AD8C5" } },
+          { value: 115, itemStyle: { color: THEME.amberBright } },
+          { value: 78, itemStyle: { color: "#C8773A" } },
+        ],
+        itemStyle: { borderRadius: [3, 3, 0, 0] },
+        label: { show: true, position: "top", formatter: "{c}g", color: THEME.amberBright, fontSize: 10.5, fontFamily: FONT_MONO },
+      },
+    ],
+  });
+
+  tabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = CORRIDOR_PROFILES.find((c) => c.id === btn.dataset.engId);
+      if (!next) return;
+      active = next;
+      scanT = 0.08;
+      tabBtns.forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-selected", String(on));
+      });
+      updateCopy();
+      drawProfile();
+    });
+  });
+
+  function tick() {
+    if (!inView) {
+      rafId = 0;
+      return;
+    }
+    rafId = requestAnimationFrame(tick);
+    if (!reducedMotion) {
+      scanT = (scanT + 0.0022) % 1;
+      drawProfile();
+    }
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      inView = entries[0].isIntersecting;
+      if (inView && !reducedMotion && !rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+    },
+    { threshold: 0.05 }
+  );
+  io.observe(canvas);
+
+  updateCopy();
+  resizeCanvas();
+
+  return {
+    resize: () => {
+      resizeCanvas();
+      carbonChart.resize();
+    },
+  };
+}
