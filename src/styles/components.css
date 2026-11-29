@@ -540,6 +540,72 @@
   color: var(--ink-primary);
 }
 
+.photo-inset {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--line-default);
+  border-radius: 5px;
+  background: var(--bg-void);
+}
+
+.photo-inset::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(3, 5, 6, 0.93), transparent 44%);
+  pointer-events: none;
+}
+
+.photo-inset::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 10px;
+  width: 22px;
+  height: 16px;
+  border-top: 1px solid var(--mint);
+  border-right: 1px solid var(--mint);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.photo-inset figcaption {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  color: var(--ink-primary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.photo-inset figcaption a {
+  flex: none;
+  color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.train-documentary {
+  height: clamp(92px, 14vh, 138px);
+  margin: 10px 0 0;
+}
+
+.train-documentary img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 57%;
+}
+
 .train-step-rail {
   display: flex;
   align-items: center;
@@ -766,6 +832,10 @@
   .train-hud-bottom {
     bottom: 14px;
     max-width: calc(100% - 28px);
+  }
+
+  .train-documentary {
+    height: clamp(72px, 12vh, 108px);
   }
 }
 
@@ -2854,6 +2924,10 @@ dialog::backdrop {
 }
 
 /* ================= Act 7: Extreme Terrain Engineering & Low-Carbon Lab ================= */
+#engineering .sec-header .pill-group {
+  flex-wrap: wrap;
+}
+
 .eng-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.38fr) minmax(320px, 0.62fr);
@@ -2866,6 +2940,58 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.eng-landscape {
+  flex: none;
+  height: clamp(162px, 20vw, 230px);
+  margin: 0;
+}
+
+.eng-landscape-images {
+  position: absolute;
+  inset: 0;
+}
+
+.eng-landscape-images img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 56%;
+  opacity: 0;
+  transform: scale(1.035);
+}
+
+.eng-landscape-images img[data-corridor="lanxin"] { object-position: center 54%; }
+.eng-landscape-images img[data-corridor="hada"] { object-position: center 63%; }
+
+.eng-landscape-images img.is-active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .eng-landscape-images img {
+    transition: opacity 460ms ease, transform 650ms var(--ease-expo);
+  }
+}
+
+.eng-landscape::after {
+  width: 90px;
+  height: 46px;
+  background: repeating-radial-gradient(ellipse at 85% 85%, transparent 0 6px, var(--mint-soft) 7px 8px);
+}
+
+.eng-landscape figcaption {
+  padding: 10px 12px;
+}
+
+.eng-landscape figcaption > span {
+  font-size: clamp(13px, 1.5vw, 19px);
+  font-weight: 600;
 }
 
 .eng-head-row {

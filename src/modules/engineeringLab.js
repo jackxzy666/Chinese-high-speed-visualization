@@ -17,6 +17,12 @@ import {
 const CORRIDOR_PROFILES = [
   {
     id: "xicheng",
+    photo: {
+      file: "qinling.jpg",
+      place: "陕西 · 秦岭太白山",
+      alt: "秦岭太白山的陡峭岩壁与层叠山脊",
+      source: "https://commons.wikimedia.org/wiki/File:Mountain_Taibai_No.2.jpg",
+    },
     name: "西成高铁 · 秦岭隧道群",
     code: "ENG-01 // QINLING TUNNEL CHAIN",
     length: "658 km",
@@ -51,6 +57,12 @@ const CORRIDOR_PROFILES = [
   },
   {
     id: "guiguang",
+    photo: {
+      file: "guilin-karst.jpg",
+      place: "广西桂林 · 漓江喀斯特峰林",
+      alt: "晨雾中的漓江与密集的喀斯特峰林",
+      source: "https://commons.wikimedia.org/wiki/File:Sunrise_at_Xianggong,_China.jpg",
+    },
     name: "贵广高铁 · 西南喀斯特",
     code: "ENG-02 // KARST VIADUCT & TUNNELS",
     length: "857 km",
@@ -82,6 +94,12 @@ const CORRIDOR_PROFILES = [
   },
   {
     id: "lanxin",
+    photo: {
+      file: "xinjiang-wind.jpg",
+      place: "新疆 · 兰新铁路沿线风电场",
+      alt: "新疆风电场的开阔地面与成排风机",
+      source: "https://commons.wikimedia.org/wiki/File:Wind_farm_xinjiang.jpg",
+    },
     name: "兰新高铁 · 百里风区高原",
     code: "ENG-03 // QILIAN HIGHLAND & WIND ZONE",
     length: "1,776 km",
@@ -112,6 +130,12 @@ const CORRIDOR_PROFILES = [
   },
   {
     id: "hada",
+    photo: {
+      file: "heilongjiang-snow.jpg",
+      place: "黑龙江海林 · 东北高寒地区冬景",
+      alt: "黑龙江海林积雪覆盖的林地与村落",
+      source: "https://commons.wikimedia.org/wiki/File:Snow_scenery_of_Hailin_City,_Heilongjiang.jpg",
+    },
     name: "哈大高铁 · 极寒冻土首创",
     code: "ENG-04 // ALPINE PERMAFROST LINE",
     length: "921 km",
@@ -149,6 +173,11 @@ export function initEngineeringLab() {
   const ctx = canvas.getContext("2d");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const tabBtns = [...document.querySelectorAll("[data-eng-id]")];
+  const photoStack = document.getElementById("engLandscapeImages");
+  const photoPlace = document.getElementById("engPhotoPlace");
+  const photoSource = document.getElementById("engPhotoSource");
+  const panel = document.getElementById("engProfile");
+  const metrics = document.getElementById("engMetrics");
   const codeEl = document.getElementById("engCode");
   const summaryEl = document.getElementById("engSummary");
   const kpiLen = document.getElementById("engKpiLen");
@@ -163,6 +192,19 @@ export function initEngineeringLab() {
   let scanT = 0.25;
   let inView = false;
   let rafId = 0;
+  let photoRequest = 0;
+  let copyAnimations = [];
+
+  const photoById = new Map(CORRIDOR_PROFILES.map(({ id, photo }) => {
+    const img = document.createElement("img");
+    img.alt = photo.alt;
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.src = `./public/images/${photo.file}`;
+    img.dataset.corridor = id;
+    photoStack.append(img);
+    return [id, img];
+  }));
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
@@ -176,6 +218,14 @@ export function initEngineeringLab() {
   }
 
   function updateCopy() {
+    for (const [id, photo] of photoById) {
+      const selected = id === active.id;
+      photo.classList.toggle("is-active", selected);
+      photo.setAttribute("aria-hidden", String(!selected));
+    }
+    photoPlace.textContent = active.photo.place;
+    photoSource.href = active.photo.source;
+    photoSource.setAttribute("aria-label", `${active.photo.place}照片来源和授权`);
     if (codeEl) codeEl.textContent = active.code;
     if (summaryEl) summaryEl.textContent = active.summary;
     if (kpiLen) kpiLen.textContent = active.length;
@@ -433,19 +483,45 @@ export function initEngineeringLab() {
     ],
   });
 
-  tabBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
+  tabBtns.forEach((btn, index) => {
+    btn.addEventListener("click", async () => {
       const next = CORRIDOR_PROFILES.find((c) => c.id === btn.dataset.engId);
-      if (!next) return;
+      const request = ++photoRequest;
+      if (!next || next === active) return;
+      await photoById.get(next.id).decode().catch(() => {});
+      if (request !== photoRequest) return;
       active = next;
       scanT = 0.08;
       tabBtns.forEach((b) => {
         const on = b === btn;
         b.classList.toggle("active", on);
         b.setAttribute("aria-selected", String(on));
+        b.tabIndex = on ? 0 : -1;
       });
+      panel.setAttribute("aria-labelledby", btn.id);
       updateCopy();
       drawProfile();
+      if (!reducedMotion) {
+        copyAnimations.forEach((animation) => animation.cancel());
+        copyAnimations = [summaryEl, metrics].map((el, order) => el.animate(
+          [{ opacity: 0.48, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
+          { delay: 70 + order * 65, duration: 280, easing: "ease-out", fill: "backwards" },
+        ));
+      }
+    });
+
+    btn.addEventListener("keydown", (event) => {
+      const last = tabBtns.length - 1;
+      const target = {
+        ArrowLeft: index === 0 ? last : index - 1,
+        ArrowRight: index === last ? 0 : index + 1,
+        Home: 0,
+        End: last,
+      }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      tabBtns[target].focus();
+      tabBtns[target].click();
     });
   });
 

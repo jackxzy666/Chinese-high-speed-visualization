@@ -7,7 +7,7 @@
   <title>CHINA HSR // 中国高速铁路网络时空演化与可达性分析</title>
   <link rel="stylesheet" href="./src/styles/tokens.css?v=20261128j">
   <link rel="stylesheet" href="./src/styles/layout.css?v=20261128j">
-  <link rel="stylesheet" href="./src/styles/components.css?v=20261128j">
+  <link rel="stylesheet" href="./src/styles/components.css?v=20261129a">
   <link rel="stylesheet" href="./src/styles/running.css?v=20261128j">
   <script type="importmap">
     {
@@ -227,18 +227,26 @@
 
         <!-- Top-Left Title & Phase Steps -->
         <div class="hud-island train-hud-tl">
-          <div class="hud-eyebrow mono" data-scramble="02 // CR400AF-8 ROLLING STOCK">02 // CR400AF-8 ROLLING STOCK</div>
-          <div class="train-title-row">
+          <div class="hud-eyebrow mono rv" style="--d:1" data-scramble="02 // CR400AF-8 ROLLING STOCK">02 // CR400AF-8 ROLLING STOCK</div>
+          <div class="train-title-row rv" style="--d:1">
             <h2>复兴号标准动车组</h2>
             <span class="hud-phase-tag mono" id="trainPhaseTag">01 // 高速进站</span>
           </div>
-          <div class="train-step-rail" role="tablist" aria-label="叙事阶段">
+          <figure class="train-documentary photo-inset rv">
+            <img src="./public/images/train-cr400af.jpg" alt="中国高铁复兴号动车组实拍" loading="lazy" decoding="async">
+            <figcaption>
+              <span>复兴号实拍</span>
+              <a href="https://commons.wikimedia.org/wiki/File:CR400AF_entering_a_station_(53996778018).jpg"
+                title="Astrid [aroma] · CC0 1.0" target="_blank" rel="noopener">照片来源</a>
+            </figcaption>
+          </figure>
+          <div class="train-step-rail rv" style="--d:2" role="tablist" aria-label="叙事阶段">
             <button type="button" class="train-step active" data-train-step="arrive"><span class="mono">01</span>进站</button>
             <button type="button" class="train-step" data-train-step="reveal"><span class="mono">02</span>透视</button>
             <button type="button" class="train-step" data-train-step="explode"><span class="mono">03</span>拆解</button>
             <button type="button" class="train-step" data-train-step="inspect"><span class="mono">04</span>测控</button>
           </div>
-          <div class="train-phase-note mono" id="trainPhaseNote">350 KM/H 达速进站 · 流线车头气动减阻 −12%</div>
+          <div class="train-phase-note mono rv" style="--d:2" id="trainPhaseNote">350 KM/H 达速进站 · 流线车头气动减阻 −12%</div>
         </div>
 
         <!-- Top-Right Live Telemetry, Stealth/Wireframe Switch & Assemble/Explode Toggle -->
@@ -665,16 +673,23 @@
             <h2>穿山越海：极限地貌工程与低碳革命</h2>
           </div>
           <div class="pill-group" role="tablist" aria-label="极限工程走廊切换">
-            <button type="button" class="pill active" role="tab" aria-selected="true" data-eng-id="xicheng">西成 · 秦岭</button>
-            <button type="button" class="pill" role="tab" aria-selected="false" data-eng-id="guiguang">贵广 · 喀斯特</button>
-            <button type="button" class="pill" role="tab" aria-selected="false" data-eng-id="lanxin">兰新 · 高原风区</button>
-            <button type="button" class="pill" role="tab" aria-selected="false" data-eng-id="hada">哈大 · 极寒冻土</button>
+            <button type="button" class="pill active" role="tab" id="engTabXicheng" aria-controls="engProfile" aria-selected="true" data-eng-id="xicheng">西成 · 秦岭</button>
+            <button type="button" class="pill" role="tab" id="engTabGuiguang" aria-controls="engProfile" aria-selected="false" tabindex="-1" data-eng-id="guiguang">贵广 · 喀斯特</button>
+            <button type="button" class="pill" role="tab" id="engTabLanxin" aria-controls="engProfile" aria-selected="false" tabindex="-1" data-eng-id="lanxin">兰新 · 高原风区</button>
+            <button type="button" class="pill" role="tab" id="engTabHada" aria-controls="engProfile" aria-selected="false" tabindex="-1" data-eng-id="hada">哈大 · 极寒冻土</button>
           </div>
         </div>
 
         <div class="eng-grid rv-curtain" style="--d:1">
-          <div class="glass-frame eng-profile-frame spotlight">
-            <div class="eng-head-row">
+          <div class="glass-frame eng-profile-frame spotlight" id="engProfile" role="tabpanel" aria-labelledby="engTabXicheng">
+            <figure class="eng-landscape photo-inset rv" id="engLandscape">
+              <div class="eng-landscape-images" id="engLandscapeImages"></div>
+              <figcaption>
+                <span id="engPhotoPlace"></span>
+                <a id="engPhotoSource" target="_blank" rel="noopener">照片来源</a>
+              </figcaption>
+            </figure>
+            <div class="eng-head-row rv" style="--d:1">
               <span class="mono eng-code" id="engCode">ENG-01 // QINLING TUNNEL CHAIN</span>
               <div class="eng-legend mono">
                 <span><i class="sw sw-new"></i>地下隧道</span>
@@ -682,9 +697,9 @@
                 <span><i class="sw sw-250"></i>路基区段</span>
               </div>
             </div>
-            <p class="eng-summary" id="engSummary">—</p>
-            <canvas id="engProfileCanvas" class="eng-profile-canvas" aria-label="高速铁路地形高程与桥隧工程剖面雷达图"></canvas>
-            <div class="eng-kpis">
+            <p class="eng-summary rv" style="--d:1" id="engSummary">—</p>
+            <canvas id="engProfileCanvas" class="eng-profile-canvas rv" style="--d:2" aria-label="高速铁路地形高程与桥隧工程剖面雷达图"></canvas>
+            <div class="eng-kpis rv" style="--d:2" id="engMetrics">
               <div><span class="k">线路全长</span><span class="v num" id="engKpiLen">—</span></div>
               <div><span class="k">工程特征</span><span class="v num amber" id="engKpiBt">—</span></div>
               <div><span class="k">极限环境</span><span class="v num mint" id="engKpiExt">—</span></div>
@@ -1274,6 +1289,6 @@
   </dialog>
 
   <script src="./public/vendor/echarts.min.js?v=20261128j"></script>
-  <script type="module" src="./src/main.js?v=20261128j"></script>
+  <script type="module" src="./src/main.js?v=20261129a"></script>
 </body>
 </html>
