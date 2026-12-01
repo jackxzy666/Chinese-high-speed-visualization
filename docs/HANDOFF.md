@@ -72,8 +72,8 @@ http://127.0.0.1:4173/
 ## 5. 变更与交接日志（按时间倒序）
 
 ### 2026-12-01 16:20 (+08:00) · by muamu925c
-- **状态**：已完成全站固定滚动叙事重构、参考库视觉语法升级、视口生长动效体系以及 Act 9 新增可旋转「32 枢纽放射星轮」并推送 `origin/main`，锁已释放（`IDLE`）。
-- **变更摘要（方案 A + B + C + 32 枢纽旋转星轮）**：
+- **状态**：已完成全站固定滚动叙事重构、参考库视觉语法升级、视口生长动效体系以及 Act 9 新增可旋转「32 枢纽放射星轮」（并无损合入 `origin/main` 列车/地貌实拍图与键盘无障碍支持），推送 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要（方案 A + B + C + 32 枢纽旋转星轮 + 实拍摄影合入）**：
   1. **统一动效与帧率无关滚动驱动（`src/modules/scrollEngine.js`、`src/styles/layout.css`）**：
      - 新建 `scrollEngine.js`，统一提供帧率无关指数阻尼 `damp`（解决 120Hz 高刷屏 2 倍速失真）、停顿平台期曲线 `plateauBeat`、非均匀叙事权重映射 `weightedScrollToIndex / indexToWeightedScroll` 与视口单次触发器 `observeOnce`；
      - 五大固定视口行程由 `1,965vh` 精炼至 `1,430vh`（`#hero 150vh`、`#train 340vh`、`#evolution 430vh`、`#zhongyuan 260vh`、`#frontiers 250vh`），消除空滚疲劳。
@@ -89,10 +89,17 @@ http://127.0.0.1:4173/
      - 复刻 SCMP 放射弧形信息图结构，将全国 32 座省会枢纽按五大地理板块（华北东北 / 华东沿海 / 华中中原 / 华南西南 / 西北陆桥）以严格外→内同心环排布：外弧括号 → 枢纽圆徽 → 永远正向不倒立的内延城市名 → `c4` 与 `st` 双环放射柱 → 内环刻度带 → 内芯 `≤4h` 黄金/霜白/薄荷二次贝塞尔连线弦；
      - 支持鼠标/触控拖拽旋转、`−24° / +24°` 步进、自动缓旋、点击锁焦并旋转归位，与 `#capitalQuickList` 及 `#capitalSelect` 双向联动。
   5. **全站非 Sticky 图表「所见即生长」与乱码节制（`cadenceDiffusion.js`、`engineeringLab.js`、`reachability.js`、`analytics.js`、`motion.js`）**：
-     - 全站静态 ECharts 图表接入 `observeOnce` 首次进视口触发动画（右侧 KPI 仍即时填充无 `"—"`）；收敛 `scrambleText` 至 `440ms` 且仅作用于主章节角标；全站静态资源升级为 `?v=20261201a`。
+     - 全站静态 ECharts 图表接入 `observeOnce` 首次进视口触发动画（右侧 KPI 仍即时填充无 `"—"`）；收敛 `scrambleText` 至 `440ms` 且仅作用于主章节角标；全站静态资源升级为 `?v=20261201a`，完整保留 11-29 列车/地貌实拍图与键盘切换功能。
 - **验证情况**：
   - 首轮真浏览器 `1440×900` 验收确认 HTTP 200、`scrollHeight ≈ 22,124px`、`0` 横向溢出、`46/46` 资源 `200 OK`、`0` 控制台错误、`#bridge` 尺度点阵画布一次通过，并定位修复了 `#train` `SYS-03` 引线靠左遮挡问题；
-  - 全部 ES Modules 通过 `node --check` 静态校验，`scrollEngine.js` 数学不变量、`hubWheel.js` 32 枢纽全覆盖与桌面/移动端零重叠半径校验以及全部 DOM ID 完整性 100% 通过。
+  - 合并后全部 ES Modules 通过 `node --check` 静态校验，`scrollEngine.js` 数学不变量、`hubWheel.js` 32 枢纽全覆盖与桌面/移动端零重叠半径校验、5 张实拍资源及全部 DOM ID 完整性 100% 通过。
+
+### 2026-11-29T12:21:33+08:00 · Codex（Windows 本地工作分支）
+
+- **变更**：复兴号章节加入 CR400AF 实拍图。极限地貌章节加入秦岭太白山、桂林峰林、新疆风区和黑龙江海林冬景照片，图像交叉淡入，说明、剖面和指标依次出现。照片标注地点，配有局部等高线线稿和来源链接。延续章节顺序、既有固定视口和工程双栏结构。
+- **文件**：`index.html`、`src/main.js`、`src/modules/engineeringLab.js`、`src/styles/components.css`、`public/images/`、本交接文件。
+- **验证**：全部前端 JavaScript 通过语法检查，差异通过空白检查，预览服务对页面和五张照片均返回 HTTP 200。脚本验证四走廊的图文同步、键盘切换、快速连点和减少动态效果。当前浏览器环境未能完成截图，桌面与窄屏视觉目检待复核。
+- **状态**：代码已在独立分支 `codex/train-terrain-photography` 提交（`46b8e21`，基于 `cca1245`）。本次仅同步交接文档。桌面目录仍需先完成旧 rebase。
 
 ### 2026-11-28 17:42 (+08:00) · by muamu925c
 - **状态**：已完成原生「全国动车组实况运行图」全栈开发、真实快照单元测试与桌面/移动端真浏览器验收，锁已释放（`IDLE`）。

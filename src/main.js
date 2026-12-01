@@ -8,7 +8,7 @@ import { initCommandMap } from "./modules/commandMap.js";
 import { initZhongyuanStory } from "./modules/zhongyuanStory.js";
 import { initLivingCircle } from "./modules/livingCircle.js";
 import { initFrontiersStory } from "./modules/frontiersStory.js";
-import { initEngineeringLab } from "./modules/engineeringLab.js";
+import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261201a";
 import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js";
 import { initReachability } from "./modules/reachability.js";
 import { initAnalytics } from "./modules/analytics.js";
