@@ -1,4 +1,4 @@
-import { speedColor, THEME } from "../data/loader.js?v=20261201b";
+import { speedColor, THEME } from "../data/loader.js?v=20261202a";
 
 const railColors = [speedColor(200), speedColor(250), speedColor(350), THEME.amberBright];
 // The main frame and South China Sea inset share the project's original geographic features.

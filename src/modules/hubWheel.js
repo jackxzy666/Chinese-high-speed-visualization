@@ -1,5 +1,6 @@
-import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261201b";
-import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261201b";
+import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261202a";
+import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261202a";
+import { sonifier } from "./sonification.js?v=20261202a";
 
 const TAU = Math.PI * 2;
 const FOCUS_ANGLE = (-28 * Math.PI) / 180; // Top-right golden reading angle
@@ -183,6 +184,7 @@ export function createHubWheel(data, index, onSelect) {
     introElapsed = 0;
     chordElapsed = 0;
     snapToIdx(activeIdx, true);
+    sonifier.playWheelUnfold();
     ensureAnim();
   }
 
@@ -736,6 +738,8 @@ export function createHubWheel(data, index, onSelect) {
     updateSidebar();
     if (changed && introStarted && !reducedMotion) {
       chordElapsed = 0;
+      const sp = spokeByIdx.get(idx);
+      sonifier.playHubLock(sp?.c4 ?? 8);
     }
     if (snap) snapToIdx(idx, false);
     else if (changed && introStarted && !reducedMotion) ensureAnim();
@@ -844,9 +848,20 @@ export function createHubWheel(data, index, onSelect) {
   updateSidebar();
   resize();
 
+  function setAutoSpin(on) {
+    autoSpin = Boolean(on) && !reducedMotion;
+    if (btnAuto) {
+      btnAuto.classList.toggle("active", autoSpin);
+      btnAuto.setAttribute("aria-pressed", String(autoSpin));
+      btnAuto.textContent = autoSpin ? "暂停缓旋" : "自动缓旋";
+    }
+    if (autoSpin) ensureAnim();
+  }
+
   return {
     setOrigin,
     resize,
     playIntro,
+    setAutoSpin,
   };
 }

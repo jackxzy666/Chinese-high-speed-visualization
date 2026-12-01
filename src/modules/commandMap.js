@@ -5,12 +5,13 @@ import {
   matchSpeedTier,
   shortCityName,
   speedWidth,
-} from "../data/loader.js?v=20261201b";
+} from "../data/loader.js?v=20261202a";
 import {
   computeTopologyMetrics,
   getMilestoneTag,
-} from "../algorithms/topology.js";
-import { scrambleText } from "./motion.js?v=20261201b";
+} from "../algorithms/topology.js?v=20261202a";
+import { scrambleText } from "./motion.js?v=20261202a";
+import { sonifier } from "./sonification.js?v=20261202a";
 import {
   adaptiveDamp,
   clamp,
@@ -18,7 +19,7 @@ import {
   indexToWeightedScroll,
   lerp,
   weightedScrollToContinuous,
-} from "./scrollEngine.js?v=20261201b";
+} from "./scrollEngine.js?v=20261202a";
 
 const MAJOR_LEVELS = new Set(["直辖市", "省会"]);
 const GAUGE_CIRC = 2 * Math.PI * 40; // 251.327
@@ -430,6 +431,7 @@ export function initCommandMap(data) {
     storyInitDone = true;
   }
 
+  let lastSoundYear = -1;
   function updateDiscreteHud(displayYear, force = false) {
     const key = `${displayYear}|${speedFilter}|${typeFilter}|${focusedHub || ""}`;
     if (!force && key === lastDiscreteKey) return;
@@ -437,6 +439,17 @@ export function initCommandMap(data) {
 
     const series = getTopoSeries(speedFilter, typeFilter);
     const topo = series[clamp(displayYear - MIN_YEAR, 0, series.length - 1)];
+
+    if (displayYear !== lastSoundYear) {
+      const prevYear = lastSoundYear;
+      lastSoundYear = displayYear;
+      if (prevYear >= MIN_YEAR && topo.newLines.length > 0) {
+        const lead = topo.newLines[0];
+        const lon = lead?.a?.[0] ?? 113.6;
+        sonifier.playCorridorPulse({ speed: lead?.sp || 350, lon, intensity: 0.72 });
+      }
+      sonifier.setNetworkState(topo.giantRatio / 100, topo.highSpeedRatio / 100);
+    }
 
     if (yearEl) yearEl.textContent = String(displayYear);
     const nextTag = getMilestoneTag(displayYear);
@@ -1170,6 +1183,24 @@ export function initCommandMap(data) {
       chart.resize();
       resizeCanvas();
       renderAll(false);
+    },
+    jumpToYear: (yFloat) => {
+      releaseScrollControl();
+      stopPlay();
+      setTargetTime(yFloat, false);
+    },
+    startTimelapse: () => {
+      releaseScrollControl();
+      if (focusedHub) resetCamera();
+      timeCurrent = MIN_TIME;
+      timeTarget = MIN_TIME;
+      playing = true;
+      if (playIcon) playIcon.textContent = "❚❚";
+      if (playBtn) playBtn.setAttribute("aria-label", "暂停演化动画");
+      ensureLoop();
+    },
+    stopTimelapse: () => {
+      stopPlay();
     },
   };
 }

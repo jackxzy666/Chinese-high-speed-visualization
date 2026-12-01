@@ -7,7 +7,7 @@
 ## 1. 被测站点与运行方式
 
 - **线上预览（GitHub Pages）**：<https://jackxzy666.github.io/Chinese-high-speed-visualization/>
-  - ⚠️ 测试线上时**务必执行硬刷新 / 禁用缓存**（DevTools `Disable cache` 或隐身模式），避免旧版 CSS/JS 缓存干扰；当前资源版本后缀为 `?v=20261201b`。
+  - ⚠️ 测试线上时**务必执行硬刷新 / 禁用缓存**（DevTools `Disable cache` 或隐身模式），避免旧版 CSS/JS 缓存干扰；当前资源版本后缀为 `?v=20261202a`。
 - **本地零依赖启动（推荐优先本地实测）**：
   ```bash
   git clone https://github.com/jackxzy666/Chinese-high-speed-visualization.git

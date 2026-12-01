@@ -9,14 +9,31 @@
  * Beat 2 (0.69–1.00): 十二民族自治州入网 — Pulses all 12 autonomous prefectures in real opening order (2013-2025).
  */
 
-import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261201b";
+import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261202a";
 
 const HU_NORTH = [127.5, 50.2]; // 黑河 Heihe
 const HU_SOUTH = [98.5, 25.0];  // 腾冲 Tengchong
 
+// Cross-border international rail extensions connecting Southwest China & ASEAN (Beat 2 vision)
+const CHINA_LAOS_CORRIDOR = [
+  [102.72, 25.05], // 昆明 Kunming
+  [102.55, 24.35], // 玉溪
+  [100.80, 22.01], // 西双版纳
+  [101.68, 21.18], // 磨憨口岸 Mohan
+  [102.63, 17.97], // 万象 Vientiane
+];
+
+const LAND_SEA_CORRIDOR = [
+  [104.07, 30.67], // 成都 Chengdu
+  [106.55, 29.57], // 重庆 Chongqing
+  [106.63, 26.65], // 贵阳 Guiyang
+  [108.37, 22.82], // 南宁 Nanning
+  [106.75, 22.10], // 凭祥 / 东盟门户 Pingxiang
+];
+
 const FR_CUES = [
   "01 / 03 · 向下滚动绘出胡焕庸线 ↓",
-  "02 / 03 · 向下滚动点亮 12 民族自治州 ↓",
+  "02 / 03 · 向下滚动点亮 12 民族自治州与东盟陆桥 ↓",
   "03 / 03 · 即将进入四大极限地貌工程剖面 ↓",
 ];
 
@@ -276,11 +293,11 @@ export function initFrontiersStory(data, chinaGeo) {
     const beatIdx = p < 0.32 ? 0 : p < 0.68 ? 1 : 2;
     setBeatUI(beatIdx);
 
-    // Plateau camera choreography: steady dwell zones across all 3 beats
+    // Plateau camera choreography: steady dwell zones across all 3 beats (frames Vientiane cleanly in Beat 2)
     const toAuto = smoothstep(0.64, 0.78, p);
-    const camLon = lerp(104.8, 102.5, toAuto);
-    const camLat = lerp(35.6, 33.4, toAuto);
-    const camZoom = lerp(0.95, 1.12, toAuto);
+    const camLon = lerp(104.8, 103.0, toAuto);
+    const camLat = lerp(35.6, 31.6, toAuto);
+    const camZoom = lerp(0.95, 1.04, toAuto);
 
     const extWeight = 1 - smoothstep(0.26, 0.38, p);
     const huWeight = plateauBeat(p, 0.28, 0.40, 0.64, 0.74);
@@ -438,6 +455,115 @@ export function initFrontiersStory(data, chinaGeo) {
         const ly = clamp(pt[1] + dy, 18, h - 14);
         ctx.fillText(`${shortN} ${c.y0}`, lx, ly);
       }
+
+      // 7. China–ASEAN Cross-Border Overland Rail Extensions (中老铁路 & 西部陆海新通道)
+      const aseanT = smoothstep(0.72, 0.94, p);
+      if (aseanT > 0.02) {
+        const drawDashedRoute = (coords, progress, colorGlow, colorCore) => {
+          const totalSegs = coords.length - 1;
+          const drawTo = progress * totalSegs;
+          let tip = null;
+
+          const trace = () => {
+            ctx.beginPath();
+            const p0 = project(coords[0][0], coords[0][1], camLon, camLat, camZoom);
+            ctx.moveTo(p0[0], p0[1]);
+            tip = p0;
+            for (let i = 0; i < totalSegs; i++) {
+              if (i >= drawTo) break;
+              const segT = Math.min(1, drawTo - i);
+              const lx = lerp(coords[i][0], coords[i + 1][0], segT);
+              const ly = lerp(coords[i][1], coords[i + 1][1], segT);
+              const pp = project(lx, ly, camLon, camLat, camZoom);
+              ctx.lineTo(pp[0], pp[1]);
+              tip = pp;
+            }
+            ctx.stroke();
+          };
+
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = colorGlow;
+          ctx.lineWidth = 5.2;
+          trace();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = colorCore;
+          ctx.lineWidth = 1.7;
+          trace();
+          ctx.setLineDash([]);
+          ctx.restore();
+          return tip;
+        };
+
+        // Western Land–Sea Corridor (Chengdu -> Chongqing -> Guiyang -> Nanning -> Pingxiang)
+        const lsTip = drawDashedRoute(
+          LAND_SEA_CORRIDOR,
+          aseanT,
+          `rgba(122, 216, 197, ${(0.22 * autoWeight).toFixed(3)})`,
+          `rgba(122, 216, 197, ${(0.88 * autoWeight).toFixed(3)})`
+        );
+
+        // China–Laos Railway (Kunming -> Mohan -> Vientiane, 1,035 km)
+        const clTip = drawDashedRoute(
+          CHINA_LAOS_CORRIDOR,
+          aseanT,
+          `rgba(244, 174, 96, ${(0.30 * autoWeight).toFixed(3)})`,
+          `rgba(244, 174, 96, ${(0.96 * autoWeight).toFixed(3)})`
+        );
+
+        if (aseanT > 0.72) {
+          const fadeIn = smoothstep(0.72, 0.92, aseanT) * autoWeight;
+          const vPt = project(102.63, 17.97, camLon, camLat, camZoom);
+          const mPt = project(101.68, 21.18, camLon, camLat, camZoom);
+
+          // Pulsing ASEAN terminus beacon at Vientiane
+          const vRip = 6 + ((phase * 22) % 18);
+          ctx.beginPath();
+          ctx.arc(vPt[0], vPt[1], vRip, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(244, 174, 96, ${((1 - (vRip - 6) / 18) * 0.72 * fadeIn).toFixed(3)})`;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(vPt[0], vPt[1], 4.2, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(244, 174, 96, ${fadeIn.toFixed(3)})`;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(mPt[0], mPt[1], 2.8, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 240, 208, ${fadeIn.toFixed(3)})`;
+          ctx.fill();
+
+          ctx.font = '600 10.5px "Space Grotesk", "PingFang SC", sans-serif';
+          ctx.fillStyle = `rgba(255, 224, 174, ${(0.95 * fadeIn).toFixed(3)})`;
+          ctx.fillText(
+            "万象 Vientiane · 中老铁路 1,035km",
+            clamp(vPt[0] + 9, 18, w - 196),
+            clamp(vPt[1] + 4, 22, h - 18)
+          );
+
+          if (lsTip) {
+            ctx.beginPath();
+            ctx.arc(lsTip[0], lsTip[1], 3.2, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(122, 216, 197, ${fadeIn.toFixed(3)})`;
+            ctx.fill();
+            ctx.font = '500 9.5px "JetBrains Mono", "PingFang SC", monospace';
+            ctx.fillStyle = `rgba(164, 232, 220, ${(0.88 * fadeIn).toFixed(3)})`;
+            ctx.fillText(
+              "西部陆海新通道 · 东盟门户",
+              clamp(lsTip[0] + 8, 18, w - 165),
+              clamp(lsTip[1] + 12, 22, h - 16)
+            );
+          }
+        } else if (clTip) {
+          ctx.beginPath();
+          ctx.arc(clTip[0], clTip[1], 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = "#FFF1D6";
+          ctx.fill();
+        }
+      }
+
       ctx.restore();
     }
   }
@@ -492,5 +618,15 @@ export function initFrontiersStory(data, chinaGeo) {
   updateScroll();
   drawFrame();
 
-  return { resize };
+  function jumpToBeat(idx) {
+    const targetP = idx === 0 ? 0.14 : idx === 1 ? 0.52 : 0.92;
+    if (sticky) {
+      const scrollable = Math.max(1, section.offsetHeight - sticky.offsetHeight);
+      const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
+      const top = section.offsetTop - navH + scrollable * targetP;
+      window.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
+    }
+  }
+
+  return { resize, jumpToBeat };
 }

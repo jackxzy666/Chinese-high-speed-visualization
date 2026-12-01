@@ -8,7 +8,8 @@
  * takeover (Auto-Play, Slider, 08:00–11:00 presets, and 6-Hub switching).
  */
 
-import { adaptiveDamp, clamp } from "./scrollEngine.js?v=20261201b";
+import { adaptiveDamp, clamp } from "./scrollEngine.js?v=20261202a";
+import { sonifier } from "./sonification.js?v=20261202a";
 
 const ORIGINS = [
   { city: "郑州市", station: "郑州东站", tag: "中原枢纽 #1" },
@@ -240,6 +241,7 @@ export function initLivingCircle(data, chinaGeo) {
   }
 
   let lastBoardKey = "";
+  let lastArrivedCount = -1;
   function updateReadouts() {
     if (clockEl) clockEl.textContent = fmtClock(elapsedHours);
     if (stationEl) stationEl.textContent = `${activeOrigin.station} 07:00 始发 · ${activeOrigin.tag}`;
@@ -266,6 +268,11 @@ export function initLivingCircle(data, chinaGeo) {
     });
 
     const arrived = activeData.dests.filter((d) => d.hours <= elapsedHours + 0.001);
+    if (lastArrivedCount >= 0 && arrived.length > lastArrivedCount) {
+      const newest = arrived[arrived.length - 1];
+      sonifier.playArrivalChime(newest?.coord?.[0] ?? 113.6, arrived.length);
+    }
+    lastArrivedCount = arrived.length;
     const total4h = activeData.dests.length;
     if (reachedEl) reachedEl.textContent = `${arrived.length} / ${total4h} 城`;
 
@@ -568,5 +575,35 @@ export function initLivingCircle(data, chinaGeo) {
   updateReadouts();
   drawMap();
 
-  return { resize };
+  return {
+    resize,
+    focusOriginAndHour: (cityName, hour = 4.0, autoplay = false) => {
+      const next = ORIGINS.find((o) => o.city === cityName);
+      if (next) {
+        activeOrigin = next;
+        activeData = getDestinations(next.city);
+        lastBoardKey = "";
+        lastArrivedCount = 0;
+        if (originBtnsHost) {
+          originBtnsHost.querySelectorAll("[data-lc-origin]").forEach((b) =>
+            b.classList.toggle("active", b.dataset.lcOrigin === next.city)
+          );
+        }
+      }
+      releaseScrollControl();
+      stopPlay();
+      if (autoplay) {
+        elapsedHours = 0;
+        targetHours = 0;
+        playing = true;
+        if (playIcon) playIcon.textContent = "❚❚";
+        ensureLoop();
+      } else {
+        elapsedHours = clamp(hour, 0, 4);
+        targetHours = elapsedHours;
+        updateReadouts();
+        drawMap();
+      }
+    },
+  };
 }

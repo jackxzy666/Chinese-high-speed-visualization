@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <title>CHINA HSR // 中国高速铁路网络时空演化与可达性分析</title>
-  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261201b">
-  <link rel="stylesheet" href="./src/styles/layout.css?v=20261201b">
-  <link rel="stylesheet" href="./src/styles/components.css?v=20261201b">
-  <link rel="stylesheet" href="./src/styles/running.css?v=20261201b">
+  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261202a">
+  <link rel="stylesheet" href="./src/styles/layout.css?v=20261202a">
+  <link rel="stylesheet" href="./src/styles/components.css?v=20261202a">
+  <link rel="stylesheet" href="./src/styles/running.css?v=20261202a">
   <script type="importmap">
     {
       "imports": {
@@ -58,6 +58,17 @@
         <a href="#ledger" data-sec="ledger">台账</a>
       </nav>
       <div class="topbar-actions">
+        <button type="button" class="btn-micro-tool" id="btnSoundToggle" aria-pressed="false" title="开启或关闭五声音阶实时数据声景">
+          <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>声景</span>
+        </button>
+        <button type="button" class="btn-micro-tool btn-ai-entry" id="btnAiCurator" aria-expanded="false" aria-controls="aiCuratorDrawer" title="打开「智艺共生」AI 策展交互导览">
+          <span class="ai-spark" aria-hidden="true"></span>
+          <span>智艺导览</span>
+        </button>
+        <button type="button" class="btn-micro-tool" id="btnExhibitionMode" aria-pressed="false" title="展厅双语自动巡航模式（快捷键 Shift+E）">
+          <span>展陈</span>
+        </button>
         <button type="button" class="btn-live-entry" data-open-running="live">
           <span class="live-dot" aria-hidden="true"></span>
           <span>实时运行图</span>
@@ -644,7 +655,7 @@
               <div class="zy-step-rail" role="tablist" aria-label="疆域叙事阶段">
                 <button type="button" class="zy-step active" data-fr-beat="0"><span class="mono">01</span>四极疆域</button>
                 <button type="button" class="zy-step" data-fr-beat="1"><span class="mono">02</span>胡焕庸线</button>
-                <button type="button" class="zy-step" data-fr-beat="2"><span class="mono">03</span>十二自治州</button>
+                <button type="button" class="zy-step" data-fr-beat="2"><span class="mono">03</span>自治州·东盟</button>
               </div>
             </div>
 
@@ -694,11 +705,18 @@
                 <div class="fr-hu-list" id="frHuTimeline"></div>
               </div>
 
-              <!-- Beat 2: 12 Autonomous Prefectures -->
+              <!-- Beat 2: 12 Autonomous Prefectures & China-ASEAN Overland Bridge -->
               <div class="zy-panel" data-fr-panel="2" aria-hidden="true">
-                <h2>十二个少数民族自治州入网</h2>
-                <p class="zy-lead">2013—2025 年间，云贵、川西、湘鄂、延边与新疆共 <b class="mint">12 座自治州</b>先后迈入高铁时代，区域可达公平显著提升。</p>
+                <h2>十二自治州入网与东盟陆桥</h2>
+                <p class="zy-lead">2013—2025 年间，云贵、川西、湘鄂、延边与新疆共 <b class="mint">12 座自治州</b>先后入网，西南高速走廊更沿中老铁路与西部陆海新通道延伸至东盟陆疆。</p>
                 <div class="fr-auto-grid" id="frAutoList"></div>
+                <div class="fr-asean-card">
+                  <div class="mono fr-asean-k">CHINA–ASEAN OVERLAND BRIDGE // 跨境国际延伸</div>
+                  <div class="fr-asean-rows">
+                    <span><b class="amber">中老铁路</b> 昆明—磨憨—万象 · 1,035 km（2021.12 贯通）</span>
+                    <span><b class="mint">西部陆海新通道</b> 成渝—贵阳—南宁对接东盟门户</span>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1257,7 +1275,7 @@
       </section>
       <section class="method-block">
         <h2>02 / 地理底图与空间定位</h2>
-        <p>行政区划底图采用自然资源部标准地图服务监制数据，包含完整省级行政区划、香港澳门特别行政区、台湾省及南海诸岛。357 条区段中 344 条（占里程 98%）完成车站级地理投影，起讫站坐标匹配自 OpenStreetMap 铁路车站节点（ODbL 1.0），经所属城市与里程一致性复核；站间连线为拓扑示意线，非工程线路走向。</p>
+        <p>行政区划底图采用自然资源部标准地图服务监制数据，包含完整省级行政区划、香港澳门特别行政区、台湾省及南海诸岛。357 条区段中 344 条（占里程 98%）完成车站级地理投影，起讫站坐标匹配自 OpenStreetMap 铁路车站节点（ODbL 1.0），经所属城市与里程一致性复核；站间连线为拓扑示意线，非工程线路走向。第六幕虚线标注的中老铁路（昆明—磨憨—万象）与西部陆海新通道系跨境国际铁路延伸示意，独立于国内 357 条高铁区段台账统计口径。</p>
       </section>
       <section class="method-block">
         <h2>03 / 实时图论拓扑与可达性模型</h2>
@@ -1396,7 +1414,70 @@
     </div>
   </dialog>
 
-  <script src="./public/vendor/echarts.min.js?v=20261201b"></script>
-  <script type="module" src="./src/main.js?v=20261201b"></script>
+  <!-- ================= 滑出式「智艺共生」AI 策展交互导览抽屉 ================= -->
+  <aside class="inspector-drawer ai-drawer" id="aiCuratorDrawer" aria-label="智艺共生 AI 策展交互导览" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <span class="mono drawer-kicker">SYMBIOSIS // AI CURATORIAL NARRATOR</span>
+        <h3>智艺共生 · 交互导览</h3>
+        <div class="drawer-sub">实时检索 357 区段 · 32×32 矩阵 · 镜头自动调度</div>
+      </div>
+      <button type="button" class="drawer-close" id="btnCloseAiCurator" aria-label="关闭智艺导览">✕</button>
+    </div>
+
+    <div class="ai-tab-bar" role="tablist" aria-label="智艺导览视图">
+      <button type="button" class="pill active" role="tab" aria-selected="true" data-ai-tab="narrator">智艺问答 · 镜头调度</button>
+      <button type="button" class="pill" role="tab" aria-selected="false" data-ai-tab="provenance">智艺谱系 · AI 共创</button>
+    </div>
+
+    <div class="ai-tab-body" id="aiTabNarrator">
+      <div class="ai-chips-wrap" id="aiPromptChips" aria-label="快捷策展提问"></div>
+      <div class="ai-chat-feed" id="aiChatFeed" aria-live="polite"></div>
+      <form class="ai-input-bar" id="aiCuratorForm">
+        <label for="aiCuratorInput" class="sr-only">输入城市名或问题</label>
+        <input type="text" id="aiCuratorInput" class="ctrl-input" placeholder="输入城市/问题，如：成都到北京、中老铁路…" autocomplete="off" maxlength="60">
+        <button type="submit" class="ai-send-btn mono">提问</button>
+      </form>
+    </div>
+
+    <div class="ai-tab-body ai-provenance-body" id="aiTabProvenance" hidden>
+      <div class="ai-prov-card">
+        <span class="mono ai-prov-k">01 // HUMAN CURATION · 人类策展主导</span>
+        <p>确立纯黑 OLED 航天遥测美学、11 幕沉浸式长卷节奏、中原「中 / 米」文化母题与西南—东盟陆桥国际对话视域。</p>
+      </div>
+      <div class="ai-prov-card">
+        <span class="mono ai-prov-k">02 // MULTI-AGENT AI · 多智能体协同工程</span>
+        <p>协同大语言模型与代码智能体（Gemini / Codex）解析 SolidWorks 2020 参数化 CR400AF 工程模型，构建实时 BFS 图论引擎、32 枢纽放射星轮及自动化视觉质检闭环。</p>
+      </div>
+      <div class="ai-prov-card">
+        <span class="mono ai-prov-k">03 // GENERATIVE MEDIA · 实时视听算法生成</span>
+        <p>以 WebGL / Canvas 2D / Web Audio API 纯算法驱动：地理经纬与设计时速实时转译为东方五声音阶（宫商角徵羽）立体声景，零预渲染、100% 离线实时交互。</p>
+      </div>
+      <div class="ai-prov-card">
+        <span class="mono ai-prov-k">04 // AUTHORITATIVE DATA · 权威多源数据底座</span>
+        <p>国铁集团统计公报、自然资源部标准行政区划底图、357 条区段与 32×32 最短旅行时间矩阵、9,315 班 GTFS 时刻表与正晚点实况接口。</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= 美术馆展陈模式双语策展字幕条 ================= -->
+  <aside class="exh-caption-bar" id="exhibitionCaptionBar" hidden aria-label="美术馆展陈巡航字幕">
+    <div class="exh-caption-meta">
+      <span class="mono exh-code" id="exhMoveCode">01 / 07</span>
+      <span class="mono exh-status" id="exhTourStatus">EXHIBITION AUTO-CURATOR // 展厅自动巡航</span>
+    </div>
+    <div class="exh-caption-titles">
+      <strong id="exhMoveZh">序章 · 行星轨纪与八纵八横</strong>
+      <span class="mono" id="exhMoveEn">Prologue · Planetary Rail Horizon &amp; National Backbone</span>
+    </div>
+    <div class="exh-caption-ctrl">
+      <div class="exh-dots" id="exhMoveDots" role="group" aria-label="展陈乐章切换"></div>
+      <button type="button" class="btn-ghost" id="btnExhPause">暂停巡航</button>
+      <button type="button" class="btn-ghost" id="btnExhExit">退出展陈</button>
+    </div>
+  </aside>
+
+  <script src="./public/vendor/echarts.min.js?v=20261202a"></script>
+  <script type="module" src="./src/main.js?v=20261202a"></script>
 </body>
 </html>

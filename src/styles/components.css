@@ -3611,3 +3611,451 @@ dialog::backdrop {
     height: 390px;
   }
 }
+
+
+/* ================= Exhibition Upgrade: Soundscape, AI Curator, ASEAN Bridge & Kiosk Mode ================= */
+.btn-micro-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line-default);
+  border-radius: 3px;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.2s var(--ease-expo), border-color 0.2s var(--ease-expo), background-color 0.2s;
+}
+
+.btn-micro-tool:hover {
+  color: var(--ink-primary);
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.btn-micro-tool.active {
+  color: var(--amber-bright);
+  border-color: rgba(229, 141, 53, 0.56);
+  background: var(--amber-soft);
+}
+
+.btn-ai-entry {
+  border-color: rgba(229, 141, 53, 0.34);
+  color: var(--amber-bright);
+  background: rgba(229, 141, 53, 0.08);
+}
+
+.btn-ai-entry:hover,
+.btn-ai-entry.active {
+  border-color: var(--amber-bright);
+  background: rgba(229, 141, 53, 0.16);
+  color: #fff3dc;
+}
+
+.ai-spark {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: var(--amber-bright);
+  box-shadow: 0 0 8px rgba(244, 174, 96, 0.72);
+}
+
+.sound-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+}
+
+.sound-bars i {
+  display: block;
+  width: 2px;
+  height: 4px;
+  border-radius: 1px;
+  background: currentColor;
+  transition: height 0.2s;
+}
+
+.sound-bars i:nth-child(2) {
+  height: 8px;
+}
+
+.sound-bars i:nth-child(3) {
+  height: 5px;
+}
+
+.btn-micro-tool.active .sound-bars i {
+  animation: eqPulse 0.9s ease-in-out infinite alternate;
+}
+
+.btn-micro-tool.active .sound-bars i:nth-child(2) {
+  animation-delay: 0.22s;
+}
+
+.btn-micro-tool.active .sound-bars i:nth-child(3) {
+  animation-delay: 0.44s;
+}
+
+@keyframes eqPulse {
+  0% { height: 3px; }
+  100% { height: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-micro-tool.active .sound-bars i {
+    animation: none;
+  }
+}
+
+/* Act 6 Beat 2: China–ASEAN Overland Bridge Card */
+.fr-asean-card {
+  margin-top: 6px;
+  padding: 9px 11px;
+  border: 1px dashed rgba(244, 174, 96, 0.36);
+  border-radius: 4px;
+  background: linear-gradient(135deg, rgba(229, 141, 53, 0.09), rgba(122, 216, 197, 0.05));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fr-asean-k {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--amber-bright);
+}
+
+.fr-asean-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.fr-asean-rows b {
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+/* AI Curatorial Narrator & Co-Creation Provenance Drawer */
+.ai-drawer {
+  width: min(440px, 100vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ai-tab-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line-subtle);
+}
+
+.ai-tab-bar .pill {
+  justify-content: center;
+  width: 100%;
+}
+
+.ai-tab-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.ai-tab-body[hidden] {
+  display: none;
+}
+
+.ai-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-chip {
+  padding: 5px 9px;
+  border-radius: 3px;
+  border: 1px solid var(--line-default);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: color 0.18s, border-color 0.18s, background-color 0.18s;
+}
+
+.ai-chip:hover {
+  color: var(--amber-bright);
+  border-color: rgba(229, 141, 53, 0.5);
+  background: var(--amber-soft);
+}
+
+.ai-chat-feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+
+.ai-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-msg-q {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+
+.ai-msg-q span {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--mint);
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: rgba(122, 216, 197, 0.12);
+}
+
+.ai-msg-a {
+  padding: 11px 13px;
+  border-radius: 5px;
+  background: rgba(8, 13, 15, 0.92);
+  border: 1px solid var(--line-default);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-msg-tag {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--amber-bright);
+}
+
+.ai-msg-a h4 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.35;
+}
+
+.ai-msg-a p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.62;
+  color: var(--ink-secondary);
+}
+
+.ai-msg-a b {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.ai-msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.ai-action-btn {
+  padding: 4px 9px;
+  border-radius: 3px;
+  border: 1px solid rgba(122, 216, 197, 0.42);
+  background: rgba(122, 216, 197, 0.08);
+  color: var(--mint);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: color 0.18s, border-color 0.18s, background-color 0.18s;
+}
+
+.ai-action-btn:hover {
+  color: #fff3dc;
+  border-color: var(--amber-bright);
+  background: rgba(229, 141, 53, 0.18);
+}
+
+.ai-input-bar {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-subtle);
+}
+
+.ai-send-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(229, 141, 53, 0.5);
+  background: rgba(229, 141, 53, 0.14);
+  color: var(--amber-bright);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s, color 0.18s;
+}
+
+.ai-send-btn:hover {
+  background: rgba(229, 141, 53, 0.28);
+  color: #ffffff;
+}
+
+.ai-provenance-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ai-prov-card {
+  padding: 11px 13px;
+  border-radius: 5px;
+  border: 1px solid var(--line-subtle);
+  background: rgba(6, 10, 12, 0.85);
+}
+
+.ai-prov-k {
+  display: block;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--mint);
+  margin-bottom: 5px;
+}
+
+.ai-prov-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.62;
+  color: var(--ink-secondary);
+}
+
+/* Exhibition Kiosk Bilingual Caption Dock */
+.exh-caption-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 150;
+  width: min(920px, calc(100% - 32px));
+  padding: 11px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 18px;
+  align-items: center;
+  background: rgba(3, 6, 8, 0.90);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid rgba(229, 141, 53, 0.44);
+  border-radius: 6px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 28px rgba(229, 141, 53, 0.12);
+}
+
+.exh-caption-bar[hidden] {
+  display: none;
+}
+
+.exh-caption-meta {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
+
+.exh-code {
+  color: var(--amber-bright);
+}
+
+.exh-caption-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.exh-caption-titles strong {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.exh-caption-titles span {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--mint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.exh-caption-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.exh-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 4px;
+}
+
+.exh-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(226, 240, 236, 0.22);
+  cursor: pointer;
+  transition: transform 0.2s, background-color 0.2s;
+}
+
+.exh-dot.active {
+  background: var(--amber-bright);
+  transform: scale(1.25);
+  box-shadow: 0 0 8px rgba(244, 174, 96, 0.75);
+}
+
+body.exhibition-mode .chapter-rail {
+  display: none !important;
+}
+
+@media (max-width: 720px) {
+  .btn-micro-tool#btnExhibitionMode {
+    display: none;
+  }
+
+  .exh-caption-bar {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}

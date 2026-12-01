@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>《脉动·轨纪》交互装置概念说明与技术方案书</title>
+  <style>
+    @page { size: A4; margin: 16mm 18mm; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px;
+      font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", -apple-system, sans-serif;
+      color: #162022;
+      background: #f4f6f7;
+      line-height: 1.65;
+      font-size: 13px;
+    }
+    .sheet {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 40px 44px;
+      border-radius: 6px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .sheet { max-width: none; padding: 0; box-shadow: none; }
+    }
+    .kicker {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.14em;
+      color: #b86614;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 6px 0 6px;
+      font-size: 24px;
+      line-height: 1.25;
+      color: #091215;
+    }
+    .sub {
+      margin: 0 0 18px;
+      font-size: 12.5px;
+      color: #516466;
+      padding-bottom: 14px;
+      border-bottom: 2px solid #0f2026;
+    }
+    h2 {
+      margin: 22px 0 8px;
+      font-size: 15.5px;
+      color: #0d2126;
+      border-left: 3.5px solid #d97c24;
+      padding-left: 10px;
+    }
+    h3 { margin: 12px 0 4px; font-size: 13.5px; color: #163036; }
+    p { margin: 6px 0; text-align: justify; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 14px;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid #cfd8da;
+      padding: 7px 10px;
+      vertical-align: top;
+      text-align: left;
+    }
+    th { background: #f1f5f6; font-weight: 600; color: #0e2228; }
+    .diagram-box {
+      margin: 12px 0 16px;
+      padding: 14px;
+      background: #04080a;
+      border-radius: 6px;
+      color: #e6f2ef;
+    }
+    .diagram-cap {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #98aba7;
+      text-align: center;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0 12px;
+    }
+    .pill {
+      padding: 3px 9px;
+      border-radius: 3px;
+      background: #eef6f4;
+      border: 1px solid #b5ded5;
+      color: #114b42;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin: 10px 0;
+    }
+    .card {
+      padding: 12px 14px;
+      border: 1px solid #d5dfe1;
+      border-radius: 5px;
+      background: #fafcfd;
+    }
+    .card strong { color: #0b2429; display: block; margin-bottom: 4px; }
+    .foot {
+      margin-top: 22px;
+      padding-top: 10px;
+      border-top: 1px solid #d5dfe1;
+      font-size: 11px;
+      color: #607275;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <article class="sheet">
+    <div class="kicker">2026 CHINA–ASEAN AI ART INTERNATIONAL SYMPOSIUM // INTERACTIVE INSTALLATION PROPOSAL</div>
+    <h1>《脉动·轨纪：中国高速铁路时空演化实时生成交互系统》</h1>
+    <p class="sub">
+      投稿类别：<strong>（三）人机协作交互装置（实时生成交互系统 / 沉浸式体验装置）</strong> ·
+      线上地址：https://jackxzy666.github.io/Chinese-high-speed-visualization/（展陈巡航：`?mode=exhibition`）
+    </p>
+
+    <div class="pill-row">
+      <span class="pill">100% 离线零断网运行</span>
+      <span class="pill">真实 SolidWorks CR400AF 三维装配体</span>
+      <span class="pill">Web Audio 东方五声数据声景</span>
+      <span class="pill">AI 智艺交互导览与镜头调度</span>
+      <span class="pill">中国—东盟陆桥（中老铁路 / 陆海新通道）</span>
+    </div>
+
+    <h2>一、作品概念与“智艺共生”创作谱系</h2>
+    <p>
+      《脉动·轨纪》以 2008—2026 年中国高速铁路 19 年时空演进为艺术母题，将 357 条区段、284 座通达城市、32×32 省会最短旅行时间矩阵、9,315 班全国动车组实时正晚点与真实 CR400AF 工程模型，转译为纯黑 OLED（#000000）航天遥测风格的沉浸式视听交互装置。作品突破传统统计图表的静态展示框架，强调人类策展美学、多智能体 AI 协同工程与实时算法视听生成的深度共生。
+    </p>
+    <table>
+      <thead>
+        <tr><th style="width:22%">共创层级</th><th style="width:24%">协作主体</th><th>核心贡献与透明度披露</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>01 策展与文化母题</td><td>人类创作者</td><td>确立纯黑 OLED 航天遥测视觉语法、11 幕沉浸式叙事节奏、中原“中/米”枢纽文化表达及西南—东盟陆桥国际对话视域</td></tr>
+        <tr><td>02 多智能体 AI 协同</td><td>Gemini / Codex 智能体</td><td>协同解析 SolidWorks 参数化 3D 模型、构建 BFS 图论拓扑引擎、32 枢纽放射星轮极坐标几何与浏览器自动化质检闭环</td></tr>
+        <tr><td>03 实时视听生成层</td><td>WebGL / Canvas / Web Audio</td><td>零预渲染视频：所有光束、火花、连线弦与五声音阶（宫商角徵羽）立体声景均随观众交互与实时数据动态合成</td></tr>
+        <tr><td>04 权威数据底座</td><td>国铁/自然资源部/GTFS</td><td>自然资源部标准行政区划底图、357 条区段台账、校准后 32×32 时间矩阵、9,315 班 GTFS 时刻表及正晚点实况接口</td></tr>
+      </tbody>
+    </table>
+
+    <h2>二、五层实时生成技术架构</h2>
+    <div class="diagram-box">
+      <svg viewBox="0 0 740 210" width="100%" aria-label="系统五层技术架构图">
+        <rect x="10" y="10" width="720" height="34" rx="4" fill="#0d1b20" stroke="#f4ae60" stroke-width="1"/>
+        <text x="370" y="31" fill="#f4ae60" font-size="12" text-anchor="middle" font-weight="600">L5 展厅交互与策展层：4K 触控大屏 · 双语自动巡航 (?mode=exhibition) · AI 智艺问答镜头调度</text>
+
+        <rect x="10" y="54" width="352" height="44" rx="4" fill="#0b181c" stroke="#7ad8c5" stroke-width="1"/>
+        <text x="186" y="73" fill="#e6f2ef" font-size="11.5" text-anchor="middle" font-weight="600">L4 视觉生成引擎</text>
+        <text x="186" y="90" fill="#98aba7" font-size="10" text-anchor="middle">Three.js r160 WebGL · 高DPI Canvas 2D · ECharts 5</text>
+
+        <rect x="378" y="54" width="352" height="44" rx="4" fill="#0b181c" stroke="#f4ae60" stroke-width="1"/>
+        <text x="554" y="73" fill="#e6f2ef" font-size="11.5" text-anchor="middle" font-weight="600">L4 声景生成引擎 (Web Audio API)</text>
+        <text x="554" y="90" fill="#98aba7" font-size="10" text-anchor="middle">C2+G2 轨网共振底噪 · 宫商角徵羽五声脉冲 · 经度立体声像</text>
+
+        <rect x="10" y="108" width="720" height="40" rx="4" fill="#091316" stroke="rgba(122,216,197,0.45)" stroke-width="1"/>
+        <text x="370" y="126" fill="#7ad8c5" font-size="11.5" text-anchor="middle" font-weight="600">L3 实时计算与空间算法层</text>
+        <text x="370" y="142" fill="#98aba7" font-size="10" text-anchor="middle">速度自适应阻尼 scrollEngine · 实时 BFS 连通图论 · 32 枢纽放射星轮极坐标 · 保序 DP 停站正晚点对齐</text>
+
+        <rect x="10" y="158" width="720" height="42" rx="4" fill="#070e10" stroke="rgba(226,240,236,0.22)" stroke-width="1"/>
+        <text x="370" y="176" fill="#e6f2ef" font-size="11.5" text-anchor="middle" font-weight="600">L1–L2 离线权威数据与三维工程资产底座（零外部 CDN · 断网可用）</text>
+        <text x="370" y="192" fill="#98aba7" font-size="10" text-anchor="middle">cr400af.glb (SolidWorks 2020) · china.json (自然资源部) · hsr-data.json (357区段/284城/32×32矩阵) · running-trains.json (9,315班)</text>
+      </svg>
+      <div class="diagram-cap">图 1：《脉动·轨纪》五层实时生成与离线运行技术架构</div>
+    </div>
+
+    <h2>三、成都展厅现场空间布展方案（示意图与硬件清单）</h2>
+    <div class="diagram-box">
+      <svg viewBox="0 0 740 205" width="100%" aria-label="展厅空间交互装置布局示意图">
+        <!-- Dark Gallery Elevation -->
+        <rect x="12" y="12" width="440" height="178" rx="4" fill="#060b0d" stroke="rgba(226,240,236,0.18)"/>
+        <text x="24" y="30" fill="#98aba7" font-size="9.5" font-family="monospace">ELEVATION // 暗场美术馆展墙正视图（推荐 86" 4K OLED 触控屏）</text>
+        <!-- Recessed 86" OLED Screen -->
+        <rect x="74" y="42" width="316" height="110" rx="2" fill="#000000" stroke="#7ad8c5" stroke-width="1.4"/>
+        <!-- Stylized Star-Wheel + China Arc on screen -->
+        <circle cx="176" cy="97" r="36" fill="none" stroke="rgba(122,216,197,0.45)" stroke-width="1"/>
+        <circle cx="176" cy="97" r="22" fill="none" stroke="rgba(244,174,96,0.75)" stroke-width="1.2" stroke-dasharray="3 3"/>
+        <path d="M158 92 Q176 74 196 104 M160 105 Q178 96 198 86" fill="none" stroke="#f4ae60" stroke-width="1.2"/>
+        <path d="M236 112 Q290 66 356 88 M250 124 Q305 94 358 118" fill="none" stroke="#7ad8c5" stroke-width="1.3"/>
+        <circle cx="298" cy="96" r="3.5" fill="#f4ae60"/>
+        <rect x="96" y="138" width="272" height="8" rx="2" fill="rgba(244,174,96,0.22)"/>
+        <!-- Speakers -->
+        <rect x="44" y="72" width="14" height="50" rx="2" fill="#132226" stroke="#98aba7" stroke-width="0.8"/>
+        <rect x="406" y="72" width="14" height="50" rx="2" fill="#132226" stroke="#98aba7" stroke-width="0.8"/>
+        <!-- Floor + Visitor Silhouette -->
+        <line x1="20" y1="176" x2="444" y2="176" stroke="rgba(226,240,236,0.25)" stroke-width="1"/>
+        <circle cx="222" cy="116" r="7" fill="#1d2b30" stroke="#98aba7" stroke-width="0.8"/>
+        <path d="M210 176 L213 128 Q222 123 231 128 L234 176 Z" fill="#162328" stroke="#98aba7" stroke-width="0.8"/>
+        <text x="232" y="168" fill="#7ad8c5" font-size="9" font-family="monospace">1.2m–2.4m 触控与声场区</text>
+
+        <!-- Top-Down Plan -->
+        <rect x="466" y="12" width="262" height="178" rx="4" fill="#060b0d" stroke="rgba(226,240,236,0.18)"/>
+        <text x="478" y="30" fill="#98aba7" font-size="9.5" font-family="monospace">PLAN // 空间平面（2.5m × 2.0m）</text>
+        <rect x="512" y="46" width="170" height="8" fill="#7ad8c5"/>
+        <text x="597" y="42" fill="#e6f2ef" font-size="9" text-anchor="middle">4K 触控屏 + 隐藏式主机</text>
+        <!-- Sound cones -->
+        <path d="M512 54 L486 152 L566 152 Z" fill="rgba(122,216,197,0.08)"/>
+        <path d="M682 54 L628 152 L708 152 Z" fill="rgba(244,174,96,0.08)"/>
+        <circle cx="597" cy="112" r="24" fill="none" stroke="#f4ae60" stroke-dasharray="3 3"/>
+        <text x="597" y="115" fill="#f4ae60" font-size="9.5" text-anchor="middle">观众交互区</text>
+        <text x="597" y="172" fill="#98aba7" font-size="9" text-anchor="middle">220V 单路电源 · 无网可全天候自循环</text>
+      </svg>
+      <div class="diagram-cap">图 2：成都特展暗场交互装置空间立面与平面部署示意（支持触控一体机 / 投影双方案）</div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <strong>方案 A：轻量化 4K 触控一体机（推荐）</strong>
+        65–86 英寸 4K 横屏触控屏 1 台 + 迷你主机（作者可自备）+ 立体声监听音箱/定向耳机，占地仅 2.5m × 2.0m，即插即用。
+      </div>
+      <div class="card">
+        <strong>方案 B：沉浸式暗墙投影交互装置</strong>
+        4K 短焦激光投影（3.5m×2.0m 展墙）+ 前置 27 英寸触控控制台 + 立体声场，适配特展暗场主通道。
+      </div>
+    </div>
+
+    <h2>四、核心文化亮点与评审契合度对照</h2>
+    <p>
+      <strong>1. 艺术性（30%）</strong>：纯黑 OLED 航天遥测视觉体系、32 枢纽放射星轮五阶段旋转展开、19 年连续月度流光冷却与东方五声音阶（宫商角徵羽）声景融为一体，营造沉静恢弘的科技诗学体验。<br>
+      <strong>2. 技术创新性（30%）</strong>：全自研原生前端零框架架构、SolidWorks 工程级三维分层拆解、速度自适应阻尼与实时 BFS 拓扑算法、9,315 班实时正晚点雷达及本地零延迟 AI 智艺导览。<br>
+      <strong>3. 主题契合度（20%）</strong>：完整透明呈现人类策展 × 多智能体 AI 协同创作谱系，并在作品本体内置可交互的「智艺导览」与「展厅自动巡航模式」，高度契合“智艺共生”。<br>
+      <strong>4. 文化表达深度（20%）</strong>：以郑州“中/米”字中原枢纽为经、以胡焕庸线 238 vs 46 城与 12 个少数民族自治州为纬，串联四川盆地西成高铁突围及中老铁路、西部陆海新通道，立体呈现中国—东盟互联互通的文明脉络。
+    </p>
+
+    <div class="foot">
+      <span>《脉动·轨纪》技术方案书 · V20261202</span>
+      <span>支持浏览器“打印 → 另存为 PDF”直接提交</span>
+    </div>
+  </article>
+</body>
+</html>
