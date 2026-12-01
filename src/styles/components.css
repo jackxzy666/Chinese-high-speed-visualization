@@ -1490,6 +1490,9 @@
 .zy-story-shell {
   position: relative;
   width: min(468px, 100%);
+  max-height: calc(100svh - var(--nav-h) - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 22px 24px 18px;
   pointer-events: auto;
   background: rgba(3, 5, 7, 0.88);
@@ -1548,6 +1551,40 @@
   background: var(--amber-soft);
 }
 
+.story-panel-stack {
+  display: grid;
+}
+
+.story-panel-stack > .zy-panel {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    opacity 0.42s var(--ease-expo),
+    transform 0.42s var(--ease-expo),
+    visibility 0s linear 0.42s;
+}
+
+.story-panel-stack > .zy-panel.active {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  visibility: visible;
+  transition:
+    opacity 0.42s var(--ease-expo),
+    transform 0.42s var(--ease-expo),
+    visibility 0s linear 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-panel-stack > .zy-panel {
+    transform: none;
+    transition: none;
+  }
+}
+
 .zy-panel {
   padding-top: 16px;
   display: flex;
@@ -1557,6 +1594,28 @@
 
 .zy-panel[hidden] {
   display: none;
+}
+
+.story-hero-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 6px 0 4px;
+  border-bottom: 1px dashed rgba(226, 240, 236, 0.12);
+}
+
+.story-hero-stat .hero-num {
+  font-size: clamp(30px, 2.8vw, 42px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+}
+
+.story-hero-stat .hero-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
 }
 
 .zy-panel h2 {
@@ -1646,6 +1705,10 @@
   position: absolute;
   inset-block: 0;
   left: 0;
+  width: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  will-change: transform;
   background: linear-gradient(90deg, var(--mint), var(--amber-bright));
   box-shadow: 0 0 8px rgba(122, 216, 197, 0.45);
 }
@@ -2748,6 +2811,9 @@ dialog::backdrop {
 .fr-story-shell {
   position: relative;
   width: min(468px, 100%);
+  max-height: calc(100svh - var(--nav-h) - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 22px 24px 18px;
   pointer-events: auto;
   background: rgba(3, 5, 7, 0.88);
@@ -3016,5 +3082,296 @@ dialog::backdrop {
   .fr-story-shell {
     width: 100%;
     padding: 16px 18px;
+  }
+}
+
+
+/* ================= Unified Scrollytelling Upgrades (A + B + C) ================= */
+.train-callouts-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+  overflow: visible;
+  opacity: 0;
+  transition: opacity 0.32s var(--ease-expo);
+}
+
+.train-callout-group {
+  transition: opacity 0.24s var(--ease-expo);
+}
+
+.train-callout-hit {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.train-callout-hit:hover .callout-pill-bg {
+  stroke: var(--amber-bright);
+  fill: rgba(12, 18, 22, 0.96);
+}
+
+@media (max-width: 960px) {
+  .train-callouts-svg {
+    display: none;
+  }
+}
+
+.bridge-canvas-wrap {
+  width: 100%;
+  height: 112px;
+  position: relative;
+}
+
+.bridge-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 760px) {
+  .bridge-canvas-wrap {
+    height: 86px;
+  }
+}
+
+@keyframes evoCopySlip {
+  0% {
+    opacity: 0.45;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.evo-story-card.is-updating .evo-story-title,
+.evo-story-card.is-updating .evo-story-summary {
+  animation: evoCopySlip 0.28s var(--ease-expo);
+}
+
+.evo-progress-track {
+  margin-top: 8px;
+  height: 2px;
+  width: 100%;
+  background: rgba(226, 240, 236, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.evo-progress-track i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--mint), var(--amber-bright));
+}
+
+.sticky-cue-row {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(226, 240, 236, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.sticky-cue-row a {
+  color: var(--mint);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.2s var(--ease-expo);
+}
+
+.sticky-cue-row a:hover {
+  color: var(--amber-bright);
+}
+
+.fr-dot-matrix-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fr-dot-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.fr-dot-matrix {
+  display: grid;
+  grid-template-columns: repeat(29, minmax(0, 1fr));
+  gap: 3px;
+  padding: 8px 9px;
+  border: 1px solid var(--line-subtle);
+  border-radius: 4px;
+  background: rgba(4, 8, 10, 0.72);
+}
+
+.fr-dot {
+  aspect-ratio: 1;
+  border-radius: 1px;
+  transition: opacity 0.35s var(--ease-expo), transform 0.35s var(--ease-expo);
+}
+
+.fr-dot.east {
+  background: rgba(122, 216, 197, 0.78);
+}
+
+.fr-dot.west {
+  background: #f4ae60;
+  box-shadow: 0 0 4px rgba(244, 174, 96, 0.55);
+}
+
+
+/* ================= Act 9: Interactive Rotating 32-Hub Radial Star-Wheel ================= */
+.wheel-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.46fr) minmax(290px, 0.54fr);
+  gap: 16px;
+}
+
+.wheel-stage-frame {
+  position: relative;
+  min-height: 610px;
+  background: radial-gradient(56% 56% at 50% 50%, rgba(122, 216, 197, 0.055) 0%, #000000 72%);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hub-wheel-canvas {
+  display: block;
+  width: 100%;
+  height: 610px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.wheel-ctrl-bar {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 4px;
+  background: rgba(3, 6, 8, 0.88);
+  border: 1px solid var(--line-default);
+}
+
+.wheel-ctrl-bar button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 3px;
+  border: 1px solid var(--line-subtle);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background-color 0.2s;
+}
+
+.wheel-ctrl-bar button:hover,
+.wheel-ctrl-bar button.active {
+  color: var(--amber-bright);
+  border-color: rgba(229, 141, 53, 0.52);
+  background: var(--amber-soft);
+}
+
+.wheel-drag-hint {
+  position: absolute;
+  right: 16px;
+  bottom: 20px;
+  z-index: 3;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.wheel-sidebar {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wheel-region-tag {
+  margin-top: 4px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--amber-bright);
+}
+
+.wheel-ring-legend {
+  padding: 10px 12px;
+  border: 1px dashed rgba(226, 240, 236, 0.14);
+  border-radius: 4px;
+  background: rgba(6, 10, 12, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--ink-secondary);
+}
+
+.wheel-ring-legend .wl-title {
+  color: var(--ink-muted);
+  letter-spacing: 0.12em;
+  margin-bottom: 2px;
+}
+
+.wheel-ring-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  margin-right: 7px;
+  vertical-align: middle;
+}
+
+.wheel-dest-list {
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+@media (max-width: 1020px) {
+  .wheel-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wheel-stage-frame,
+  .hub-wheel-canvas {
+    min-height: 440px;
+    height: 440px;
+  }
+
+  .wheel-drag-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .wheel-stage-frame,
+  .hub-wheel-canvas {
+    min-height: 390px;
+    height: 390px;
   }
 }

@@ -13,6 +13,7 @@ import {
   getMilestoneTag,
 } from "../algorithms/topology.js";
 import { scrambleText } from "./motion.js";
+import { indexToWeightedScroll, weightedScrollToIndex } from "./scrollEngine.js";
 
 const MAJOR_LEVELS = new Set(["直辖市", "省会"]);
 const GAUGE_CIRC = 2 * Math.PI * 40; // 251.327
@@ -46,6 +47,12 @@ const YEAR_CHRONICLE = {
 };
 
 const ERA_TARGET_YEARS = [2010, 2012, 2016, 2019, 2026];
+// Narrative-weighted scroll allocation across 2008..2026 (extra breathing room for 2014-2020 burst)
+const YEAR_WEIGHTS = [
+  0.75, 0.75, 0.80, 1.25, 1.25, 0.85,
+  1.35, 1.20, 1.40, 1.45, 1.35, 1.50,
+  1.35, 0.90, 0.95, 0.90, 1.00, 0.95, 1.05,
+];
 
 export function initCommandMap(data) {
   const mapEl = document.getElementById("cMap");
@@ -53,10 +60,12 @@ export function initCommandMap(data) {
 
   const evoSection = document.getElementById("evolution");
   const evoStage = document.getElementById("commandDeck");
+  const storyCardEl = evoSection?.querySelector(".evo-story-card");
   const storyCodeEl = document.getElementById("evoStoryCode");
   const storyTitleEl = document.getElementById("evoStoryTitle");
   const storySummaryEl = document.getElementById("evoStorySummary");
   const sparkEl = document.getElementById("evoSparkline");
+  const scrollProgressEl = document.getElementById("evoScrollProgress");
   const resumeBtn = document.getElementById("btnEvoResumeScroll");
   const storyStepBtns = [...document.querySelectorAll("[data-evo-beat]")];
 
@@ -245,6 +254,8 @@ export function initCommandMap(data) {
       `</svg>`;
   }
 
+  let storyInitDone = false;
+  let storyAnimTimer = null;
   function updateStoryCard(year) {
     const info = YEAR_CHRONICLE[year] || YEAR_CHRONICLE[2026];
     if (storyCodeEl) storyCodeEl.textContent = info.code;
@@ -253,6 +264,14 @@ export function initCommandMap(data) {
     storyStepBtns.forEach((btn) => {
       btn.classList.toggle("active", Number(btn.dataset.evoBeat) === info.era);
     });
+    if (storyInitDone && storyCardEl && !reducedMotion) {
+      storyCardEl.classList.remove("is-updating");
+      void storyCardEl.offsetWidth;
+      storyCardEl.classList.add("is-updating");
+      clearTimeout(storyAnimTimer);
+      storyAnimTimer = setTimeout(() => storyCardEl.classList.remove("is-updating"), 300);
+    }
+    storyInitDone = true;
     renderSparkline(year);
   }
 
@@ -542,19 +561,22 @@ export function initCommandMap(data) {
     });
   }
 
-  // Continuous 19-year scroll-driven progression (2008 -> 2026, year-by-year!)
+  // Continuous 19-year narrative-weighted scroll-driven progression (2008 -> 2026)
   let scrollRaf = 0;
   function syncYearFromScroll() {
     scrollRaf = 0;
-    if (!scrollDriven || !evoSection || !evoStage) return;
+    if (!evoSection || !evoStage) return;
     const rect = evoSection.getBoundingClientRect();
     const stickyH = evoStage.offsetHeight || window.innerHeight;
     const scrollable = Math.max(1, evoSection.offsetHeight - stickyH);
     const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
     if (rect.bottom < 0 || rect.top > window.innerHeight) return;
     const p = Math.max(0, Math.min(1, (navH - rect.top) / scrollable));
-    // Smooth 19-year linear step across 2008..2026
-    const targetYear = Math.min(MAX_YEAR, MIN_YEAR + Math.floor(p * (MAX_YEAR - MIN_YEAR + 0.999)));
+    if (scrollProgressEl) {
+      scrollProgressEl.style.transform = `scaleX(${p.toFixed(4)})`;
+    }
+    if (!scrollDriven) return;
+    const targetYear = Math.min(MAX_YEAR, MIN_YEAR + weightedScrollToIndex(p, YEAR_WEIGHTS));
     if (targetYear !== currentYear) {
       setYear(targetYear, true);
     }
@@ -568,6 +590,20 @@ export function initCommandMap(data) {
     { passive: true }
   );
 
+  // Auto re-arm scroll progression once user leaves #evolution so returning never feels stuck
+  if (evoSection && !reducedMotion && typeof IntersectionObserver !== "undefined") {
+    const rearmObs = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0].isIntersecting && !playTimer && !scrollDriven) {
+          scrollDriven = true;
+          if (resumeBtn) resumeBtn.hidden = true;
+        }
+      },
+      { threshold: 0.01 }
+    );
+    rearmObs.observe(evoSection);
+  }
+
   storyStepBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       const eraIdx = Number(btn.dataset.evoBeat);
@@ -580,8 +616,8 @@ export function initCommandMap(data) {
         const stickyH = evoStage.offsetHeight || window.innerHeight;
         const scrollable = Math.max(1, evoSection.offsetHeight - stickyH);
         const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
-        const frac = (targetYear - MIN_YEAR + 0.35) / (MAX_YEAR - MIN_YEAR + 1);
-        const top = evoSection.offsetTop - navH + scrollable * Math.min(1, frac);
+        const frac = indexToWeightedScroll(targetYear - MIN_YEAR, YEAR_WEIGHTS, 0.4);
+        const top = evoSection.offsetTop - navH + scrollable * frac;
         window.scrollTo({ top, behavior: "smooth" });
       }
     });

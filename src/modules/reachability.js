@@ -10,6 +10,8 @@ import {
 } from "../data/loader.js";
 import { buildReachabilityIndex } from "../algorithms/topology.js";
 import { scrambleText } from "./motion.js";
+import { observeOnce } from "./scrollEngine.js";
+import { createHubWheel } from "./hubWheel.js";
 
 const BUCKET_COLOR = {
   b2: "#E6F4F1",
@@ -38,16 +40,19 @@ export function initReachability(data) {
   if (activeCapitalIdx < 0) activeCapitalIdx = 0;
 
   let isoChart = null;
+  let hubWheel = null;
   let heatChart = null;
   let coverChart = null;
   let isoZoom = 1.18;
   let showAllDestinations = false;
+  let activeView = "isochrone";
 
   const quickListEl = document.getElementById("capitalQuickList");
   const selectEl = document.getElementById("capitalSelect");
   const viewSwitchBtns = [...document.querySelectorAll("#reachViewSwitch .pill")];
   const views = {
     isochrone: document.getElementById("viewIsochrone"),
+    wheel: document.getElementById("viewWheel"),
     matrix: document.getElementById("viewMatrix"),
     coverage: document.getElementById("viewCoverage"),
   };
@@ -341,10 +346,9 @@ export function initReachability(data) {
     });
   }
 
-  function renderOrigin(animateName = false) {
-    ensureIsoChart();
+  function updateOriginText(animateName = false) {
     const origin = index.summaries[activeCapitalIdx];
-    if (!origin) return;
+    if (!origin) return null;
 
     selectEl.value = String(activeCapitalIdx);
     quickListEl.querySelectorAll(".hub-btn").forEach((btn) => {
@@ -405,6 +409,14 @@ export function initReachability(data) {
     listEl.querySelectorAll("li[data-idx]").forEach((li) => {
       li.addEventListener("click", () => setOrigin(Number(li.dataset.idx)));
     });
+
+    return origin;
+  }
+
+  function renderOrigin(animateName = false) {
+    ensureIsoChart();
+    const origin = updateOriginText(animateName);
+    if (!origin) return;
 
     const farArcs = [];
     const fastArcs = [];
@@ -492,13 +504,27 @@ export function initReachability(data) {
     });
   }
 
+  function ensureHubWheel() {
+    if (!hubWheel) {
+      hubWheel = createHubWheel(data, index, (idx) => setOrigin(idx));
+    }
+    hubWheel?.setOrigin(activeCapitalIdx, true);
+  }
+
   function setOrigin(idx) {
     if (idx < 0 || idx >= index.labels.length) return;
     activeCapitalIdx = idx;
-    renderOrigin(true);
+    if (activeView === "wheel") {
+      updateOriginText(false);
+      ensureHubWheel();
+    } else {
+      renderOrigin(true);
+      hubWheel?.setOrigin(activeCapitalIdx, true);
+    }
   }
 
   function switchView(viewKey) {
+    activeView = viewKey;
     viewSwitchBtns.forEach((btn) => {
       const on = btn.dataset.view === viewKey;
       btn.classList.toggle("active", on);
@@ -506,12 +532,15 @@ export function initReachability(data) {
     });
 
     Object.entries(views).forEach(([k, el]) => {
-      el.hidden = k !== viewKey;
+      if (el) el.hidden = k !== viewKey;
     });
 
     if (viewKey === "isochrone") {
       renderOrigin(false);
       setTimeout(() => isoChart?.resize(), 20);
+    } else if (viewKey === "wheel") {
+      ensureHubWheel();
+      setTimeout(() => hubWheel?.resize(), 20);
     } else if (viewKey === "matrix") {
       ensureHeatChart();
       setTimeout(() => heatChart?.resize(), 20);
@@ -524,13 +553,17 @@ export function initReachability(data) {
   quickListEl.querySelectorAll(".hub-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       setOrigin(Number(btn.dataset.idx));
-      switchView("isochrone");
+      if (activeView !== "isochrone" && activeView !== "wheel") {
+        switchView("isochrone");
+      }
     });
   });
 
   selectEl.addEventListener("change", () => {
     setOrigin(Number(selectEl.value));
-    switchView("isochrone");
+    if (activeView !== "isochrone" && activeView !== "wheel") {
+      switchView("isochrone");
+    }
   });
 
   viewSwitchBtns.forEach((btn) => {
@@ -545,11 +578,16 @@ export function initReachability(data) {
     });
   }
 
-  renderOrigin(false);
+  // Populate sidebar KPIs immediately (zero "—" placeholders); trigger map growth when scrolled into view
+  updateOriginText(false);
+  observeOnce(document.getElementById("reachability") || views.isochrone, () => {
+    if (activeView === "isochrone") renderOrigin(false);
+  });
 
   return {
     resize: () => {
       isoChart?.resize();
+      hubWheel?.resize();
       heatChart?.resize();
       coverChart?.resize();
     },

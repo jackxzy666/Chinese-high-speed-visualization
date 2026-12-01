@@ -4,9 +4,9 @@
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
 status: IDLE
 owner: muamu925c
-started_at: 2026-11-28T17:15:00+08:00
-updated_at: 2026-11-28T17:42:00+08:00
-finished_at: 2026-11-28T17:42:00+08:00
+started_at: 2026-12-01T14:35:00+08:00
+updated_at: 2026-12-01T16:20:00+08:00
+finished_at: 2026-12-01T16:20:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -70,6 +70,29 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-12-01 16:20 (+08:00) · by muamu925c
+- **状态**：已完成全站固定滚动叙事重构、参考库视觉语法升级、视口生长动效体系以及 Act 9 新增可旋转「32 枢纽放射星轮」并推送 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要（方案 A + B + C + 32 枢纽旋转星轮）**：
+  1. **统一动效与帧率无关滚动驱动（`src/modules/scrollEngine.js`、`src/styles/layout.css`）**：
+     - 新建 `scrollEngine.js`，统一提供帧率无关指数阻尼 `damp`（解决 120Hz 高刷屏 2 倍速失真）、停顿平台期曲线 `plateauBeat`、非均匀叙事权重映射 `weightedScrollToIndex / indexToWeightedScroll` 与视口单次触发器 `observeOnce`；
+     - 五大固定视口行程由 `1,965vh` 精炼至 `1,430vh`（`#hero 150vh`、`#train 340vh`、`#evolution 430vh`、`#zhongyuan 260vh`、`#frontiers 250vh`），消除空滚疲劳。
+  2. **固定滚动叙事体验与性能重构（`hero.js`、`trainShowcase.js`、`commandMap.js`、`zhongyuanStory.js`、`frontiersStory.js`、`components.css`）**：
+     - `#zhongyuan` 与 `#frontiers` 左侧叙事面板改用 `.story-panel-stack` CSS Grid 交叉淡入过渡（告别 `hidden` 硬闪切），并补充矮屏 `max-height` 安全保护、离屏中国底图缓存及零重排 `transform: scaleX()` 压缩条；
+     - `#evolution` 采用 19 年非均匀叙事权重（加宽 2014–2020 关键成网与爆发期），增加滚动进度条、故事卡微滑入过渡及滚离视口后自动重挂防卡死机制。
+  3. **转译参考库视觉语法至暗色 OLED 轨道体系（`trainShowcase.js`、`bridgeVisual.js`、`frontiersStory.js`、`cadenceDiffusion.js`）**：
+     - Act 3 `#train` 新增 5 组预分配 SVG 3D→2D 实时投影发丝引线标注（`R02/R03` 语法，拆解展开后自动浮现，点击可聚焦部件）；
+     - 幕间 `#bridge` 新增滚动驱动 Canvas 2D 尺度跃迁画布（`209m` 8 节车影 → `×4,806` 组微光点阵 → `48,000 km` 1.2× 赤道轨道弧，`R03/R08` 语法）；
+     - Act 6 `#frontiers` Beat 1 新增 284 城微光点阵（东 238 城冰薄荷 / 西 46 城琥珀，`R08` 语法），Act 5A/6 增加巨字 KPI 锚点（`R07/R12` 语法）；
+     - Act 8 `#cadence` 升级 12 月节律罗盘为 `R02` 双环轨道星盘（中心孔洞 `52.4% / DEC · 187 条`）。
+  4. **新增 Act 9 可交互旋转「32 枢纽放射星轮」（`src/modules/hubWheel.js`、`reachability.js`、`index.html`、`components.css`）**：
+     - 复刻 SCMP 放射弧形信息图结构，将全国 32 座省会枢纽按五大地理板块（华北东北 / 华东沿海 / 华中中原 / 华南西南 / 西北陆桥）以严格外→内同心环排布：外弧括号 → 枢纽圆徽 → 永远正向不倒立的内延城市名 → `c4` 与 `st` 双环放射柱 → 内环刻度带 → 内芯 `≤4h` 黄金/霜白/薄荷二次贝塞尔连线弦；
+     - 支持鼠标/触控拖拽旋转、`−24° / +24°` 步进、自动缓旋、点击锁焦并旋转归位，与 `#capitalQuickList` 及 `#capitalSelect` 双向联动。
+  5. **全站非 Sticky 图表「所见即生长」与乱码节制（`cadenceDiffusion.js`、`engineeringLab.js`、`reachability.js`、`analytics.js`、`motion.js`）**：
+     - 全站静态 ECharts 图表接入 `observeOnce` 首次进视口触发动画（右侧 KPI 仍即时填充无 `"—"`）；收敛 `scrambleText` 至 `440ms` 且仅作用于主章节角标；全站静态资源升级为 `?v=20261201a`。
+- **验证情况**：
+  - 首轮真浏览器 `1440×900` 验收确认 HTTP 200、`scrollHeight ≈ 22,124px`、`0` 横向溢出、`46/46` 资源 `200 OK`、`0` 控制台错误、`#bridge` 尺度点阵画布一次通过，并定位修复了 `#train` `SYS-03` 引线靠左遮挡问题；
+  - 全部 ES Modules 通过 `node --check` 静态校验，`scrollEngine.js` 数学不变量、`hubWheel.js` 32 枢纽全覆盖与桌面/移动端零重叠半径校验以及全部 DOM ID 完整性 100% 通过。
 
 ### 2026-11-28 17:42 (+08:00) · by muamu925c
 - **状态**：已完成原生「全国动车组实况运行图」全栈开发、真实快照单元测试与桌面/移动端真浏览器验收，锁已释放（`IDLE`）。

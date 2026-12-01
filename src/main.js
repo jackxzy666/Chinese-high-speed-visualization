@@ -3,6 +3,7 @@ import { initMotionSystem } from "./modules/motion.js";
 import { initHero } from "./modules/hero.js";
 import { initManifestoScene, initConstellationScene } from "./modules/scenes.js";
 import { initTrainShowcase } from "./modules/trainShowcase.js";
+import { initBridgeVisual } from "./modules/bridgeVisual.js";
 import { initCommandMap } from "./modules/commandMap.js";
 import { initZhongyuanStory } from "./modules/zhongyuanStory.js";
 import { initLivingCircle } from "./modules/livingCircle.js";
@@ -35,6 +36,7 @@ async function bootstrap() {
   // Interactive WebGL, Scrollytelling Canvases, ECharts & Table controllers
   const controllers = [
     trainCtrl,
+    initBridgeVisual(),
     initCommandMap(data),
     initZhongyuanStory(data, china),
     initLivingCircle(data, china),

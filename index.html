@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <title>CHINA HSR // 中国高速铁路网络时空演化与可达性分析</title>
-  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261128j">
-  <link rel="stylesheet" href="./src/styles/layout.css?v=20261128j">
-  <link rel="stylesheet" href="./src/styles/components.css?v=20261128j">
-  <link rel="stylesheet" href="./src/styles/running.css?v=20261128j">
+  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261201a">
+  <link rel="stylesheet" href="./src/styles/layout.css?v=20261201a">
+  <link rel="stylesheet" href="./src/styles/components.css?v=20261201a">
+  <link rel="stylesheet" href="./src/styles/running.css?v=20261201a">
   <script type="importmap">
     {
       "imports": {
@@ -223,6 +223,7 @@
       <div class="train-sticky">
         <div class="train-atmosphere" aria-hidden="true"></div>
         <canvas id="trainCanvas" class="train-canvas" aria-label="CR400AF 8 节编组动车组三维交互模型"></canvas>
+        <svg id="trainCalloutsSvg" class="train-callouts-svg" aria-hidden="true"></svg>
         <div class="train-loading mono" id="trainLoading">LOADING CR400AF CAD TELEMETRY…</div>
 
         <!-- Top-Left Title & Phase Steps -->
@@ -296,6 +297,9 @@
           <span class="line-mask"><span style="--ld:0">从一列标准动车组，</span></span>
           <span class="line-mask indent"><span style="--ld:1">到覆盖全国的立体高速轨网。</span></span>
         </h2>
+        <div class="bridge-canvas-wrap rv" style="--d:1">
+          <canvas id="bridgeCanvas" class="bridge-canvas" aria-label="从 209 米单列编组到 4,806 标准组与 48,000 公里路网的尺度跃迁图解"></canvas>
+        </div>
         <div class="bridge-beam" aria-hidden="true">
           <i class="bridge-beam-fill" id="bridgeBeamFill"></i>
         </div>
@@ -316,7 +320,7 @@
       </div>
     </section>
 
-    <!-- ================= ACT 4: 460vh 固定视口五幕拓扑相变指挥舱 ================= -->
+    <!-- ================= ACT 4: 430vh 固定视口 19 年非均匀权重演化指挥舱 ================= -->
     <section class="act-command" id="evolution" data-sec="evolution">
       <div class="command-stage" id="commandDeck">
         <div class="command-grid-bg" aria-hidden="true"></div>
@@ -425,6 +429,9 @@
             <button type="button" class="evo-beat-btn" data-evo-beat="3">爆发</button>
             <button type="button" class="evo-beat-btn" data-evo-beat="4">定格</button>
           </div>
+          <div class="evo-progress-track" aria-hidden="true">
+            <i id="evoScrollProgress"></i>
+          </div>
         </aside>
 
         <!-- Bottom-Left Legend Floating Strip + Explicit Map Zoom Controls (No Wheel Hijacking) -->
@@ -465,7 +472,7 @@
       </div>
     </section>
 
-    <!-- ================= ACT 5A: 380vh 固定视口时空折叠与中原「中」枢叙事 ================= -->
+    <!-- ================= ACT 5A: 260vh 固定视口时空折叠与中原「中」枢叙事 ================= -->
     <section class="act-zhongyuan" id="zhongyuan" data-sec="zhongyuan" aria-label="时空折叠与郑州中原米字枢纽">
       <div class="zy-sticky">
         <canvas id="zhongyuanCanvas" class="zy-canvas" aria-label="中原郑州米字型高铁放射走廊与全国时空压缩态势"></canvas>
@@ -482,55 +489,64 @@
               </div>
             </div>
 
-            <!-- Beat 0: Time-Space Folding -->
-            <div class="zy-panel active" data-zy-panel="0">
-              <h2>速度重绘地理尺度</h2>
-              <p class="zy-lead">全国 12 对核心城市平均旅行时间压缩 <b class="amber">−59%</b>，秦岭与西南山地走廊率先突破八成降幅。</p>
-              <div class="zy-cbar-list" id="zyCompressBars"></div>
-            </div>
-
-            <!-- Beat 1: Zhengzhou Central Plains "中 / 米" Hub -->
-            <div class="zy-panel" data-zy-panel="1" hidden>
-              <div class="zy-hub-badge mono">CENTRAL PLAINS // 34.75°N · 113.62°E</div>
-              <h2>居中而辐：郑州「米」字枢纽</h2>
-              <p class="zy-lead">京广南北与徐兰东西在中原交汇成「中」，叠加郑太、郑济、郑渝、郑阜合八向放射成「米」。因铁路而兴的郑州，以 4 小时直达 <b class="amber">15 座省会</b>、8 小时通达 <b class="mint">28 座省会</b> 位居全国枢纽首位。</p>
-              <div class="zy-hub-kpis">
-                <div><span class="k">4 小时覆盖</span><span class="v num amber">15 <small>省会 · #1</small></span></div>
-                <div><span class="k">8 小时覆盖</span><span class="v num mint">28 <small>省会 · #1</small></span></div>
-                <div><span class="k">放射干线</span><span class="v num">8 <small>向走廊</small></span></div>
+            <div class="story-panel-stack">
+              <!-- Beat 0: Time-Space Folding -->
+              <div class="zy-panel active" data-zy-panel="0" aria-hidden="false">
+                <h2>速度重绘地理尺度</h2>
+                <div class="story-hero-stat">
+                  <span class="hero-num num amber">−59%</span>
+                  <span class="hero-desc">12 对核心城市平均耗时压缩，秦岭与西南山地率先突破八成降幅。</span>
+                </div>
+                <div class="zy-cbar-list" id="zyCompressBars"></div>
               </div>
-              <div class="zy-hbar-list" id="zyHubBars"></div>
-            </div>
 
-            <!-- Beat 2: Western & National Regional Balance -->
-            <div class="zy-panel" data-zy-panel="2" hidden>
-              <h2>跨越山河 · 区域均衡覆盖</h2>
-              <p class="zy-lead">高速轨网跨过胡焕庸线向西部纵深延伸，西南喀斯特与西北陆桥通道重塑省际可达格局。</p>
-              <div class="zy-west-grid">
-                <div class="zy-west-cell">
-                  <span class="mono k">GUANGXI / 广西</span>
-                  <span class="num v mint">100%</span>
-                  <span class="sub">14 / 14 市市通高铁</span>
+              <!-- Beat 1: Zhengzhou Central Plains "中 / 米" Hub -->
+              <div class="zy-panel" data-zy-panel="1" aria-hidden="true">
+                <div class="zy-hub-badge mono">CENTRAL PLAINS // 34.75°N · 113.62°E</div>
+                <h2>居中而辐：郑州「米」字枢纽</h2>
+                <p class="zy-lead">京广南北与徐兰东西在中原交汇成「中」，叠加郑太、郑济、郑渝、郑阜合八向放射成「米」。因铁路而兴的郑州，以 4 小时直达 <b class="amber">15 座省会</b>、8 小时通达 <b class="mint">28 座省会</b> 位居全国枢纽首位。</p>
+                <div class="zy-hub-kpis">
+                  <div><span class="k">4 小时覆盖</span><span class="v num amber">15 <small>省会 · #1</small></span></div>
+                  <div><span class="k">8 小时覆盖</span><span class="v num mint">28 <small>省会 · #1</small></span></div>
+                  <div><span class="k">放射干线</span><span class="v num">8 <small>向走廊</small></span></div>
                 </div>
-                <div class="zy-west-cell">
-                  <span class="mono k">GUIZHOU / 贵州</span>
-                  <span class="num v mint">100%</span>
-                  <span class="sub">9 / 9 市市通高铁</span>
-                </div>
-                <div class="zy-west-cell">
-                  <span class="mono k">XI'AN — CHENGDU</span>
-                  <span class="num v amber">−81.2%</span>
-                  <span class="sub">西成高铁 16h → 3h</span>
-                </div>
-                <div class="zy-west-cell">
-                  <span class="mono k">LANZHOU — URUMQI</span>
-                  <span class="num v frost">1,776 <small>km</small></span>
-                  <span class="sub">亚欧大陆桥高速西延</span>
-                </div>
+                <div class="zy-hbar-list" id="zyHubBars"></div>
               </div>
-              <a href="#livingCircle" class="zy-next-link mono">进入 07:00 四小时生活圈实时推演 →</a>
+
+              <!-- Beat 2: Western & National Regional Balance -->
+              <div class="zy-panel" data-zy-panel="2" aria-hidden="true">
+                <h2>跨越山河 · 区域均衡覆盖</h2>
+                <p class="zy-lead">高速轨网跨过胡焕庸线向西部纵深延伸，西南喀斯特与西北陆桥通道重塑省际可达格局。</p>
+                <div class="zy-west-grid">
+                  <div class="zy-west-cell">
+                    <span class="mono k">GUANGXI / 广西</span>
+                    <span class="num v mint">100%</span>
+                    <span class="sub">14 / 14 市市通高铁</span>
+                  </div>
+                  <div class="zy-west-cell">
+                    <span class="mono k">GUIZHOU / 贵州</span>
+                    <span class="num v mint">100%</span>
+                    <span class="sub">9 / 9 市市通高铁</span>
+                  </div>
+                  <div class="zy-west-cell">
+                    <span class="mono k">XI'AN — CHENGDU</span>
+                    <span class="num v amber">−81.2%</span>
+                    <span class="sub">西成高铁 16h → 3h</span>
+                  </div>
+                  <div class="zy-west-cell">
+                    <span class="mono k">LANZHOU — URUMQI</span>
+                    <span class="num v frost">1,776 <small>km</small></span>
+                    <span class="sub">亚欧大陆桥高速西延</span>
+                  </div>
+                </div>
+                <a href="#livingCircle" class="zy-next-link mono">进入 07:00 四小时生活圈实时推演 →</a>
+              </div>
             </div>
 
+            <div class="sticky-cue-row mono">
+              <span id="zyCueLabel">01 / 03 · 向下滚动推近中原枢纽 ↓</span>
+              <a href="#livingCircle">跳过至生活圈 →</a>
+            </div>
             <div class="zy-progress-track" aria-hidden="true">
               <i id="zyProgressFill"></i>
             </div>
@@ -589,7 +605,7 @@
       </div>
     </section>
 
-    <!-- ================= ACT 6: 360vh 固定视口跨越胡焕庸线与四极疆域 ================= -->
+    <!-- ================= ACT 6: 250vh 固定视口跨越胡焕庸线与四极疆域 ================= -->
     <section class="act-frontiers" id="frontiers" data-sec="frontiers" aria-label="跨越胡焕庸线与四极疆域">
       <div class="fr-sticky">
         <canvas id="frontiersCanvas" class="fr-canvas" aria-label="中国高铁四极极点与胡焕庸线突破态势"></canvas>
@@ -606,48 +622,64 @@
               </div>
             </div>
 
-            <!-- Beat 0: Geographic Extremes -->
-            <div class="zy-panel active" data-fr-panel="0">
-              <h2>跨越 29.5° 纬度与 49.1° 经度</h2>
-              <p class="zy-lead">从东北高寒林海到热带海南环岛，从新疆戈壁大风区到三江平原极东端，高速轨网勾勒出完整陆疆经纬。</p>
-              <div class="fr-ext-grid">
-                <div class="fr-ext-cell">
-                  <span class="mono k">NORTH / 最北</span>
-                  <span class="v">黑龙江伊春</span>
-                  <span class="mono sub">47.73°N · 2026</span>
+            <div class="story-panel-stack">
+              <!-- Beat 0: Geographic Extremes -->
+              <div class="zy-panel active" data-fr-panel="0" aria-hidden="false">
+                <h2>跨越 29.5° 纬度与 49.1° 经度</h2>
+                <p class="zy-lead">从东北高寒林海到热带海南环岛，从新疆戈壁大风区到三江平原极东端，高速轨网勾勒出完整陆疆经纬。</p>
+                <div class="fr-ext-grid">
+                  <div class="fr-ext-cell">
+                    <span class="mono k">NORTH / 最北</span>
+                    <span class="v">黑龙江伊春</span>
+                    <span class="mono sub">47.73°N · 2026</span>
+                  </div>
+                  <div class="fr-ext-cell">
+                    <span class="mono k">SOUTH / 最南</span>
+                    <span class="v">海南三亚</span>
+                    <span class="mono sub">18.25°N · 2010</span>
+                  </div>
+                  <div class="fr-ext-cell">
+                    <span class="mono k">WEST / 最西</span>
+                    <span class="v">新疆博尔塔拉</span>
+                    <span class="mono sub">82.07°E · 2013</span>
+                  </div>
+                  <div class="fr-ext-cell">
+                    <span class="mono k">EAST / 最东</span>
+                    <span class="v">黑龙江双鸭山</span>
+                    <span class="mono sub">131.15°E · 2021</span>
+                  </div>
                 </div>
-                <div class="fr-ext-cell">
-                  <span class="mono k">SOUTH / 最南</span>
-                  <span class="v">海南三亚</span>
-                  <span class="mono sub">18.25°N · 2010</span>
+              </div>
+
+              <!-- Beat 1: Hu Huanyong Line -->
+              <div class="zy-panel" data-fr-panel="1" aria-hidden="true">
+                <h2>历史性跨越胡焕庸线</h2>
+                <div class="story-hero-stat">
+                  <span class="hero-num num"><span class="mint">238</span><small style="font-size:0.55em;color:var(--ink-muted)"> / </small><span class="amber">46</span></span>
+                  <span class="hero-desc">黑河—腾冲线东 83.8% 稳定加密，线西从 0 城跃升至 46 城（16.2%）。</span>
                 </div>
-                <div class="fr-ext-cell">
-                  <span class="mono k">WEST / 最西</span>
-                  <span class="v">新疆博尔塔拉</span>
-                  <span class="mono sub">82.07°E · 2013</span>
+                <div class="fr-dot-matrix-wrap">
+                  <div class="fr-dot-legend mono">
+                    <span>284 城空间分布阵列（1 格 = 1 城）</span>
+                    <span><b class="mint">东 238</b> · <b class="amber">西 46</b></span>
+                  </div>
+                  <div class="fr-dot-matrix" id="frHuDotMatrix" aria-label="284 座通达城市按胡焕庸线东西分布点阵（东 238 城、西 46 城）"></div>
                 </div>
-                <div class="fr-ext-cell">
-                  <span class="mono k">EAST / 最东</span>
-                  <span class="v">黑龙江双鸭山</span>
-                  <span class="mono sub">131.15°E · 2021</span>
-                </div>
+                <div class="fr-hu-list" id="frHuTimeline"></div>
+              </div>
+
+              <!-- Beat 2: 12 Autonomous Prefectures -->
+              <div class="zy-panel" data-fr-panel="2" aria-hidden="true">
+                <h2>十二个少数民族自治州入网</h2>
+                <p class="zy-lead">2013—2025 年间，云贵、川西、湘鄂、延边与新疆共 <b class="mint">12 座自治州</b>先后迈入高铁时代，区域可达公平显著提升。</p>
+                <div class="fr-auto-grid" id="frAutoList"></div>
               </div>
             </div>
 
-            <!-- Beat 1: Hu Huanyong Line -->
-            <div class="zy-panel" data-fr-panel="1" hidden>
-              <h2>历史性跨越胡焕庸线</h2>
-              <p class="zy-lead">黑河—腾冲线以东已通达 <b class="mint">238 城（83.8%）</b>，线西从 2008 年的 0 城稳步推进至 <b class="amber">46 城（16.2%）</b>，打破传统人口与地理壁垒。</p>
-              <div class="fr-hu-list" id="frHuTimeline"></div>
+            <div class="sticky-cue-row mono">
+              <span id="frCueLabel">01 / 03 · 向下滚动绘出胡焕庸线 ↓</span>
+              <a href="#engineering">跳过至工程剖面 →</a>
             </div>
-
-            <!-- Beat 2: 12 Autonomous Prefectures -->
-            <div class="zy-panel" data-fr-panel="2" hidden>
-              <h2>十二个少数民族自治州入网</h2>
-              <p class="zy-lead">2013—2025 年间，云贵、川西、湘鄂、延边与新疆共 <b class="mint">12 座自治州</b>先后迈入高铁时代，区域可达公平显著提升。</p>
-              <div class="fr-auto-grid" id="frAutoList"></div>
-            </div>
-
             <div class="zy-progress-track" aria-hidden="true">
               <i id="frProgressFill"></i>
             </div>
@@ -768,6 +800,7 @@
           </div>
           <div class="pill-group" id="reachViewSwitch" role="tablist" aria-label="可达性视图切换">
             <button type="button" class="pill active" role="tab" aria-selected="true" data-view="isochrone">轨道等时圈</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-view="wheel">枢纽星轮</button>
             <button type="button" class="pill" role="tab" aria-selected="false" data-view="matrix">32×32 时间矩阵</button>
             <button type="button" class="pill" role="tab" aria-selected="false" data-view="coverage">省域双口径覆盖</button>
           </div>
@@ -837,7 +870,64 @@
           </div>
         </div>
 
-        <!-- Mode B: 32x32 Matrix -->
+        <!-- Mode B: Interactive Rotating 32-Hub Radial Star-Wheel -->
+        <div class="reach-panel" id="viewWheel" hidden>
+          <div class="wheel-grid">
+            <div class="glass-frame wheel-stage-frame">
+              <canvas id="cHubWheel" class="hub-wheel-canvas" aria-label="全国 32 座省会高铁枢纽可旋转放射星轮图"></canvas>
+              <div class="wheel-ctrl-bar" role="group" aria-label="枢纽星轮旋转控制">
+                <button type="button" id="btnWheelCCW" aria-label="逆时针旋转">↺ −24°</button>
+                <button type="button" id="btnWheelAuto" aria-pressed="false">自动缓旋</button>
+                <button type="button" id="btnWheelCW" aria-label="顺时针旋转">+24° ↻</button>
+                <button type="button" id="btnWheelReset" aria-label="定位当前枢纽">归位</button>
+              </div>
+              <div class="wheel-drag-hint mono">DRAG TO ROTATE · CLICK HUB TO LOCK</div>
+            </div>
+
+            <aside class="glass-frame wheel-sidebar spotlight">
+              <div class="iso-focus-head">
+                <div class="mono iso-tag">RADIAL HUB DOSSIER</div>
+                <div class="iso-city-name" id="wheelCityName">郑州市</div>
+                <div class="mono wheel-region-tag" id="wheelRegionTag">C // 华中中原板块 · 全国可达 #1</div>
+              </div>
+
+              <div class="iso-kpi-grid">
+                <div class="iso-kpi">
+                  <span class="k">4 小时直达</span>
+                  <span class="v num amber" id="wheelC4">—</span>
+                </div>
+                <div class="iso-kpi">
+                  <span class="k">高铁客运站</span>
+                  <span class="v num mint" id="wheelStations">—</span>
+                </div>
+                <div class="iso-kpi">
+                  <span class="k">首通年份</span>
+                  <span class="v num" id="wheelYear">—</span>
+                </div>
+                <div class="iso-kpi">
+                  <span class="k">全网均时</span>
+                  <span class="v num" id="wheelAvg">—</span>
+                </div>
+              </div>
+
+              <div class="wheel-ring-legend mono">
+                <div class="wl-title">星轮同心轨道编码</div>
+                <div><i style="background:#F4AE60"></i>外弧括号：五大地理板块分区</div>
+                <div><i style="background:#7AD8C5"></i>中环长条：4h 可达省会数（c4）</div>
+                <div><i style="background:#E6F2EF"></i>内环细条：高铁客运站数（st）</div>
+                <div><i style="background:linear-gradient(90deg,#E6F4F1,#7AD8C5)"></i>内芯弧弦：≤2h / 2–4h 直达连线</div>
+              </div>
+
+              <div class="iso-list-head">
+                <span>4 小时直达连线</span>
+                <span class="mono">HOURS</span>
+              </div>
+              <ul class="iso-dest-list wheel-dest-list" id="wheelLinksList"></ul>
+            </aside>
+          </div>
+        </div>
+
+        <!-- Mode C: 32x32 Matrix -->
         <div class="reach-panel" id="viewMatrix" hidden>
           <div class="glass-frame matrix-frame">
             <div class="matrix-topbar">
@@ -1273,7 +1363,7 @@
     </div>
   </dialog>
 
-  <script src="./public/vendor/echarts.min.js?v=20261128j"></script>
-  <script type="module" src="./src/main.js?v=20261128j"></script>
+  <script src="./public/vendor/echarts.min.js?v=20261201a"></script>
+  <script type="module" src="./src/main.js?v=20261201a"></script>
 </body>
 </html>

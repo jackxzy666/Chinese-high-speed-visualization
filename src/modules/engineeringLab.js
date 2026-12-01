@@ -7,6 +7,7 @@ import {
   FONT_SANS,
   THEME,
 } from "../data/loader.js";
+import { observeOnce } from "./scrollEngine.js";
 
 /**
  * Act 7: Extreme Terrain Engineering Profiles & Low-Carbon Comparison Lab
@@ -163,6 +164,7 @@ export function initEngineeringLab() {
   let scanT = 0.25;
   let inView = false;
   let rafId = 0;
+  let lastTs = performance.now();
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
@@ -343,95 +345,100 @@ export function initEngineeringLab() {
 
   // Right ECharts: 800 km Golden Radius — Door-to-Door Hours & Per-Passenger CO2 (g/pkm)
   const carbonChart = window.echarts.init(carbonEl);
-  carbonChart.setOption({
-    backgroundColor: "transparent",
-    color: ["#7AD8C5", "#F4AE60"],
-    textStyle: { fontFamily: FONT_SANS },
-    animationDuration: 720,
-    tooltip: {
-      ...DARK_TOOLTIP,
-      trigger: "axis",
-      axisPointer: { type: "shadow", shadowStyle: { color: "rgba(229,141,53,0.06)" } },
-      formatter: (ps) => {
-        const mode = ps[0].axisValue;
-        const hrs = ps[0].value;
-        const co2 = ps[1].value;
-        return (
-          `<b>${mode}（800 km 基准）</b><br>` +
-          `门到门总耗时 <b style="color:${THEME.mint}">${hrs} 小时</b><br>` +
-          `人均碳排放 <b style="color:${THEME.amberBright}">${co2} g CO₂ / 人·km</b>`
-        );
+  function renderCarbon() {
+    carbonChart.setOption({
+      backgroundColor: "transparent",
+      color: ["#7AD8C5", "#F4AE60"],
+      textStyle: { fontFamily: FONT_SANS },
+      animationDuration: 820,
+      animationEasing: "cubicOut",
+      animationDelay: (idx) => idx * 90,
+      tooltip: {
+        ...DARK_TOOLTIP,
+        trigger: "axis",
+        axisPointer: { type: "shadow", shadowStyle: { color: "rgba(229,141,53,0.06)" } },
+        formatter: (ps) => {
+          const mode = ps[0].axisValue;
+          const hrs = ps[0].value;
+          const co2 = ps[1].value;
+          return (
+            `<b>${mode}（800 km 基准）</b><br>` +
+            `门到门总耗时 <b style="color:${THEME.mint}">${hrs} 小时</b><br>` +
+            `人均碳排放 <b style="color:${THEME.amberBright}">${co2} g CO₂ / 人·km</b>`
+          );
+        },
       },
-    },
-    legend: {
-      left: 0,
-      top: 0,
-      itemWidth: 10,
-      itemHeight: 10,
-      itemGap: 16,
-      textStyle: { color: THEME.sub, fontSize: 11 },
-    },
-    grid: { left: 44, right: 48, top: 56, bottom: 28 },
-    xAxis: {
-      type: "category",
-      data: ["高速铁路", "民航客机", "公路自驾"],
-      axisLine: DARK_AXIS_LINE,
-      axisTick: { show: false },
-      axisLabel: { color: THEME.ink, fontSize: 11.5 },
-    },
-    yAxis: [
-      {
-        type: "value",
-        name: "小时",
-        nameGap: 12,
-        nameTextStyle: { color: THEME.muted, fontSize: 10, fontFamily: FONT_MONO },
-        max: 10,
-        axisLine: { show: false },
+      legend: {
+        left: 0,
+        top: 0,
+        itemWidth: 10,
+        itemHeight: 10,
+        itemGap: 16,
+        textStyle: { color: THEME.sub, fontSize: 11 },
+      },
+      grid: { left: 44, right: 48, top: 56, bottom: 28 },
+      xAxis: {
+        type: "category",
+        data: ["高速铁路", "民航客机", "公路自驾"],
+        axisLine: DARK_AXIS_LINE,
         axisTick: { show: false },
-        axisLabel: DARK_AXIS_LABEL,
-        splitLine: DARK_SPLIT_LINE,
+        axisLabel: { color: THEME.ink, fontSize: 11.5 },
       },
-      {
-        type: "value",
-        name: "g/人km",
-        nameGap: 12,
-        nameTextStyle: { color: THEME.muted, fontSize: 10, fontFamily: FONT_MONO },
-        max: 140,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: DARK_AXIS_LABEL,
-        splitLine: { show: false },
-      },
-    ],
-    series: [
-      {
-        name: "门到门耗时（h）",
-        type: "bar",
-        barWidth: 22,
-        barGap: "28%",
-        itemStyle: { color: THEME.mint, borderRadius: [3, 3, 0, 0] },
-        data: [
-          { value: 3.2, itemStyle: { color: THEME.mint } },
-          { value: 4.1, itemStyle: { color: "rgba(122, 216, 197, 0.45)" } },
-          { value: 8.5, itemStyle: { color: "rgba(122, 216, 197, 0.25)" } },
-        ],
-        label: { show: true, position: "top", formatter: "{c}h", color: THEME.frost, fontSize: 10.5, fontFamily: FONT_MONO },
-      },
-      {
-        name: "碳排放（g CO₂/人km）",
-        type: "bar",
-        yAxisIndex: 1,
-        barWidth: 22,
-        itemStyle: { color: THEME.amberBright, borderRadius: [3, 3, 0, 0] },
-        data: [
-          { value: 18, itemStyle: { color: "rgba(244, 174, 96, 0.42)" } },
-          { value: 115, itemStyle: { color: THEME.amberBright } },
-          { value: 78, itemStyle: { color: "#C8773A" } },
-        ],
-        label: { show: true, position: "top", formatter: "{c}g", color: THEME.amberBright, fontSize: 10.5, fontFamily: FONT_MONO },
-      },
-    ],
-  });
+      yAxis: [
+        {
+          type: "value",
+          name: "小时",
+          nameGap: 12,
+          nameTextStyle: { color: THEME.muted, fontSize: 10, fontFamily: FONT_MONO },
+          max: 10,
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: DARK_AXIS_LABEL,
+          splitLine: DARK_SPLIT_LINE,
+        },
+        {
+          type: "value",
+          name: "g/人km",
+          nameGap: 12,
+          nameTextStyle: { color: THEME.muted, fontSize: 10, fontFamily: FONT_MONO },
+          max: 140,
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: DARK_AXIS_LABEL,
+          splitLine: { show: false },
+        },
+      ],
+      series: [
+        {
+          name: "门到门耗时（h）",
+          type: "bar",
+          barWidth: 22,
+          barGap: "28%",
+          itemStyle: { color: THEME.mint, borderRadius: [3, 3, 0, 0] },
+          data: [
+            { value: 3.2, itemStyle: { color: THEME.mint } },
+            { value: 4.1, itemStyle: { color: "rgba(122, 216, 197, 0.45)" } },
+            { value: 8.5, itemStyle: { color: "rgba(122, 216, 197, 0.25)" } },
+          ],
+          label: { show: true, position: "top", formatter: "{c}h", color: THEME.frost, fontSize: 10.5, fontFamily: FONT_MONO },
+        },
+        {
+          name: "碳排放（g CO₂/人km）",
+          type: "bar",
+          yAxisIndex: 1,
+          barWidth: 22,
+          itemStyle: { color: THEME.amberBright, borderRadius: [3, 3, 0, 0] },
+          data: [
+            { value: 18, itemStyle: { color: "rgba(244, 174, 96, 0.42)" } },
+            { value: 115, itemStyle: { color: THEME.amberBright } },
+            { value: 78, itemStyle: { color: "#C8773A" } },
+          ],
+          label: { show: true, position: "top", formatter: "{c}g", color: THEME.amberBright, fontSize: 10.5, fontFamily: FONT_MONO },
+        },
+      ],
+    });
+  }
+  observeOnce(carbonEl, renderCarbon);
 
   tabBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -449,14 +456,16 @@ export function initEngineeringLab() {
     });
   });
 
-  function tick() {
+  function tick(now) {
     if (!inView) {
       rafId = 0;
       return;
     }
     rafId = requestAnimationFrame(tick);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
     if (!reducedMotion) {
-      scanT = (scanT + 0.0022) % 1;
+      scanT = (scanT + dt * 0.13) % 1;
       drawProfile();
     }
   }
@@ -465,6 +474,7 @@ export function initEngineeringLab() {
     (entries) => {
       inView = entries[0].isIntersecting;
       if (inView && !reducedMotion && !rafId) {
+        lastTs = performance.now();
         rafId = requestAnimationFrame(tick);
       }
     },

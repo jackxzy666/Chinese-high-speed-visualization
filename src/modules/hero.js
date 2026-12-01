@@ -3,6 +3,7 @@ import {
   HERO_HUBS,
   HERO_MACRO_CORRIDORS,
 } from "../data/corridors.js";
+import { damp } from "./scrollEngine.js";
 
 const DEG = Math.PI / 180;
 
@@ -173,6 +174,7 @@ export function initHero(data, chinaGeo) {
   let cy = 0;
   let radius = 480;
   let rafId = null;
+  let lastTs = performance.now();
   let visible = true;
 
   const heroSection = document.getElementById("hero");
@@ -581,22 +583,23 @@ export function initHero(data, chinaGeo) {
     ];
   }
 
-  function draw(advance) {
+  function draw(advance, dt = 0.016) {
+    const dt60 = Math.min(0.05, Math.max(0.001, dt)) * 60;
     if (advance && !reducedMotion) {
-      curLon += (tgtLon - curLon) * 0.055;
-      curLat += (tgtLat - curLat) * 0.055;
-      heroScrollCurrent += (heroScrollP - heroScrollCurrent) * 0.10;
-      pulsePhase += 0.02;
+      curLon = damp(curLon, tgtLon, 3.8, dt);
+      curLat = damp(curLat, tgtLat, 3.8, dt);
+      heroScrollCurrent = damp(heroScrollCurrent, heroScrollP, 6.8, dt);
+      pulsePhase += dt * 1.25;
       for (const ring of orbitalRings) {
-        ring.phase = (ring.phase + ring.speed + Math.PI * 2) % (Math.PI * 2);
+        ring.phase = (ring.phase + ring.speed * dt60 + Math.PI * 2) % (Math.PI * 2);
       }
     }
 
     // Sticky Scroll Zoom-In: dives smoothly into China while dispersing twin orbital rings
-    const zoom = 1 + heroScrollCurrent * 0.32;
-    const ringSpread = 1 + heroScrollCurrent * 0.36;
-    const ringAlphaMul = Math.max(0, 1 - heroScrollCurrent * 1.45);
-    const globeAlpha = Math.max(0.24, 1 - Math.max(0, heroScrollCurrent - 0.65) * 2.1);
+    const zoom = 1 + heroScrollCurrent * 0.38;
+    const ringSpread = 1 + heroScrollCurrent * 0.42;
+    const ringAlphaMul = Math.max(0, 1 - heroScrollCurrent * 1.55);
+    const globeAlpha = Math.max(0.18, 1 - Math.max(0, heroScrollCurrent - 0.58) * 2.0);
 
     if (!reducedMotion && heroMonument) {
       const mOp = Math.max(0, 1 - heroScrollCurrent * 1.35);
@@ -645,7 +648,7 @@ export function initHero(data, chinaGeo) {
 
       for (const pk of packets) {
         if (advance) {
-          pk.t += pk.speed * pk.dir;
+          pk.t += pk.speed * pk.dir * dt60;
           if (pk.t > 1) {
             pk.t = 1;
             pk.dir = -1;
@@ -721,9 +724,11 @@ export function initHero(data, chinaGeo) {
     });
   }
 
-  function loop() {
+  function loop(now) {
     if (!visible) return;
-    draw(true);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
+    draw(true, dt);
     rafId = requestAnimationFrame(loop);
   }
 
@@ -731,6 +736,7 @@ export function initHero(data, chinaGeo) {
     (entries) => {
       visible = entries[0].isIntersecting;
       if (visible && !reducedMotion && !rafId) {
+        lastTs = performance.now();
         rafId = requestAnimationFrame(loop);
       } else if (!visible && rafId) {
         cancelAnimationFrame(rafId);

@@ -8,6 +8,7 @@ import {
   THEME,
   fmtNum,
 } from "../data/loader.js";
+import { observeOnce } from "./scrollEngine.js";
 
 function formatHours(v) {
   const n = Math.round(v * 10) / 10;
@@ -34,6 +35,7 @@ export function initAnalytics(data) {
   // 1. Unified Tabbed Macro Chart (Trend / New Peaks / Section Types)
   const cMacro = window.echarts.init(document.getElementById("cMacro"));
   const macroUnitEl = document.getElementById("macroUnit");
+  let activeMacroMode = "trend";
 
   const avgNew = A.reduce((s, d) => s + d.new, 0) / A.length;
   const sortedNew = A.map((d) => d.new).sort((a, b) => b - a);
@@ -247,11 +249,11 @@ export function initAnalytics(data) {
         b.classList.toggle("active", on);
         b.setAttribute("aria-selected", String(on));
       });
-      renderMacro(btn.dataset.macro);
+      activeMacroMode = btn.dataset.macro;
+      triggerAnalytics();
+      renderMacro(activeMacroMode);
     });
   });
-
-  renderMacro("trend");
 
   // 2. 12 City Pairs Time Compression Dumbbell (Sortable)
   const cPair = window.echarts.init(document.getElementById("cPair"));
@@ -393,16 +395,16 @@ export function initAnalytics(data) {
         b.classList.toggle("active", b === btn)
       );
       pairSortKey = btn.dataset.sort;
+      triggerAnalytics();
       renderPairChart();
     });
   });
 
-  renderPairChart();
-
   // 3. EMU Fleet vs Passenger Volume
   const flowRows = A.filter((d) => d.y >= 2015 && d.emu);
   const cFlow = window.echarts.init(document.getElementById("cFlow"));
-  cFlow.setOption({
+  function renderFlowChart() {
+    cFlow.setOption({
     backgroundColor: "transparent",
     textStyle: { fontFamily: FONT_SANS },
     animationDuration: 780,
@@ -496,6 +498,21 @@ export function initAnalytics(data) {
       },
     ],
   });
+  }
+
+  let analyticsRendered = false;
+  function renderAllAnalytics() {
+    if (analyticsRendered) return;
+    analyticsRendered = true;
+    renderMacro(activeMacroMode);
+    renderPairChart();
+    renderFlowChart();
+  }
+
+  const triggerAnalytics = observeOnce(
+    document.getElementById("analytics") || document.getElementById("cMacro"),
+    renderAllAnalytics
+  );
 
   return {
     resize: () => {

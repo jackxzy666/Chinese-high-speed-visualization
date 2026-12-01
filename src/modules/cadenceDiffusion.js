@@ -7,6 +7,7 @@ import {
   FONT_SANS,
   THEME,
 } from "../data/loader.js";
+import { observeOnce } from "./scrollEngine.js";
 
 /**
  * Act 8: Engineering Cadence & Urban Diffusion Dynamics (100% live from hsr-data.json)
@@ -53,56 +54,93 @@ export function initCadenceDiffusion(data) {
     decShareEl.textContent = `${decCount} 条（${((decCount / totalWithMonth) * 100).toFixed(1)}%）`;
   }
 
-  // Chart A: 12-Month Polar Pulse Radar
+  // Chart A: R02-inspired Dual-Ring Orbital Cadence Astrolabe
   const polarChart = window.echarts.init(polarEl);
-  polarChart.setOption({
-    backgroundColor: "transparent",
-    textStyle: { fontFamily: FONT_SANS },
-    animationDuration: 760,
-    tooltip: {
-      ...DARK_TOOLTIP,
-      formatter: (p) =>
-        `<b>${p.name} 开通区段</b><br>累计投运 <b style="color:${THEME.amberBright}">${p.value} 条</b>（占 ${((p.value / totalWithMonth) * 100).toFixed(1)}%）`,
-    },
-    polar: { radius: ["18%", "82%"] },
-    angleAxis: {
-      type: "category",
-      data: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
-      startAngle: 90,
-      axisLine: { lineStyle: { color: "rgba(226,240,236,0.12)" } },
-      axisTick: { show: false },
-      axisLabel: { color: THEME.sub, fontSize: 10.5, fontFamily: FONT_MONO },
-    },
-    radiusAxis: {
-      max: 200,
-      splitNumber: 4,
-      axisLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: { show: false },
-      splitLine: { lineStyle: { color: "rgba(226,240,236,0.08)", type: "dashed" } },
-    },
-    series: [
-      {
-        type: "bar",
-        coordinateSystem: "polar",
-        barWidth: "68%",
-        roundCap: true,
-        data: monthCounts.map((v, i) => ({
-          value: v,
-          itemStyle: {
-            color:
-              i === 11
-                ? "#F4AE60"
-                : i === 8 || i === 5
-                ? "#7AD8C5"
-                : "rgba(156, 198, 190, 0.36)",
-            shadowBlur: i === 11 ? 14 : 0,
-            shadowColor: i === 11 ? "rgba(229, 141, 53, 0.65)" : "transparent",
-          },
-        })),
+  const decSharePct = ((decCount / totalWithMonth) * 100).toFixed(1);
+  function renderPolar() {
+    const compact = polarEl.clientWidth < 360;
+    polarChart.setOption({
+      backgroundColor: "transparent",
+      textStyle: { fontFamily: FONT_SANS },
+      animationDuration: 860,
+      animationEasing: "cubicOut",
+      title: {
+        text: `${decSharePct}%`,
+        subtext: `DEC · ${decCount} 条`,
+        left: "center",
+        top: "middle",
+        itemGap: 3,
+        textStyle: {
+          fontFamily: '"Orbitron", "Space Grotesk", sans-serif',
+          fontSize: compact ? 16 : 20,
+          fontWeight: 700,
+          color: "#F4AE60",
+        },
+        subtextStyle: {
+          fontFamily: FONT_MONO,
+          fontSize: compact ? 8.5 : 9.5,
+          color: "#7AD8C5",
+          letterSpacing: 1,
+        },
       },
-    ],
-  });
+      tooltip: {
+        ...DARK_TOOLTIP,
+        formatter: (p) =>
+          `<b>${p.name} 开通区段</b><br>累计投运 <b style="color:${THEME.amberBright}">${p.value} 条</b>（占 ${((p.value / totalWithMonth) * 100).toFixed(1)}%）`,
+      },
+      polar: { radius: ["34%", "78%"] },
+      angleAxis: {
+        type: "category",
+        data: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+        startAngle: 90,
+        axisLine: { lineStyle: { color: "rgba(226,240,236,0.18)" } },
+        axisTick: { show: true, length: 5, lineStyle: { color: "rgba(226,240,236,0.24)" } },
+        splitLine: { show: true, lineStyle: { color: "rgba(226,240,236,0.05)" } },
+        axisLabel: { color: THEME.sub, fontSize: compact ? 9.5 : 10.5, fontFamily: FONT_MONO, margin: 10 },
+      },
+      radiusAxis: {
+        max: 200,
+        splitNumber: 4,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { show: false },
+        splitLine: { lineStyle: { color: "rgba(226,240,236,0.09)", type: "dashed" } },
+      },
+      series: [
+        {
+          type: "bar",
+          coordinateSystem: "polar",
+          barWidth: "66%",
+          roundCap: true,
+          data: monthCounts.map((v, i) => ({
+            value: v,
+            label:
+              i === 11
+                ? {
+                    show: true,
+                    position: "end",
+                    formatter: `${v}`,
+                    color: "#FFE3BD",
+                    fontSize: 10,
+                    fontFamily: FONT_MONO,
+                    fontWeight: 600,
+                  }
+                : { show: false },
+            itemStyle: {
+              color:
+                i === 11
+                  ? "#F4AE60"
+                  : i === 8 || i === 5
+                  ? "#7AD8C5"
+                  : "rgba(156, 198, 190, 0.36)",
+              shadowBlur: i === 11 ? 16 : 0,
+              shadowColor: i === 11 ? "rgba(229, 141, 53, 0.72)" : "transparent",
+            },
+          })),
+        },
+      ],
+    });
+  }
 
   // Chart B: 2008-2026 × 1-12 Month Matrix Heatmap
   const heatPoints = [];
@@ -116,57 +154,60 @@ export function initCadenceDiffusion(data) {
   }
 
   const heatChart = window.echarts.init(heatEl);
-  heatChart.setOption({
-    backgroundColor: "transparent",
-    textStyle: { fontFamily: FONT_SANS },
-    animation: false,
-    tooltip: {
-      ...DARK_TOOLTIP,
-      formatter: (p) => {
-        const y = years[p.value[0]];
-        const m = p.value[1] + 1;
-        const v = p.value[2];
-        return `<b>${y} 年 ${m} 月</b><br>新通区段 <b style="color:${v > 0 ? THEME.amberBright : THEME.muted}">${v} 条</b>`;
-      },
-    },
-    grid: { left: 42, right: 16, top: 14, bottom: 28 },
-    xAxis: {
-      type: "category",
-      data: years.map((y) => String(y).slice(2)),
-      axisLine: DARK_AXIS_LINE,
-      axisTick: { show: false },
-      axisLabel: { ...DARK_AXIS_LABEL, interval: 0 },
-    },
-    yAxis: {
-      type: "category",
-      data: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
-      axisLine: DARK_AXIS_LINE,
-      axisTick: { show: false },
-      axisLabel: { color: THEME.sub, fontSize: 10, fontFamily: FONT_MONO },
-    },
-    visualMap: {
-      show: false,
-      min: 0,
-      max: Math.min(14, maxYM),
-      inRange: {
-        color: ["#060A0C", "#13292C", "#2C6B67", "#7AD8C5", "#E58D35", "#FFE0AE"],
-      },
-    },
-    series: [
-      {
-        type: "heatmap",
-        data: heatPoints,
-        itemStyle: {
-          borderColor: "#000000",
-          borderWidth: 2,
-          borderRadius: 2,
-        },
-        emphasis: {
-          itemStyle: { borderColor: "#FFFFFF", borderWidth: 1.2 },
+  function renderHeat() {
+    heatChart.setOption({
+      backgroundColor: "transparent",
+      textStyle: { fontFamily: FONT_SANS },
+      animation: true,
+      animationDuration: 520,
+      tooltip: {
+        ...DARK_TOOLTIP,
+        formatter: (p) => {
+          const y = years[p.value[0]];
+          const m = p.value[1] + 1;
+          const v = p.value[2];
+          return `<b>${y} 年 ${m} 月</b><br>新通区段 <b style="color:${v > 0 ? THEME.amberBright : THEME.muted}">${v} 条</b>`;
         },
       },
-    ],
-  });
+      grid: { left: 42, right: 16, top: 14, bottom: 28 },
+      xAxis: {
+        type: "category",
+        data: years.map((y) => String(y).slice(2)),
+        axisLine: DARK_AXIS_LINE,
+        axisTick: { show: false },
+        axisLabel: { ...DARK_AXIS_LABEL, interval: 0 },
+      },
+      yAxis: {
+        type: "category",
+        data: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+        axisLine: DARK_AXIS_LINE,
+        axisTick: { show: false },
+        axisLabel: { color: THEME.sub, fontSize: 10, fontFamily: FONT_MONO },
+      },
+      visualMap: {
+        show: false,
+        min: 0,
+        max: Math.min(14, maxYM),
+        inRange: {
+          color: ["#060A0C", "#13292C", "#2C6B67", "#7AD8C5", "#E58D35", "#FFE0AE"],
+        },
+      },
+      series: [
+        {
+          type: "heatmap",
+          data: heatPoints,
+          itemStyle: {
+            borderColor: "#000000",
+            borderWidth: 2,
+            borderRadius: 2,
+          },
+          emphasis: {
+            itemStyle: { borderColor: "#FFFFFF", borderWidth: 1.2 },
+          },
+        },
+      ],
+    });
+  }
 
   // Chart C: 284-City Tier Diffusion Stacked Area (2008-2026)
   const cities = data.C || [];
@@ -194,88 +235,91 @@ export function initCadenceDiffusion(data) {
   }
 
   const diffChart = window.echarts.init(diffEl);
-  diffChart.setOption({
-    backgroundColor: "transparent",
-    color: ["#E6F2EF", "#7AD8C5", "#E58D35", "#FFE0AE"],
-    textStyle: { fontFamily: FONT_SANS },
-    animationDuration: 760,
-    tooltip: {
-      ...DARK_TOOLTIP,
-      trigger: "axis",
-      axisPointer: { type: "line", lineStyle: { color: "rgba(229,141,53,0.4)" } },
-    },
-    legend: {
-      right: 0,
-      top: 0,
-      itemWidth: 10,
-      itemHeight: 10,
-      itemGap: 12,
-      textStyle: { color: THEME.sub, fontSize: 10.5 },
-    },
-    grid: { left: 42, right: 16, top: 44, bottom: 26 },
-    xAxis: {
-      type: "category",
-      boundaryGap: false,
-      data: years.map(String),
-      axisLine: DARK_AXIS_LINE,
-      axisTick: { show: false },
-      axisLabel: { ...DARK_AXIS_LABEL, interval: 2 },
-    },
-    yAxis: {
-      type: "value",
-      max: 300,
-      axisLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: DARK_AXIS_LABEL,
-      splitLine: DARK_SPLIT_LINE,
-    },
-    series: [
-      {
-        name: "直辖/省会/单列市",
-        type: "line",
-        stack: "cities",
-        smooth: true,
-        symbol: "none",
-        itemStyle: { color: "#E6F2EF" },
-        lineStyle: { width: 1.5, color: "#E6F2EF" },
-        areaStyle: { color: "rgba(230, 242, 239, 0.24)" },
-        data: tierCore,
+  function renderDiff() {
+    diffChart.setOption({
+      backgroundColor: "transparent",
+      color: ["#E6F2EF", "#7AD8C5", "#E58D35", "#FFE0AE"],
+      textStyle: { fontFamily: FONT_SANS },
+      animationDuration: 840,
+      animationEasing: "cubicOut",
+      tooltip: {
+        ...DARK_TOOLTIP,
+        trigger: "axis",
+        axisPointer: { type: "line", lineStyle: { color: "rgba(229,141,53,0.4)" } },
       },
-      {
-        name: "东部地级市",
-        type: "line",
-        stack: "cities",
-        smooth: true,
-        symbol: "none",
-        itemStyle: { color: "#7AD8C5" },
-        lineStyle: { width: 1.5, color: "#7AD8C5" },
-        areaStyle: { color: "rgba(122, 216, 197, 0.28)" },
-        data: tierEastPref,
+      legend: {
+        right: 0,
+        top: 0,
+        itemWidth: 10,
+        itemHeight: 10,
+        itemGap: 12,
+        textStyle: { color: THEME.sub, fontSize: 10.5 },
       },
-      {
-        name: "中西部地级市",
-        type: "line",
-        stack: "cities",
-        smooth: true,
-        symbol: "none",
-        itemStyle: { color: "#E58D35" },
-        lineStyle: { width: 1.6, color: "#E58D35" },
-        areaStyle: { color: "rgba(229, 141, 53, 0.30)" },
-        data: tierWestPref,
+      grid: { left: 42, right: 16, top: 44, bottom: 26 },
+      xAxis: {
+        type: "category",
+        boundaryGap: false,
+        data: years.map(String),
+        axisLine: DARK_AXIS_LINE,
+        axisTick: { show: false },
+        axisLabel: { ...DARK_AXIS_LABEL, interval: 2 },
       },
-      {
-        name: "少数民族自治州",
-        type: "line",
-        stack: "cities",
-        smooth: true,
-        symbol: "none",
-        itemStyle: { color: "#FFE0AE" },
-        lineStyle: { width: 1.6, color: "#FFE0AE" },
-        areaStyle: { color: "rgba(255, 224, 174, 0.45)" },
-        data: tierAuto,
+      yAxis: {
+        type: "value",
+        max: 300,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: DARK_AXIS_LABEL,
+        splitLine: DARK_SPLIT_LINE,
       },
-    ],
-  });
+      series: [
+        {
+          name: "直辖/省会/单列市",
+          type: "line",
+          stack: "cities",
+          smooth: true,
+          symbol: "none",
+          itemStyle: { color: "#E6F2EF" },
+          lineStyle: { width: 1.5, color: "#E6F2EF" },
+          areaStyle: { color: "rgba(230, 242, 239, 0.24)" },
+          data: tierCore,
+        },
+        {
+          name: "东部地级市",
+          type: "line",
+          stack: "cities",
+          smooth: true,
+          symbol: "none",
+          itemStyle: { color: "#7AD8C5" },
+          lineStyle: { width: 1.5, color: "#7AD8C5" },
+          areaStyle: { color: "rgba(122, 216, 197, 0.28)" },
+          data: tierEastPref,
+        },
+        {
+          name: "中西部地级市",
+          type: "line",
+          stack: "cities",
+          smooth: true,
+          symbol: "none",
+          itemStyle: { color: "#E58D35" },
+          lineStyle: { width: 1.6, color: "#E58D35" },
+          areaStyle: { color: "rgba(229, 141, 53, 0.30)" },
+          data: tierWestPref,
+        },
+        {
+          name: "少数民族自治州",
+          type: "line",
+          stack: "cities",
+          smooth: true,
+          symbol: "none",
+          itemStyle: { color: "#FFE0AE" },
+          lineStyle: { width: 1.6, color: "#FFE0AE" },
+          areaStyle: { color: "rgba(255, 224, 174, 0.45)" },
+          data: tierAuto,
+        },
+      ],
+    });
+  }
 
   // Chart D: Switchable 435 Capital-Pair Distribution vs Multi-Station Super Hubs Top 10
   const bins = [0, 0, 0, 0, 0, 0];
@@ -393,6 +437,19 @@ export function initCadenceDiffusion(data) {
     }
   }
 
+  let activeDistMode = "pairs";
+  let chartsRendered = false;
+  function renderAllCharts() {
+    if (chartsRendered) return;
+    chartsRendered = true;
+    renderPolar();
+    renderHeat();
+    renderDiff();
+    renderDistMode(activeDistMode);
+  }
+
+  const triggerCadence = observeOnce(document.getElementById("cadence") || polarEl, renderAllCharts);
+
   document.querySelectorAll("#distHubSwitch .pill").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("#distHubSwitch .pill").forEach((b) => {
@@ -400,14 +457,15 @@ export function initCadenceDiffusion(data) {
         b.classList.toggle("active", on);
         b.setAttribute("aria-selected", String(on));
       });
-      renderDistMode(btn.dataset.dist);
+      activeDistMode = btn.dataset.dist;
+      triggerCadence();
+      renderDistMode(activeDistMode);
     });
   });
 
-  renderDistMode("pairs");
-
   return {
     resize: () => {
+      if (chartsRendered) renderPolar();
       polarChart.resize();
       heatChart.resize();
       diffChart.resize();

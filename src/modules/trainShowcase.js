@@ -291,6 +291,7 @@ export function initTrainShowcase() {
 
   const ui = {
     stage: section.querySelector(".train-sticky"),
+    calloutsSvg: document.getElementById("trainCalloutsSvg"),
     phaseTag: document.getElementById("trainPhaseTag"),
     phaseNote: document.getElementById("trainPhaseNote"),
     speedVal: document.getElementById("trainSpeedVal"),
@@ -664,15 +665,15 @@ export function initTrainShowcase() {
     let phaseKey = "arrive";
     let phaseLabel = "01 // 高速进站";
     let phaseNote = "350 KM/H 达速进站 · 流线车头气动减阻 −12%";
-    if (state.explodeManual === 1 || (state.explodeManual === null && p >= 0.78)) {
+    if (state.explodeManual === 1 || (state.explodeManual === null && p >= 0.80)) {
       phaseKey = "inspect";
       phaseLabel = "04 // 悬停测控";
-      phaseNote = "悬停实体部件读取参数 · 拖拽画布可自由环视";
+      phaseNote = "点击引线标签或悬停部件读取参数 · 拖拽可自由环视";
     } else if (state.explodeManual === null && p >= 0.50) {
       phaseKey = "explode";
       phaseLabel = "03 // 全系拆解";
       phaseNote = "7 大子系统分层展开 · 8 编组 4M4T / 10,140 KW";
-    } else if (state.explodeManual === null && p >= 0.28) {
+    } else if (state.explodeManual === null && p >= 0.26) {
       phaseKey = "reveal";
       phaseLabel = "02 // 车体透视";
       phaseNote = "车顶导流与受电弓开启 · 双冗余环控 ≤ 65 dB(A)";
@@ -887,7 +888,7 @@ export function initTrainShowcase() {
   ui.stepDots.forEach((el) => {
     el.addEventListener("click", () => {
       const step = el.dataset.trainStep;
-      const mapP = { arrive: 0.16, reveal: 0.40, explode: 0.66, inspect: 0.88 };
+      const mapP = { arrive: 0.14, reveal: 0.38, explode: 0.66, inspect: 0.90 };
       const targetP = mapP[step] ?? 0.2;
       const stickyH = ui.stage ? ui.stage.offsetHeight : window.innerHeight;
       const scrollable = Math.max(1, section.offsetHeight - stickyH);
@@ -897,6 +898,143 @@ export function initTrainShowcase() {
       window.scrollTo({ top, behavior: prefersReduced ? "auto" : "smooth" });
     });
   });
+
+  // Pre-allocated 3D->2D Hairline Callouts (R02/R03 editorial blueprint grammar, zero per-frame DOM churn)
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const CALLOUT_DEFS = [
+    { id: "panto", anchor: [-16.5, 3.6, 0], dx: 62, dy: -16, side: "right", code: "SYS-03", label: "AC 25kV 受电弓", w: 158 },
+    { id: "roof", anchor: [-3.2, 3.6, 0], dx: 82, dy: -46, side: "right", code: "SYS-02", label: "≤65dB 车顶空调", w: 156 },
+    { id: "seats_biz", anchor: [5.4, 2.1, 0.4], dx: 96, dy: -10, side: "right", code: "SYS-04", label: "180° 商务座舱", w: 150 },
+    { id: "bogie", anchor: [-6.8, 0.85, 0], dx: -96, dy: 42, side: "left", code: "SYS-06", label: "4M4T 高速转向架", w: 162 },
+    { id: "wheels", anchor: [6.4, 0.45, 0], dx: 68, dy: 34, side: "right", code: "SYS-07", label: "920mm 轴盘轮对", w: 162 },
+  ];
+  const calloutNodes = [];
+  const tmpProj = new THREE.Vector3();
+
+  if (ui.calloutsSvg) {
+    for (const def of CALLOUT_DEFS) {
+      const accent = SUBSYSTEMS[def.id]?.accent || "#7ad8c5";
+      const g = document.createElementNS(SVG_NS, "g");
+      g.setAttribute("class", "train-callout-group");
+
+      const poly = document.createElementNS(SVG_NS, "polyline");
+      poly.setAttribute("fill", "none");
+      poly.setAttribute("stroke", accent);
+      poly.setAttribute("stroke-opacity", "0.72");
+      poly.setAttribute("stroke-width", "0.85");
+      poly.setAttribute("stroke-dasharray", "3 2.5");
+
+      const ring = document.createElementNS(SVG_NS, "circle");
+      ring.setAttribute("r", "5.2");
+      ring.setAttribute("fill", "none");
+      ring.setAttribute("stroke", accent);
+      ring.setAttribute("stroke-opacity", "0.45");
+      ring.setAttribute("stroke-width", "0.85");
+
+      const dot = document.createElementNS(SVG_NS, "circle");
+      dot.setAttribute("r", "2.6");
+      dot.setAttribute("fill", accent);
+
+      const hit = document.createElementNS(SVG_NS, "g");
+      hit.setAttribute("class", "train-callout-hit");
+      hit.addEventListener("click", () => {
+        state.focusedPart = state.focusedPart === def.id ? null : def.id;
+        state.targetYaw = 0;
+        state.targetPitch = 0;
+        if (state.focusedPart) state.explodeManual = 1;
+        updatePartButtons();
+        applyHighlightAndCard(state.hoveredPart);
+      });
+
+      const rect = document.createElementNS(SVG_NS, "rect");
+      rect.setAttribute("class", "callout-pill-bg");
+      rect.setAttribute("width", String(def.w));
+      rect.setAttribute("height", "24");
+      rect.setAttribute("rx", "3");
+      rect.setAttribute("fill", "rgba(3, 6, 8, 0.84)");
+      rect.setAttribute("stroke", "rgba(226, 240, 236, 0.22)");
+      rect.setAttribute("stroke-width", "0.85");
+
+      const codeText = document.createElementNS(SVG_NS, "text");
+      codeText.setAttribute("fill", accent);
+      codeText.setAttribute("font-size", "9.5");
+      codeText.setAttribute("font-family", '"JetBrains Mono", monospace');
+      codeText.textContent = def.code;
+
+      const nameText = document.createElementNS(SVG_NS, "text");
+      nameText.setAttribute("fill", "#eef6f4");
+      nameText.setAttribute("font-size", "10.5");
+      nameText.setAttribute("font-family", '"Space Grotesk", "PingFang SC", sans-serif');
+      nameText.textContent = def.label;
+
+      hit.append(rect, codeText, nameText);
+      g.append(poly, ring, dot, hit);
+      ui.calloutsSvg.appendChild(g);
+      calloutNodes.push({ def, g, poly, ring, dot, rect, codeText, nameText });
+    }
+  }
+
+  function updateCallouts(overallExplode) {
+    if (!ui.calloutsSvg || !ui.stage) return;
+    const stageW = ui.stage.clientWidth || 0;
+    const stageH = ui.stage.clientHeight || 0;
+    const show =
+      stageW >= 960 &&
+      overallExplode >= 0.52 &&
+      !state.focusedPart &&
+      !state.isDragging;
+
+    const visAlpha = show ? smoothstep(0.52, 0.72, overallExplode) : 0;
+    ui.calloutsSvg.style.opacity = visAlpha.toFixed(3);
+    if (visAlpha <= 0.02) return;
+
+    camera.updateMatrixWorld();
+    const minX = 24;
+    const maxX = stageW - 24;
+    const minY = 128;
+    const maxY = stageH - 118;
+
+    for (const item of calloutNodes) {
+      const { def, g, poly, ring, dot, rect, codeText, nameText } = item;
+      const cfg = SUBSYSTEMS[def.id];
+      const driver = cfg.stage === 1 ? state.roofCurrent : cfg.stage === 2 ? state.fullCurrent : 0;
+      const localE = smoothstep(cfg.delay, 1.0, driver);
+      tmpProj.set(
+        def.anchor[0] + cfg.explode[0] * localE + trainRoot.position.x,
+        def.anchor[1] + cfg.explode[1] * localE,
+        def.anchor[2] + cfg.explode[2] * localE
+      );
+      tmpProj.project(camera);
+
+      if (tmpProj.z > 1) {
+        g.style.opacity = "0";
+        continue;
+      }
+
+      const sx = (tmpProj.x * 0.5 + 0.5) * stageW;
+      const sy = (-tmpProj.y * 0.5 + 0.5) * stageH;
+      const ex = clamp(sx + def.dx, minX + (def.side === "left" ? def.w : 0), maxX - (def.side === "right" ? def.w : 0));
+      const ey = clamp(sy + def.dy, minY, maxY);
+      const pillX = def.side === "left" ? ex - def.w : ex;
+      const pillY = ey - 12;
+      const kneeX = sx + (ex - sx) * 0.42;
+
+      dot.setAttribute("cx", sx.toFixed(1));
+      dot.setAttribute("cy", sy.toFixed(1));
+      ring.setAttribute("cx", sx.toFixed(1));
+      ring.setAttribute("cy", sy.toFixed(1));
+      poly.setAttribute("points", `${sx.toFixed(1)},${sy.toFixed(1)} ${kneeX.toFixed(1)},${ey.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`);
+      rect.setAttribute("x", pillX.toFixed(1));
+      rect.setAttribute("y", pillY.toFixed(1));
+      codeText.setAttribute("x", (pillX + 8).toFixed(1));
+      codeText.setAttribute("y", (pillY + 15.5).toFixed(1));
+      nameText.setAttribute("x", (pillX + 54).toFixed(1));
+      nameText.setAttribute("y", (pillY + 15.5).toFixed(1));
+
+      const dimOthers = Boolean(state.hoveredPart) && state.hoveredPart !== def.id;
+      g.style.opacity = dimOthers ? "0.2" : "1";
+    }
+  }
 
   let rafId = 0;
   let lastTime = performance.now();
@@ -931,20 +1069,20 @@ export function initTrainShowcase() {
     const p = state.scrollP;
     const damp = 1 - Math.exp(-dt * 6.2);
 
-    // Phase 1 (0..0.28): 8-car Arrival glide (350 km/h -> 0 km/h)
-    const arriveRaw = clamp(p / 0.28, 0, 1);
+    // Phase 1 (0..0.26): 8-car Arrival glide (350 km/h -> 0 km/h)
+    const arriveRaw = clamp(p / 0.26, 0, 1);
     const arrivalNorm = prefersReduced ? 1 : 1 - Math.pow(1 - arriveRaw, 3);
     const targetTrainX = -154 * (1 - arrivalNorm);
     state.trainXCurrent = lerp(state.trainXCurrent, targetTrainX, damp);
     trainRoot.position.x = state.trainXCurrent;
 
-    const simSpeed = p < 0.28 ? Math.round(350 * Math.pow(1 - arriveRaw, 1.45)) : 0;
+    const simSpeed = p < 0.26 ? Math.round(350 * Math.pow(1 - arriveRaw, 1.45)) : 0;
     if (ui.speedVal) ui.speedVal.textContent = String(simSpeed);
 
-    // Phase 2 (0.28..0.52): Roof & Pantograph open first -> Cabin Reveal!
-    // Phase 3 (0.50..0.78): Seats, Bogies & Wheelsets complete full layered disassembly!
-    const scrollRoof = prefersReduced ? 1 : easeInOutCubic(clamp((p - 0.28) / 0.26, 0, 1));
-    const scrollFull = prefersReduced ? 1 : easeInOutCubic(clamp((p - 0.48) / 0.30, 0, 1));
+    // Phase 2 (0.26..0.50): Roof & Pantograph open first -> Cabin Reveal!
+    // Phase 3 (0.50..0.80): Seats, Bogies & Wheelsets complete full layered disassembly!
+    const scrollRoof = prefersReduced ? 1 : easeInOutCubic(clamp((p - 0.26) / 0.24, 0, 1));
+    const scrollFull = prefersReduced ? 1 : easeInOutCubic(clamp((p - 0.48) / 0.32, 0, 1));
 
     const targetRoof = state.explodeManual !== null ? state.explodeManual : scrollRoof;
     const targetFull = state.explodeManual !== null ? state.explodeManual : scrollFull;
@@ -1000,10 +1138,10 @@ export function initTrainShowcase() {
       desiredCamPos.lerpVectors(arriveCamPos, revealCamPos, t1).lerp(explodeCamPos, t2);
       desiredCamTarget.lerpVectors(arriveCamTgt, revealCamTgt, t1).lerp(explodeCamTgt, t2);
 
-      // Phase 4 (0.78..1.0): Subtle orbital sweep for telemetry inspection
-      if (!prefersReduced && p > 0.78) {
-        const orbitT = (p - 0.78) / 0.22;
-        const sweepAngle = Math.sin(orbitT * Math.PI) * 0.24;
+      // Phase 4 (0.80..1.0): Sweeping orbital showcase for telemetry inspection
+      if (!prefersReduced && p > 0.80) {
+        const orbitT = (p - 0.80) / 0.20;
+        const sweepAngle = Math.sin(orbitT * Math.PI) * 0.36;
         const rel = desiredCamPos.clone().sub(desiredCamTarget);
         rel.applyAxisAngle(new THREE.Vector3(0, 1, 0), sweepAngle);
         desiredCamPos.copy(desiredCamTarget).add(rel);
@@ -1045,6 +1183,7 @@ export function initTrainShowcase() {
     }
 
     renderer.render(scene, camera);
+    updateCallouts(overallExplode);
   }
 
   resize();

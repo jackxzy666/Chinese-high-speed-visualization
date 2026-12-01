@@ -10,7 +10,15 @@
  *                     (西成 −81.2%, 贵广 −81.0%, 兰新 1,776 km, 广西/贵州 100% 市市通), handing directly into #reachability.
  */
 
+import { clamp, damp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js";
+
 const ZHENGZHOU = [113.62, 34.75];
+
+const ZY_CUES = [
+  "01 / 03 · 向下滚动推近中原枢纽 ↓",
+  "02 / 03 · 向下滚动查看西部突破 ↓",
+  "03 / 03 · 即将进入 07:00 四小时生活圈 ↓",
+];
 
 // Authentic 8-direction Zhengzhou "米" high-speed radial spokes (with real geographic waypoints)
 const ZHENGZHOU_RAYS = [
@@ -70,19 +78,6 @@ function extractRings(chinaGeo) {
   return out;
 }
 
-function clamp(v, lo, hi) {
-  return v < lo ? lo : v > hi ? hi : v;
-}
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-function smoothstep(a, b, x) {
-  const t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
 export function initZhongyuanStory(data, chinaGeo) {
   const section = document.getElementById("zhongyuan");
   const canvas = document.getElementById("zhongyuanCanvas");
@@ -92,6 +87,7 @@ export function initZhongyuanStory(data, chinaGeo) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const sticky = section.querySelector(".zy-sticky");
   const progressEl = document.getElementById("zyProgressFill");
+  const cueLabelEl = document.getElementById("zyCueLabel");
   const beatBtns = [...section.querySelectorAll("[data-zy-beat]")];
   const beatPanels = [...section.querySelectorAll("[data-zy-panel]")];
   const pairBarsHost = document.getElementById("zyCompressBars");
@@ -138,7 +134,7 @@ export function initZhongyuanStory(data, chinaGeo) {
           `</div>` +
           `<div class="zy-cbar-track">` +
           `<i class="zy-cbar-bef" style="width:${befPct.toFixed(1)}%"></i>` +
-          `<i class="zy-cbar-aft" style="width:${befPct.toFixed(1)}%"></i>` +
+          `<i class="zy-cbar-aft" style="transform:scaleX(${(befPct / 100).toFixed(4)})"></i>` +
           `</div>` +
           `</div>`
         );
@@ -163,7 +159,11 @@ export function initZhongyuanStory(data, chinaGeo) {
       .join("");
   }
 
-  const pairAftEls = [...section.querySelectorAll(".zy-cbar")];
+  const pairAftRows = [...section.querySelectorAll(".zy-cbar")].map((row) => ({
+    bef: Number(row.dataset.bef || 50),
+    aft: Number(row.dataset.aft || 20),
+    bar: row.querySelector(".zy-cbar-aft"),
+  }));
 
   let w = 0;
   let h = 0;
@@ -173,7 +173,18 @@ export function initZhongyuanStory(data, chinaGeo) {
   let activeBeat = -1;
   let inView = false;
   let rafId = 0;
+  let lastTs = performance.now();
   let pulsePhase = 0;
+
+  // Offscreen cache for static MNR China provinces + lat/lon grid during dwell plateaus
+  const baseCache = document.createElement("canvas");
+  const bctx = baseCache.getContext("2d");
+  let cacheLon = NaN;
+  let cacheLat = NaN;
+  let cacheZoom = NaN;
+  let cacheZZ = NaN;
+  let cacheW = 0;
+  let cacheH = 0;
 
   // Camera state (lon, lat, zoom)
   let camLon = 108.5;
@@ -189,7 +200,72 @@ export function initZhongyuanStory(data, chinaGeo) {
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    baseCache.width = canvas.width;
+    baseCache.height = canvas.height;
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cacheW = 0;
     drawFrame();
+  }
+
+  function renderBaseCache(zzWeight) {
+    if (
+      cacheW === w &&
+      cacheH === h &&
+      Math.abs(camLon - cacheLon) < 0.0005 &&
+      Math.abs(camLat - cacheLat) < 0.0005 &&
+      Math.abs(camZoom - cacheZoom) < 0.0005 &&
+      Math.abs(zzWeight - cacheZZ) < 0.005
+    ) {
+      return;
+    }
+    cacheW = w;
+    cacheH = h;
+    cacheLon = camLon;
+    cacheLat = camLat;
+    cacheZoom = camZoom;
+    cacheZZ = zzWeight;
+
+    bctx.clearRect(0, 0, w, h);
+    bctx.strokeStyle = "rgba(180, 218, 210, 0.045)";
+    bctx.lineWidth = 1;
+    for (let lon = 76; lon <= 136; lon += 6) {
+      const a = project(lon, 16);
+      const b = project(lon, 54);
+      bctx.beginPath();
+      bctx.moveTo(a[0], a[1]);
+      bctx.lineTo(b[0], b[1]);
+      bctx.stroke();
+    }
+    for (let lat = 18; lat <= 54; lat += 6) {
+      const a = project(74, lat);
+      const b = project(136, lat);
+      bctx.beginPath();
+      bctx.moveTo(a[0], a[1]);
+      bctx.lineTo(b[0], b[1]);
+      bctx.stroke();
+    }
+
+    for (const item of rings) {
+      if (item.ring.length < 6) continue;
+      bctx.beginPath();
+      for (let i = 0; i < item.ring.length; i++) {
+        const pt = project(item.ring[i][0], item.ring[i][1]);
+        if (i === 0) bctx.moveTo(pt[0], pt[1]);
+        else bctx.lineTo(pt[0], pt[1]);
+      }
+      bctx.closePath();
+      if (item.isHenan && zzWeight > 0.02) {
+        bctx.fillStyle = `rgba(229, 141, 53, ${(0.14 * zzWeight).toFixed(3)})`;
+        bctx.strokeStyle = `rgba(244, 174, 96, ${(0.58 * zzWeight).toFixed(3)})`;
+        bctx.lineWidth = 1.2;
+      } else {
+        bctx.fillStyle = "rgba(12, 22, 26, 0.62)";
+        bctx.strokeStyle = "rgba(154, 198, 190, 0.14)";
+        bctx.lineWidth = 0.7;
+      }
+      bctx.fill();
+      bctx.stroke();
+    }
   }
 
   function project(lon, lat) {
@@ -222,8 +298,9 @@ export function initZhongyuanStory(data, chinaGeo) {
     beatPanels.forEach((p) => {
       const match = Number(p.dataset.zyPanel) === beatIdx;
       p.classList.toggle("active", match);
-      p.hidden = !match;
+      p.setAttribute("aria-hidden", String(!match));
     });
+    if (cueLabelEl) cueLabelEl.textContent = ZY_CUES[beatIdx] || ZY_CUES[0];
   }
 
   function drawPolyline(pts, progressFrac = 1) {
@@ -253,28 +330,23 @@ export function initZhongyuanStory(data, chinaGeo) {
   }
 
   function drawFrame() {
+    if (!w || !h) return;
     ctx.clearRect(0, 0, w, h);
 
     const p = smoothP;
-    const beatIdx = p < 0.34 ? 0 : p < 0.72 ? 1 : 2;
+    const beatIdx = p < 0.32 ? 0 : p < 0.70 ? 1 : 2;
     setBeatUI(beatIdx);
 
-    // Beat 0: animate compression bars collapsing from bef -> aft as user scrolls 0.04..0.28
-    const compressT = reducedMotion ? 1 : smoothstep(0.03, 0.27, p);
-    for (const row of pairAftEls) {
-      const bef = Number(row.dataset.bef || 50);
-      const aft = Number(row.dataset.aft || 20);
-      const cur = lerp(bef, aft, compressT);
-      const bar = row.querySelector(".zy-cbar-aft");
-      if (bar) bar.style.width = `${cur.toFixed(1)}%`;
+    // Beat 0: zero-reflow GPU scaleX compression bars collapsing bef -> aft across 0.02..0.24
+    const compressT = reducedMotion ? 1 : smoothstep(0.02, 0.24, p);
+    for (const row of pairAftRows) {
+      const cur = lerp(row.bef, row.aft, compressT);
+      if (row.bar) row.bar.style.transform = `scaleX(${(cur / 100).toFixed(4)})`;
     }
 
-    // Smooth camera choreography:
-    // Beat 0: National view (108.5, 33.8, zoom 0.96)
-    // Beat 1: Zoom deep into Zhengzhou & Central Plains ("中 / 米") (113.62, 34.4, zoom 1.85)
-    // Beat 2: Pull back across West & National balance (103.5, 34.0, zoom 1.02)
-    const toZZ = smoothstep(0.26, 0.44, p);
-    const toWest = smoothstep(0.68, 0.84, p);
+    // Plateau camera choreography: crisp transitions + calm dwell reading zones
+    const toZZ = smoothstep(0.24, 0.38, p);
+    const toWest = smoothstep(0.66, 0.78, p);
 
     const lon1 = lerp(108.5, 113.62, toZZ);
     const lat1 = lerp(33.8, 34.2, toZZ);
@@ -284,52 +356,11 @@ export function initZhongyuanStory(data, chinaGeo) {
     camLat = lerp(lat1, 34.2, toWest);
     camZoom = lerp(zoom1, 1.04, toWest);
 
-    // Weights for visual overlays
-    const zzWeight = smoothstep(0.28, 0.44, p) * (1 - smoothstep(0.70, 0.84, p));
-    const westWeight = smoothstep(0.68, 0.82, p);
+    const zzWeight = plateauBeat(p, 0.26, 0.38, 0.66, 0.78);
+    const westWeight = smoothstep(0.68, 0.80, p);
 
-    // 1. Subtle architectural lat/lon cross-grid
-    ctx.strokeStyle = "rgba(180, 218, 210, 0.045)";
-    ctx.lineWidth = 1;
-    for (let lon = 76; lon <= 136; lon += 6) {
-      const a = project(lon, 16);
-      const b = project(lon, 54);
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.stroke();
-    }
-    for (let lat = 18; lat <= 54; lat += 6) {
-      const a = project(74, lat);
-      const b = project(136, lat);
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.stroke();
-    }
-
-    // 2. MNR China provinces (highlighting Henan Province softly during Beat 1!)
-    for (const item of rings) {
-      if (item.ring.length < 6) continue;
-      ctx.beginPath();
-      for (let i = 0; i < item.ring.length; i++) {
-        const pt = project(item.ring[i][0], item.ring[i][1]);
-        if (i === 0) ctx.moveTo(pt[0], pt[1]);
-        else ctx.lineTo(pt[0], pt[1]);
-      }
-      ctx.closePath();
-      if (item.isHenan && zzWeight > 0.02) {
-        ctx.fillStyle = `rgba(229, 141, 53, ${(0.14 * zzWeight).toFixed(3)})`;
-        ctx.strokeStyle = `rgba(244, 174, 96, ${(0.58 * zzWeight).toFixed(3)})`;
-        ctx.lineWidth = 1.2;
-      } else {
-        ctx.fillStyle = "rgba(12, 22, 26, 0.62)";
-        ctx.strokeStyle = "rgba(154, 198, 190, 0.14)";
-        ctx.lineWidth = 0.7;
-      }
-      ctx.fill();
-      ctx.stroke();
-    }
+    renderBaseCache(zzWeight);
+    ctx.drawImage(baseCache, 0, 0, w, h);
 
     // 3. Beat 1: ZHENGZHOU "中 / 米" 8-RAY CENTRAL HUB RADIATION!
     const zzPt = project(ZHENGZHOU[0], ZHENGZHOU[1]);
@@ -446,15 +477,17 @@ export function initZhongyuanStory(data, chinaGeo) {
     }
   }
 
-  function tick() {
+  function tick(now) {
     if (!inView) {
       rafId = 0;
       return;
     }
     rafId = requestAnimationFrame(tick);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
     if (!reducedMotion) {
-      smoothP += (scrollP - smoothP) * 0.11;
-      pulsePhase += 0.016;
+      smoothP = damp(smoothP, scrollP, 7.5, dt);
+      pulsePhase += dt * 1.1;
     }
     drawFrame();
   }
@@ -463,7 +496,7 @@ export function initZhongyuanStory(data, chinaGeo) {
   beatBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = Number(btn.dataset.zyBeat);
-      const targetP = idx === 0 ? 0.16 : idx === 1 ? 0.52 : 0.86;
+      const targetP = idx === 0 ? 0.14 : idx === 1 ? 0.52 : 0.88;
       if (sticky) {
         const scrollable = Math.max(1, section.offsetHeight - sticky.offsetHeight);
         const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
@@ -478,6 +511,7 @@ export function initZhongyuanStory(data, chinaGeo) {
     (entries) => {
       inView = entries[0].isIntersecting;
       if (inView && !rafId) {
+        lastTs = performance.now();
         updateScroll();
         rafId = requestAnimationFrame(tick);
       }

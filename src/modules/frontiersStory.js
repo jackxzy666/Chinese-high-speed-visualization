@@ -9,8 +9,16 @@
  * Beat 2 (0.69–1.00): 十二民族自治州入网 — Pulses all 12 autonomous prefectures in real opening order (2013-2025).
  */
 
+import { clamp, damp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js";
+
 const HU_NORTH = [127.5, 50.2]; // 黑河 Heihe
 const HU_SOUTH = [98.5, 25.0];  // 腾冲 Tengchong
+
+const FR_CUES = [
+  "01 / 03 · 向下滚动绘出胡焕庸线 ↓",
+  "02 / 03 · 向下滚动点亮 12 民族自治州 ↓",
+  "03 / 03 · 即将进入四大极限地貌工程剖面 ↓",
+];
 
 // Non-overlapping per-prefecture label offsets (keeps 延边州 inside right edge & separates 文山/红河)
 const AUTO_LABEL_OFFSET = {
@@ -52,19 +60,6 @@ function extractRings(chinaGeo) {
   return out;
 }
 
-function clamp(v, lo, hi) {
-  return v < lo ? lo : v > hi ? hi : v;
-}
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-function smoothstep(a, b, x) {
-  const t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
 export function initFrontiersStory(data, chinaGeo) {
   const section = document.getElementById("frontiers");
   const canvas = document.getElementById("frontiersCanvas");
@@ -74,6 +69,8 @@ export function initFrontiersStory(data, chinaGeo) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const sticky = section.querySelector(".fr-sticky");
   const progressEl = document.getElementById("frProgressFill");
+  const cueLabelEl = document.getElementById("frCueLabel");
+  const dotMatrixEl = document.getElementById("frHuDotMatrix");
   const beatBtns = [...section.querySelectorAll("[data-fr-beat]")];
   const beatPanels = [...section.querySelectorAll("[data-fr-panel]")];
   const autoListEl = document.getElementById("frAutoList");
@@ -105,6 +102,16 @@ export function initFrontiersStory(data, chinaGeo) {
   const autoPrefs = cities
     .filter((c) => c.lvl === "自治州")
     .sort((a, b) => a.y0 - b.y0);
+
+  // Populate R08-style 284-city Isotype micro-dot matrix (238 East mint + 46 West amber)
+  if (dotMatrixEl) {
+    const eastN = eastCities.length;
+    const westN = westCities.length;
+    const dots = [];
+    for (let i = 0; i < eastN; i++) dots.push('<span class="fr-dot east" aria-hidden="true"></span>');
+    for (let i = 0; i < westN; i++) dots.push('<span class="fr-dot west" aria-hidden="true"></span>');
+    dotMatrixEl.innerHTML = dots.join("");
+  }
 
   // Populate Beat 1 Hu Line evolution bars (2010, 2014, 2018, 2022, 2026)
   if (huBarsEl) {
@@ -147,7 +154,17 @@ export function initFrontiersStory(data, chinaGeo) {
   let activeBeat = -1;
   let inView = false;
   let rafId = 0;
+  let lastTs = performance.now();
   let phase = 0;
+
+  // Offscreen cache for static MNR China territory + coordinate grid during dwell plateaus
+  const baseCache = document.createElement("canvas");
+  const bctx = baseCache.getContext("2d");
+  let cacheLon = NaN;
+  let cacheLat = NaN;
+  let cacheZoom = NaN;
+  let cacheW = 0;
+  let cacheH = 0;
 
   function resize() {
     if (!sticky) return;
@@ -158,7 +175,64 @@ export function initFrontiersStory(data, chinaGeo) {
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    baseCache.width = canvas.width;
+    baseCache.height = canvas.height;
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cacheW = 0;
     drawFrame();
+  }
+
+  function renderBaseCache(camLon, camLat, camZoom) {
+    if (
+      cacheW === w &&
+      cacheH === h &&
+      Math.abs(camLon - cacheLon) < 0.0005 &&
+      Math.abs(camLat - cacheLat) < 0.0005 &&
+      Math.abs(camZoom - cacheZoom) < 0.0005
+    ) {
+      return;
+    }
+    cacheW = w;
+    cacheH = h;
+    cacheLon = camLon;
+    cacheLat = camLat;
+    cacheZoom = camZoom;
+
+    bctx.clearRect(0, 0, w, h);
+    bctx.strokeStyle = "rgba(180, 218, 210, 0.04)";
+    bctx.lineWidth = 1;
+    for (let lon = 76; lon <= 136; lon += 6) {
+      const a = project(lon, 16, camLon, camLat, camZoom);
+      const b = project(lon, 54, camLon, camLat, camZoom);
+      bctx.beginPath();
+      bctx.moveTo(a[0], a[1]);
+      bctx.lineTo(b[0], b[1]);
+      bctx.stroke();
+    }
+    for (let lat = 18; lat <= 54; lat += 6) {
+      const a = project(74, lat, camLon, camLat, camZoom);
+      const b = project(136, lat, camLon, camLat, camZoom);
+      bctx.beginPath();
+      bctx.moveTo(a[0], a[1]);
+      bctx.lineTo(b[0], b[1]);
+      bctx.stroke();
+    }
+
+    bctx.fillStyle = "rgba(12, 24, 28, 0.68)";
+    bctx.strokeStyle = "rgba(154, 206, 198, 0.16)";
+    bctx.lineWidth = 0.72;
+    for (const r of rings) {
+      if (r.length < 6) continue;
+      bctx.beginPath();
+      for (let i = 0; i < r.length; i++) {
+        const pt = project(r[i][0], r[i][1], camLon, camLat, camZoom);
+        if (i === 0) bctx.moveTo(pt[0], pt[1]);
+        else bctx.lineTo(pt[0], pt[1]);
+      }
+      bctx.closePath();
+      bctx.fill();
+      bctx.stroke();
+    }
   }
 
   // Aspect-correct projection slightly shifted right on desktop so left story shell stays clear
@@ -189,66 +263,31 @@ export function initFrontiersStory(data, chinaGeo) {
     beatPanels.forEach((p) => {
       const match = Number(p.dataset.frPanel) === beatIdx;
       p.classList.toggle("active", match);
-      p.hidden = !match;
+      p.setAttribute("aria-hidden", String(!match));
     });
+    if (cueLabelEl) cueLabelEl.textContent = FR_CUES[beatIdx] || FR_CUES[0];
   }
 
   function drawFrame() {
+    if (!w || !h) return;
     ctx.clearRect(0, 0, w, h);
 
     const p = smoothP;
-    const beatIdx = p < 0.34 ? 0 : p < 0.69 ? 1 : 2;
+    const beatIdx = p < 0.32 ? 0 : p < 0.68 ? 1 : 2;
     setBeatUI(beatIdx);
 
-    // Camera choreography:
-    // Beat 0: Wide full national frame showing all 4 poles cleanly
-    // Beat 1: Subtle framing across Hu Line diagonal
-    // Beat 2: Gently pulls into Southwest/West autonomous prefecture arc
-    const toAuto = smoothstep(0.66, 0.84, p);
+    // Plateau camera choreography: steady dwell zones across all 3 beats
+    const toAuto = smoothstep(0.64, 0.78, p);
     const camLon = lerp(104.8, 102.5, toAuto);
     const camLat = lerp(35.6, 33.4, toAuto);
     const camZoom = lerp(0.95, 1.12, toAuto);
 
-    const extWeight = 1 - smoothstep(0.30, 0.42, p);
-    const huWeight = smoothstep(0.30, 0.44, p) * (1 - smoothstep(0.66, 0.78, p));
-    const autoWeight = smoothstep(0.66, 0.80, p);
+    const extWeight = 1 - smoothstep(0.26, 0.38, p);
+    const huWeight = plateauBeat(p, 0.28, 0.40, 0.64, 0.74);
+    const autoWeight = smoothstep(0.66, 0.78, p);
 
-    // 1. Subtle coordinate grid
-    ctx.strokeStyle = "rgba(180, 218, 210, 0.04)";
-    ctx.lineWidth = 1;
-    for (let lon = 76; lon <= 136; lon += 6) {
-      const a = project(lon, 16, camLon, camLat, camZoom);
-      const b = project(lon, 54, camLon, camLat, camZoom);
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.stroke();
-    }
-    for (let lat = 18; lat <= 54; lat += 6) {
-      const a = project(74, lat, camLon, camLat, camZoom);
-      const b = project(136, lat, camLon, camLat, camZoom);
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.stroke();
-    }
-
-    // 2. MNR China Territory base
-    ctx.fillStyle = "rgba(12, 24, 28, 0.68)";
-    ctx.strokeStyle = "rgba(154, 206, 198, 0.16)";
-    ctx.lineWidth = 0.72;
-    for (const r of rings) {
-      if (r.length < 6) continue;
-      ctx.beginPath();
-      for (let i = 0; i < r.length; i++) {
-        const pt = project(r[i][0], r[i][1], camLon, camLat, camZoom);
-        if (i === 0) ctx.moveTo(pt[0], pt[1]);
-        else ctx.lineTo(pt[0], pt[1]);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
+    renderBaseCache(camLon, camLat, camZoom);
+    ctx.drawImage(baseCache, 0, 0, w, h);
 
     // 3. Base city field
     for (const c of eastCities) {
@@ -403,15 +442,17 @@ export function initFrontiersStory(data, chinaGeo) {
     }
   }
 
-  function tick() {
+  function tick(now) {
     if (!inView) {
       rafId = 0;
       return;
     }
     rafId = requestAnimationFrame(tick);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
     if (!reducedMotion) {
-      smoothP += (scrollP - smoothP) * 0.11;
-      phase += 0.018;
+      smoothP = damp(smoothP, scrollP, 7.5, dt);
+      phase += dt * 1.1;
     }
     drawFrame();
   }
@@ -419,7 +460,7 @@ export function initFrontiersStory(data, chinaGeo) {
   beatBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = Number(btn.dataset.frBeat);
-      const targetP = idx === 0 ? 0.16 : idx === 1 ? 0.52 : 0.86;
+      const targetP = idx === 0 ? 0.14 : idx === 1 ? 0.52 : 0.88;
       if (sticky) {
         const scrollable = Math.max(1, section.offsetHeight - sticky.offsetHeight);
         const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
@@ -434,6 +475,7 @@ export function initFrontiersStory(data, chinaGeo) {
     (entries) => {
       inView = entries[0].isIntersecting;
       if (inView && !rafId) {
+        lastTs = performance.now();
         updateScroll();
         rafId = requestAnimationFrame(tick);
       }

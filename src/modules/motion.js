@@ -5,7 +5,7 @@ const GLYPHS = "01/X#·—+:=<>";
 /**
  * Aerospace telemetry scramble-decode effect (乱码解码).
  */
-export function scrambleText(el, targetText, duration = 680) {
+export function scrambleText(el, targetText, duration = 440) {
   if (!el) return;
   const text = targetText ?? el.dataset.scramble ?? el.textContent;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -118,10 +118,10 @@ export function initMotionSystem() {
 
   function activateElement(target) {
     target.classList.add("in");
-    target.querySelectorAll("[data-scramble]").forEach((s) => {
+    target.querySelectorAll(".sec-kicker[data-scramble]").forEach((s) => {
       if (!s.dataset.scrambled) {
         s.dataset.scrambled = "1";
-        scrambleText(s, s.dataset.scramble, 680);
+        scrambleText(s, s.dataset.scramble, 440);
       }
     });
     target.querySelectorAll("[data-typewriter]").forEach((tw) => {
