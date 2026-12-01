@@ -4,9 +4,9 @@
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
 status: IDLE
 owner: muamu925c
-started_at: 2026-12-01T14:35:00+08:00
-updated_at: 2026-12-01T16:20:00+08:00
-finished_at: 2026-12-01T16:20:00+08:00
+started_at: 2026-12-01T23:05:00+08:00
+updated_at: 2026-12-01T23:32:00+08:00
+finished_at: 2026-12-01T23:32:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -70,6 +70,24 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-12-01 23:32 (+08:00) · by muamu925c
+- **状态**：已完成东北最短耗时数据修复、Act 4 连续流光画布演进、Act 5B `210vh` 固定视口生活圈、全站快滑自适应阻尼与扫屏兜底、Act 9「32 枢纽放射星轮」置顶默认视图 + 5 阶段旋转展开入场动效，以及「全国实时运行图」多入口显性化改造，并经真浏览器 `1440×900` 全项验收通过，推送 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要（`?v=20261201b`）**：
+  1. **修复 `public/data/hsr-data.json` 东北区段异常耗时（`data.M` & `data.HUB`）与数据缓存破坏（`src/data/loader.js`、`runningTrains.js`）**：
+     - 清除导致 `成都 ↔ 哈尔滨 = 3.81h`、`贵阳 ↔ 哈尔滨 = 2.36h`（1,171 km/h）等 17 组超音速异常的东北坏边，依据 GTFS 真实直达耗时重构沈阳/长春/哈尔滨经京津走廊的最短时间矩阵（870 组对称元组、`>335 km/h` 物理异常清零、`成都 → 哈尔滨 = 11.29h`、`成都` 4h 圈精确为重庆/西安/贵阳/兰州 `4/4 城`、郑州保持全国 `#1` `15/28`）；同步重构 `data.HUB` 并为 `china.json` / `hsr-data.json` / `running-trains.json` 统一挂载 `?v=20261201b`。
+  2. **Act 4 `#evolution` 连续月度流光画布重构（`src/modules/commandMap.js`、`index.html`、`components.css`）**：
+     - ECharts `#cMap` 仅保留自然资源部底图与 `roam: "move"` 交互，全部线路与城市节点改由高 DPI Canvas 2D 叠加层 `#evoFlowCanvas` 按 `timeFloat (2008.00 → 2026.99)` 连续渲染：新通线路顺滑绘制 + 领航火花 + 琥珀→分速层平滑冷却 + 单圈细环城市点火（彻底消除泥状橙团），连续月度角标 `#hudMonth`、实时插值仪表/迷你折线、底部区段芯片 `#yearChips` 按走廊去重合并里程，并支持 Canvas 悬浮 Tooltip 与点击聚焦枢纽。
+  3. **Act 5B `#livingCircle` 升级为 `210vh` 固定视口滚动叙事（`index.html`、`layout.css`、`components.css`、`livingCircle.js`）**：
+     - 包裹 `.lc-sticky` 实现随滚动平滑推进 `07:00 → 11:00`（支持离屏底图缓存与手动接管/「恢复滚动」/离屏自动重挂），并在控制台底部新增「全国实时动车图 ↗」快捷入口与进度条；窄屏及 `prefers-reduced-motion` 自动折叠。
+  4. **全站快滑动画韧性加固（`scrollEngine.js`、`motion.js`、`hero.js`、`trainShowcase.js`、`zhongyuanStory.js`、`frontiersStory.js`、`bridgeVisual.js`、`components.css`）**：
+     - 新增速度自适应阻尼 `adaptiveDamp` 与连续权重映射 `weightedScrollToContinuous`；全部固定视口模块离屏时自动对齐边界 `0/1` 并补绘终帧；`motion.js` 增加 `pendingReveals` 滚帧扫屏 + `scrollend` 兜底，`observeOnce` 增加被动 `scroll` 兜底，彻底杜绝快滑漏显现或动画卡半途；`.story-panel-stack` 面板交叉淡入收紧至 `0.24s`。
+  5. **「32 枢纽放射星轮」置顶默认 Tab 1 + 5 阶段旋转展开入场动效 &「实时运行图」全站显性入口（`hubWheel.js`、`reachability.js`、`index.html`、`running.css`、`components.css`）**：
+     - Act 9 `#reachability` 默认展示 Tab 1「枢纽星轮」，入视口与切回 Tab 时自动播放 `1.35s` 5 阶段星盘旋转展开动效（中心点火 + 同心环顺时针扫绘 + 整盘 `−58°` 旋转归位 + 32 枢纽顺时针扇形展开 + `≤4h` 贝塞尔连线弦射出，切枢纽时亦触发连线射出），并切分放射细线避让文字环消除 `郑州 15` 穿字；
+     - 顶栏与演化舱入口更名为带脉冲光环的「实时运行图」，并在首屏 `#hero` 底部及 Act 5B 控制台新增直达入口；全站 CSS / JS 统一升级并校验为 `?v=20261201b` 无重复模块实例。
+- **验证情况**：
+  - 全部 27 个 JS 文件通过 `node --check`，26 个解析模块目标 `?v=20261201b` 100% 一致，`hsr-data.json` 矩阵 870 元组 `0` 物理异常（`>335 km/h`），`scrollEngine.js` 数学不变量校验通过；
+  - 真浏览器 `1440×900` 实测通过：`0` 控制台错误、`50/50` 本地请求 `200 OK`；目检确认 `#hero` 双入口、`#evolution 2009.11` 清爽流光与去重芯片、`#livingCircle` `210vh` 固定视口推进与 `成都东站 4/4 城 (607 km)` 无哈尔滨、`#reachability` 展开中帧 (~450ms) → 定格帧 (~1600ms) 及 Tab 切回重播与零穿字、`#runningDialog` 弹窗开关均一次通过。
 
 ### 2026-12-01 16:20 (+08:00) · by muamu925c
 - **状态**：已完成全站固定滚动叙事重构、参考库视觉语法升级、视口生长动效体系以及 Act 9 新增可旋转「32 枢纽放射星轮」（并无损合入 `origin/main` 列车/地貌实拍图与键盘无障碍支持），推送 `origin/main`，锁已释放（`IDLE`）。

@@ -1,20 +1,20 @@
-import { loadDatasets } from "./data/loader.js";
-import { initMotionSystem } from "./modules/motion.js";
-import { initHero } from "./modules/hero.js";
+import { loadDatasets } from "./data/loader.js?v=20261201b";
+import { initMotionSystem } from "./modules/motion.js?v=20261201b";
+import { initHero } from "./modules/hero.js?v=20261201b";
 import { initManifestoScene, initConstellationScene } from "./modules/scenes.js";
-import { initTrainShowcase } from "./modules/trainShowcase.js";
-import { initBridgeVisual } from "./modules/bridgeVisual.js";
-import { initCommandMap } from "./modules/commandMap.js";
-import { initZhongyuanStory } from "./modules/zhongyuanStory.js";
-import { initLivingCircle } from "./modules/livingCircle.js";
-import { initFrontiersStory } from "./modules/frontiersStory.js";
-import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261201a";
+import { initTrainShowcase } from "./modules/trainShowcase.js?v=20261201b";
+import { initBridgeVisual } from "./modules/bridgeVisual.js?v=20261201b";
+import { initCommandMap } from "./modules/commandMap.js?v=20261201b";
+import { initZhongyuanStory } from "./modules/zhongyuanStory.js?v=20261201b";
+import { initLivingCircle } from "./modules/livingCircle.js?v=20261201b";
+import { initFrontiersStory } from "./modules/frontiersStory.js?v=20261201b";
+import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261201b";
 import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js";
-import { initReachability } from "./modules/reachability.js";
+import { initReachability } from "./modules/reachability.js?v=20261201b";
 import { initAnalytics } from "./modules/analytics.js";
 import { initLedger } from "./modules/ledger.js";
 import { initMethodologyDialog } from "./modules/methodology.js";
-import { initRunningTrains } from "./modules/runningTrains.js";
+import { initRunningTrains } from "./modules/runningTrains.js?v=20261201b";
 
 async function bootstrap() {
   initMotionSystem();

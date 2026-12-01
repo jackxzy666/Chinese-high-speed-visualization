@@ -1,8 +1,11 @@
-import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js";
-import { clamp, damp } from "./scrollEngine.js";
+import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261201b";
+import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261201b";
 
 const TAU = Math.PI * 2;
 const FOCUS_ANGLE = (-28 * Math.PI) / 180; // Top-right golden reading angle
+const INTRO_DUR = 1.35; // Seconds for full 5-stage orbital astrolabe unfolding
+const CHORD_DUR = 0.52; // Seconds for hub-switch <=4h Bézier chord shoot-out
+const INTRO_SPIN_RAD = (-58 * Math.PI) / 180;
 
 const REGION_GROUPS = [
   {
@@ -152,6 +155,10 @@ export function createHubWheel(data, index, onSelect) {
   let rafId = 0;
   let lastTs = performance.now();
 
+  let introStarted = reducedMotion;
+  let introElapsed = reducedMotion ? INTRO_DUR : 0;
+  let chordElapsed = reducedMotion ? CHORD_DUR : 0;
+
   function snapToIdx(idx, immediate = false) {
     const sp = spokeByIdx.get(idx);
     if (!sp) return;
@@ -160,6 +167,22 @@ export function createHubWheel(data, index, onSelect) {
     if (immediate || reducedMotion) {
       currentAngle = targetAngle;
     }
+    ensureAnim();
+  }
+
+  function playIntro(forceReplay = false) {
+    if (reducedMotion) {
+      introStarted = true;
+      introElapsed = INTRO_DUR;
+      chordElapsed = CHORD_DUR;
+      draw();
+      return;
+    }
+    if (introStarted && !forceReplay) return;
+    introStarted = true;
+    introElapsed = 0;
+    chordElapsed = 0;
+    snapToIdx(activeIdx, true);
     ensureAnim();
   }
 
@@ -236,60 +259,95 @@ export function createHubWheel(data, index, onSelect) {
       (focusSpoke?.destinations || []).map((d) => [d.idx, d.hours])
     );
 
-    // 1. Subtle radial ambient rings
+    const rawIntro = reducedMotion
+      ? 1
+      : introStarted
+      ? clamp(introElapsed / INTRO_DUR, 0, 1)
+      : 0;
+    const spinEase = easeOutExpo(smoothstep(0, 0.82, rawIntro));
+    const renderAngle = currentAngle + INTRO_SPIN_RAD * (1 - spinEase);
+    const ringSweep = rawIntro >= 0.999 ? 1 : easeOutExpo(smoothstep(0.0, 0.48, rawIntro));
+    const coreScale = rawIntro >= 0.999 ? 1 : lerp(0.55, 1.0, easeOutExpo(smoothstep(0.0, 0.28, rawIntro)));
+    const startSweepA = -Math.PI / 2;
+
+    // 1. Subtle radial ambient rings (sweeping clockwise 0 -> 2π during Stage 1)
     ctx.save();
-    for (const [rad, alpha, dash] of [
-      [rC4Outer, 0.09, []],
-      [rStOuter, 0.06, [2, 4]],
-      [rGaugeOuter, 0.14, []],
-      [rGaugeInner, 0.12, []],
-    ]) {
+    if (ringSweep > 0.005) {
+      const endSweepA = startSweepA + TAU * ringSweep;
+      for (const [rad, alpha, dash] of [
+        [rC4Outer, 0.09, []],
+        [rStOuter, 0.06, [2, 4]],
+        [rGaugeOuter, 0.14, []],
+        [rGaugeInner, 0.12, []],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, startSweepA, endSweepA);
+        ctx.setLineDash(dash);
+        ctx.strokeStyle = `rgba(226, 240, 236, ${alpha})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // Shaded inner gauge ring band (SCMP inner rank band reference)
       ctx.beginPath();
-      ctx.arc(cx, cy, rad, 0, TAU);
-      ctx.setLineDash(dash);
-      ctx.strokeStyle = `rgba(226, 240, 236, ${alpha})`;
-      ctx.lineWidth = 1;
+      ctx.arc(cx, cy, (rGaugeOuter + rGaugeInner) * 0.5, startSweepA, endSweepA);
+      ctx.strokeStyle = "rgba(122, 216, 197, 0.055)";
+      ctx.lineWidth = rGaugeOuter - rGaugeInner;
       ctx.stroke();
+
+      // 64 precision degree ticks on inner gauge ring
+      ctx.strokeStyle = "rgba(226, 240, 236, 0.16)";
+      ctx.lineWidth = 0.8;
+      const tickCount = Math.ceil(64 * ringSweep);
+      for (let i = 0; i < tickCount; i++) {
+        const a = renderAngle + (i / 64) * TAU;
+        const len = i % 8 === 0 ? 5.5 : 2.8;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * rGaugeInner, cy + Math.sin(a) * rGaugeInner);
+        ctx.lineTo(cx + Math.cos(a) * (rGaugeInner + len), cy + Math.sin(a) * (rGaugeInner + len));
+        ctx.stroke();
+      }
     }
-    ctx.setLineDash([]);
 
-    // Shaded inner gauge ring band (SCMP inner rank band reference)
-    ctx.beginPath();
-    ctx.arc(cx, cy, (rGaugeOuter + rGaugeInner) * 0.5, 0, TAU);
-    ctx.strokeStyle = "rgba(122, 216, 197, 0.055)";
-    ctx.lineWidth = rGaugeOuter - rGaugeInner;
-    ctx.stroke();
-
-    // 64 precision degree ticks on inner gauge ring
-    ctx.strokeStyle = "rgba(226, 240, 236, 0.16)";
-    ctx.lineWidth = 0.8;
-    for (let i = 0; i < 64; i++) {
-      const a = currentAngle + (i / 64) * TAU;
-      const len = i % 8 === 0 ? 5.5 : 2.8;
+    // Center boot pulse ring during Stage 1 (0.00 -> 0.42)
+    if (!reducedMotion && introStarted && rawIntro > 0.005 && rawIntro < 0.44) {
+      const pPulse = clamp(rawIntro / 0.44, 0, 1);
+      const pulseR = lerp(rCore, rGaugeOuter * 1.05, easeOutExpo(pPulse));
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * rGaugeInner, cy + Math.sin(a) * rGaugeInner);
-      ctx.lineTo(cx + Math.cos(a) * (rGaugeInner + len), cy + Math.sin(a) * (rGaugeInner + len));
+      ctx.arc(cx, cy, pulseR, 0, TAU);
+      ctx.strokeStyle = `rgba(244, 174, 96, ${((1 - pPulse) * 0.65).toFixed(3)})`;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
     }
     ctx.restore();
 
-    // 2. Outer Regional Bracket Arcs (A-E)
+    // 2. Outer Regional Bracket Arcs (A-E) sweeping sequentially during Stage 3 (0.34 -> 0.78)
     ctx.save();
-    for (const grp of groupArcs) {
-      const a0 = grp.startA + currentAngle;
-      const a1 = grp.endA + currentAngle;
-      const aMid = grp.midA + currentAngle;
+    for (let grpIdx = 0; grpIdx < groupArcs.length; grpIdx++) {
+      const grp = groupArcs[grpIdx];
+      const grpP =
+        rawIntro >= 0.999
+          ? 1
+          : easeOutExpo(clamp((rawIntro - (0.34 + grpIdx * 0.06)) / 0.26, 0, 1));
+      if (grpP <= 0.005) continue;
+
+      const a0 = grp.startA + renderAngle;
+      const a1 = grp.endA + renderAngle;
+      const aDrawEnd = lerp(a0, a1, grpP);
+      const aMid = grp.midA + renderAngle;
       const isActiveGrp = focusSpoke?.regionId === grp.id;
 
       ctx.strokeStyle = grp.color;
-      ctx.globalAlpha = isActiveGrp ? 0.92 : 0.42;
+      ctx.globalAlpha = (isActiveGrp ? 0.92 : 0.42) * grpP;
       ctx.lineWidth = isActiveGrp ? 1.8 : 1.1;
       ctx.beginPath();
-      ctx.arc(cx, cy, rBracket, a0, a1);
+      ctx.arc(cx, cy, rBracket, a0, aDrawEnd);
       ctx.stroke();
 
       // Bracket end ticks pointing inward
-      for (const aEnd of [a0, a1]) {
+      const endTicks = grpP > 0.85 ? [a0, a1] : [a0];
+      for (const aEnd of endTicks) {
         ctx.beginPath();
         ctx.moveTo(cx + Math.cos(aEnd) * rBracket, cy + Math.sin(aEnd) * rBracket);
         ctx.lineTo(cx + Math.cos(aEnd) * (rBracket - 5.5), cy + Math.sin(aEnd) * (rBracket - 5.5));
@@ -299,7 +357,7 @@ export function createHubWheel(data, index, onSelect) {
       // Region badge centered cleanly on rRegionLabel
       const bx = cx + Math.cos(aMid) * rRegionLabel;
       const by = cy + Math.sin(aMid) * rRegionLabel;
-      ctx.globalAlpha = isActiveGrp ? 1 : 0.72;
+      ctx.globalAlpha = (isActiveGrp ? 1 : 0.72) * grpP;
       ctx.font = `600 ${compact ? 8.5 : 10}px ${FONT_MONO}`;
       ctx.fillStyle = grp.color;
       ctx.textAlign = "center";
@@ -308,18 +366,32 @@ export function createHubWheel(data, index, onSelect) {
     }
     ctx.restore();
 
-    // 3. Inner Golden/Mint Bézier Connectivity Chords (<=4h from focused hub)
-    if (focusSpoke) {
-      const aSrc = focusSpoke.baseAngle + currentAngle;
+    // 3. Inner Golden/Mint Bézier Connectivity Chords (<=4h shooting out during Stage 4 & hub switch)
+    const introChordP = clamp((rawIntro - 0.52) / 0.46, 0, 1);
+    const switchChordP = reducedMotion ? 1 : clamp(chordElapsed / CHORD_DUR, 0, 1);
+    const chordMaster = rawIntro < 0.999 ? introChordP : switchChordP;
+
+    if (focusSpoke && chordMaster > 0.005) {
+      const aSrc = focusSpoke.baseAngle + renderAngle;
       const sx = cx + Math.cos(aSrc) * rChord;
       const sy = cy + Math.sin(aSrc) * rChord;
+      const dests = focusSpoke.destinations;
 
       ctx.save();
       let highlightPill = null;
-      for (const dest of focusSpoke.destinations) {
+      for (let dIdx = 0; dIdx < dests.length; dIdx++) {
+        const dest = dests[dIdx];
         const target = spokeByIdx.get(dest.idx);
         if (!target) continue;
-        const aDst = target.baseAngle + currentAngle;
+
+        const stagger = dests.length > 1 ? (dIdx / (dests.length - 1)) * 0.36 : 0;
+        const frac =
+          chordMaster >= 0.999
+            ? 1
+            : easeOutExpo(clamp((chordMaster - stagger) / (1 - stagger), 0, 1));
+        if (frac <= 0.005) continue;
+
+        const aDst = target.baseAngle + renderAngle;
         const dx = cx + Math.cos(aDst) * rChord;
         const dy = cy + Math.sin(aDst) * rChord;
         const isHot = hoveredLinkIdx === dest.idx;
@@ -331,8 +403,21 @@ export function createHubWheel(data, index, onSelect) {
         const cpy = cy + ((sy + dy) * 0.5 - cy) * pull;
 
         ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.quadraticCurveTo(cpx, cpy, dx, dy);
+        if (frac >= 0.995) {
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo(cpx, cpy, dx, dy);
+        } else {
+          const steps = 18;
+          for (let s = 0; s <= steps; s++) {
+            const t = (s / steps) * frac;
+            const inv = 1 - t;
+            const px = inv * inv * sx + 2 * inv * t * cpx + t * t * dx;
+            const py = inv * inv * sy + 2 * inv * t * cpy + t * t * dy;
+            if (s === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+        }
+
         if (isHot) {
           ctx.strokeStyle = "#F4AE60";
           ctx.lineWidth = 2.6;
@@ -349,11 +434,24 @@ export function createHubWheel(data, index, onSelect) {
         }
         ctx.stroke();
 
-        // Destination anchor dot on chord ring
-        ctx.beginPath();
-        ctx.arc(dx, dy, isHot ? 3.8 : 2.3, 0, TAU);
-        ctx.fillStyle = isHot ? "#F4AE60" : isFast ? "#E6F4F1" : "#7AD8C5";
-        ctx.fill();
+        // Moving leading spark while chord is shooting out
+        if (frac < 0.995 && !reducedMotion) {
+          const inv = 1 - frac;
+          const hx = inv * inv * sx + 2 * inv * frac * cpx + frac * frac * dx;
+          const hy = inv * inv * sy + 2 * inv * frac * cpy + frac * frac * dy;
+          ctx.shadowBlur = 0;
+          ctx.beginPath();
+          ctx.arc(hx, hy, 2.2, 0, TAU);
+          ctx.fillStyle = "#FFF2D8";
+          ctx.fill();
+        } else {
+          // Destination anchor dot on chord ring upon arrival
+          ctx.shadowBlur = 0;
+          ctx.beginPath();
+          ctx.arc(dx, dy, isHot ? 3.8 : 2.3, 0, TAU);
+          ctx.fillStyle = isHot ? "#F4AE60" : isFast ? "#E6F4F1" : "#7AD8C5";
+          ctx.fill();
+        }
 
         if (isHot) {
           const mx = 0.25 * sx + 0.5 * cpx + 0.25 * dx;
@@ -370,7 +468,7 @@ export function createHubWheel(data, index, onSelect) {
       ctx.shadowBlur = 10;
       ctx.shadowColor = "rgba(244, 174, 96, 0.9)";
       ctx.beginPath();
-      ctx.arc(sx, sy, 4.4, 0, TAU);
+      ctx.arc(sx, sy, 4.4 * Math.min(1, chordMaster * 2.5), 0, TAU);
       ctx.fillStyle = "#F4AE60";
       ctx.fill();
       ctx.shadowBlur = 0;
@@ -393,9 +491,20 @@ export function createHubWheel(data, index, onSelect) {
       ctx.restore();
     }
 
-    // 4. Radial Spokes (32 Hubs: guideline + c4 bar + st bar + emblem + right-side-up name)
-    for (const sp of spokes) {
-      const a = sp.baseAngle + currentAngle;
+    // 4. Radial Spokes (32 Hubs: clockwise fan-unfold starting from active hub!)
+    const activeOrderIdx = Math.max(0, spokes.findIndex((s) => s.idx === activeIdx));
+    const nSpokes = Math.max(1, spokes.length);
+
+    for (let sIdx = 0; sIdx < spokes.length; sIdx++) {
+      const sp = spokes[sIdx];
+      const cwRank = (sIdx - activeOrderIdx + nSpokes) % nSpokes;
+      const spP =
+        rawIntro >= 0.999
+          ? 1
+          : easeOutExpo(clamp((rawIntro - (0.10 + (cwRank / nSpokes) * 0.38)) / 0.24, 0, 1));
+      if (spP <= 0.005) continue;
+
+      const a = sp.baseAngle + renderAngle;
       const cosA = Math.cos(a);
       const sinA = Math.sin(a);
       const isFocused = focusSpoke?.idx === sp.idx;
@@ -403,20 +512,38 @@ export function createHubWheel(data, index, onSelect) {
       const isConnected = connectedMap.has(sp.idx);
       const isHotLink = hoveredLinkIdx === sp.idx;
 
-      // Subtle radial spoke hairline
-      ctx.beginPath();
-      ctx.moveTo(cx + cosA * rGaugeOuter, cy + sinA * rGaugeOuter);
-      ctx.lineTo(cx + cosA * rNode, cy + sinA * rNode);
+      const nodeR = ((compact ? 2.4 : 3.0) + (sp.st / maxSt) * (compact ? 2.6 : 3.6)) * spP;
+
+      // Clean two-segment radial spoke hairline (leaves label ring unobstructed — zero strike-through!)
+      ctx.save();
+      ctx.globalAlpha = spP;
       ctx.strokeStyle = isFocused || isHotLink
-        ? "rgba(244, 174, 96, 0.55)"
+        ? "rgba(244, 174, 96, 0.58)"
         : isConnected
         ? "rgba(122, 216, 197, 0.28)"
-        : "rgba(226, 240, 236, 0.06)";
+        : "rgba(226, 240, 236, 0.07)";
       ctx.lineWidth = isFocused || isHotLink ? 1.2 : 0.7;
+
+      // Inner spoke segment (gauge -> c4 outer)
+      const innerEndR = lerp(rGaugeOuter, rC4Outer, spP);
+      ctx.beginPath();
+      ctx.moveTo(cx + cosA * rGaugeOuter, cy + sinA * rGaugeOuter);
+      ctx.lineTo(cx + cosA * innerEndR, cy + sinA * innerEndR);
       ctx.stroke();
 
-      // Ring 1: 4h Reachability Bar (c4) extending inward from rC4Outer
-      const c4Len = (sp.c4 / maxC4) * (rC4Outer - rC4Inner);
+      // Outer micro-tick connecting label outer edge cleanly to node emblem
+      const tickStart = rNameOuter + 4;
+      const tickEnd = Math.max(tickStart, rNode - nodeR - 2);
+      if (tickEnd > tickStart + 1) {
+        ctx.beginPath();
+        ctx.moveTo(cx + cosA * tickStart, cy + sinA * tickStart);
+        ctx.lineTo(cx + cosA * lerp(tickStart, tickEnd, spP), cy + sinA * lerp(tickStart, tickEnd, spP));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Ring 1: 4h Reachability Bar (c4) growing inward from rC4Outer
+      const c4Len = (sp.c4 / maxC4) * (rC4Outer - rC4Inner) * spP;
       if (c4Len > 1) {
         ctx.beginPath();
         ctx.moveTo(cx + cosA * rC4Outer, cy + sinA * rC4Outer);
@@ -431,8 +558,8 @@ export function createHubWheel(data, index, onSelect) {
         ctx.stroke();
       }
 
-      // Ring 2: Station Count Bar (st) extending inward from rStOuter
-      const stLen = (sp.st / maxSt) * (rStOuter - rStInner);
+      // Ring 2: Station Count Bar (st) growing inward from rStOuter
+      const stLen = (sp.st / maxSt) * (rStOuter - rStInner) * spP;
       if (stLen > 1) {
         ctx.beginPath();
         ctx.moveTo(cx + cosA * rStOuter, cy + sinA * rStOuter);
@@ -450,11 +577,10 @@ export function createHubWheel(data, index, onSelect) {
       // Hub Emblem Node on rNode (radius scaled by station count)
       const nx = cx + cosA * rNode;
       const ny = cy + sinA * rNode;
-      const nodeR = (compact ? 2.4 : 3.0) + (sp.st / maxSt) * (compact ? 2.6 : 3.6);
       if (isSelected || isFocused || isHotLink) {
         ctx.beginPath();
-        ctx.arc(nx, ny, nodeR + 3.5, 0, TAU);
-        ctx.strokeStyle = "rgba(244, 174, 96, 0.72)";
+        ctx.arc(nx, ny, nodeR + 3.5 * spP, 0, TAU);
+        ctx.strokeStyle = `rgba(244, 174, 96, ${(0.72 * spP).toFixed(3)})`;
         ctx.lineWidth = 1.2;
         ctx.stroke();
       }
@@ -465,15 +591,17 @@ export function createHubWheel(data, index, onSelect) {
         : isConnected
         ? "#7AD8C5"
         : sp.regionColor;
-      ctx.globalAlpha = isSelected || isFocused || isConnected || isHotLink ? 1 : 0.62;
+      ctx.globalAlpha = (isSelected || isFocused || isConnected || isHotLink ? 1 : 0.62) * spP;
       ctx.fill();
       ctx.globalAlpha = 1;
 
-      // Right-side-up Rotating Radial City Label anchored at rNameOuter extending INWARD (never crosses bracket!)
+      // Right-side-up Rotating Radial City Label gliding smoothly into rNameOuter
       const flip = cosA < 0;
-      const tx = cx + cosA * rNameOuter;
-      const ty = cy + sinA * rNameOuter;
+      const labelR = rNameOuter - (1 - spP) * 8;
+      const tx = cx + cosA * labelR;
+      const ty = cy + sinA * labelR;
       ctx.save();
+      ctx.globalAlpha = spP;
       ctx.translate(tx, ty);
       ctx.rotate(flip ? a + Math.PI : a);
       ctx.textAlign = flip ? "left" : "right";
@@ -491,11 +619,14 @@ export function createHubWheel(data, index, onSelect) {
       ctx.restore();
     }
 
-    // 5. Center Subtle Astrolabe Medallion (compact & semi-transparent so interior chords remain clear)
+    // 5. Center Subtle Astrolabe Medallion (compact & semi-transparent, scales in during Stage 1)
     if (activeSpoke) {
       ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(coreScale, coreScale);
+      ctx.globalAlpha = rawIntro > 0.01 || reducedMotion ? Math.min(1, coreScale) : 0.65;
       ctx.beginPath();
-      ctx.arc(cx, cy, rCore, 0, TAU);
+      ctx.arc(0, 0, rCore, 0, TAU);
       ctx.fillStyle = "rgba(3, 6, 8, 0.80)";
       ctx.fill();
       ctx.strokeStyle = "rgba(229, 141, 53, 0.42)";
@@ -506,11 +637,11 @@ export function createHubWheel(data, index, onSelect) {
       ctx.textBaseline = "middle";
       ctx.font = `600 ${compact ? 10 : 12.5}px ${FONT_SANS}`;
       ctx.fillStyle = "#F2F7F5";
-      ctx.fillText(activeSpoke.shortName, cx, cy - (compact ? 6 : 7.5));
+      ctx.fillText(activeSpoke.shortName, 0, -(compact ? 6 : 7.5));
 
       ctx.font = `600 ${compact ? 8 : 9.5}px ${FONT_MONO}`;
       ctx.fillStyle = "#F4AE60";
-      ctx.fillText(`4H · ${activeSpoke.c4} 城`, cx, cy + (compact ? 6 : 7.5));
+      ctx.fillText(`4H · ${activeSpoke.c4} 城`, 0, compact ? 6 : 7.5);
       ctx.restore();
     }
   }
@@ -542,6 +673,13 @@ export function createHubWheel(data, index, onSelect) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
 
+    if (introStarted && introElapsed < INTRO_DUR) {
+      introElapsed = Math.min(INTRO_DUR, introElapsed + dt);
+    }
+    if (chordElapsed < CHORD_DUR) {
+      chordElapsed = Math.min(CHORD_DUR, chordElapsed + dt);
+    }
+
     if (autoSpin && !isDragging && !reducedMotion) {
       targetAngle += dt * 0.14;
     }
@@ -554,7 +692,15 @@ export function createHubWheel(data, index, onSelect) {
 
     draw();
 
-    const settled = !autoSpin && !isDragging && Math.abs(targetAngle - currentAngle) < 0.0006;
+    const introDone = !introStarted || introElapsed >= INTRO_DUR;
+    const chordDone = chordElapsed >= CHORD_DUR;
+    const settled =
+      !autoSpin &&
+      !isDragging &&
+      introDone &&
+      chordDone &&
+      Math.abs(targetAngle - currentAngle) < 0.0006;
+
     if (settled) {
       currentAngle = targetAngle;
       draw();
@@ -585,15 +731,27 @@ export function createHubWheel(data, index, onSelect) {
 
   function setOrigin(idx, snap = true) {
     if (!spokeByIdx.has(idx)) return;
+    const changed = idx !== activeIdx;
     activeIdx = idx;
     updateSidebar();
+    if (changed && introStarted && !reducedMotion) {
+      chordElapsed = 0;
+    }
     if (snap) snapToIdx(idx, false);
+    else if (changed && introStarted && !reducedMotion) ensureAnim();
     else draw();
   }
 
   // Pointer Drag-to-Rotate & Click-to-Lock
   canvas.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
+    if (introStarted && introElapsed < INTRO_DUR * 0.75) {
+      introElapsed = INTRO_DUR * 0.75;
+    } else if (!introStarted) {
+      introStarted = true;
+      introElapsed = INTRO_DUR;
+      chordElapsed = CHORD_DUR;
+    }
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -689,5 +847,6 @@ export function createHubWheel(data, index, onSelect) {
   return {
     setOrigin,
     resize,
+    playIntro,
   };
 }

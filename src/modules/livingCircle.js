@@ -1,12 +1,14 @@
 /**
- * Act 5B: Interactive Human-Scale Time Sandbox —
+ * Act 5B: 210vh Sticky Scrollytelling Human-Scale Time Sandbox —
  * "07:00 出发 · 四小时中国生活圈实时推演"
  *
  * Reads exact 32×32 minimum travel hours from public/data/hsr-data.json.
  * Default origin: 郑州东站 (Zhengzhou, #1 nationwide with 15 capitals under 4 hours).
- * Users drag the 07:00 → 11:00 orbital clock or click Auto-Play to watch radial beams
- * expand across China and unlock each provincial capital at its exact arrival minute.
+ * Scrolling naturally sweeps the 07:00 → 11:00 orbital clock while preserving full manual
+ * takeover (Auto-Play, Slider, 08:00–11:00 presets, and 6-Hub switching).
  */
+
+import { adaptiveDamp, clamp } from "./scrollEngine.js?v=20261201b";
 
 const ORIGINS = [
   { city: "郑州市", station: "郑州东站", tag: "中原枢纽 #1" },
@@ -83,17 +85,21 @@ export function initLivingCircle(data, chinaGeo) {
   if (!section || !canvas) return null;
 
   const ctx = canvas.getContext("2d");
+  const sticky = section.querySelector(".lc-sticky");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const originBtnsHost = document.getElementById("lcOriginSwitch");
   const slider = document.getElementById("lcTimeSlider");
   const playBtn = document.getElementById("btnLcPlay");
   const playIcon = document.getElementById("lcPlayIcon");
+  const resumeBtn = document.getElementById("btnLcResumeScroll");
   const clockEl = document.getElementById("lcClockDisplay");
   const stationEl = document.getElementById("lcStationLabel");
   const reachedEl = document.getElementById("lcReachedCount");
   const maxDistEl = document.getElementById("lcMaxDist");
   const boardEl = document.getElementById("lcArrivalBoard");
+  const cueLabelEl = document.getElementById("lcCueLabel");
+  const progressEl = document.getElementById("lcProgressFill");
   const presetBtns = [...section.querySelectorAll("[data-lc-hour]")];
 
   const rings = extractRings(chinaGeo);
@@ -136,24 +142,22 @@ export function initLivingCircle(data, chinaGeo) {
 
   let activeOrigin = ORIGINS[0];
   let activeData = getDestinations(activeOrigin.city);
-  let elapsedHours = 2.6; // Default 09:36 showcasing immediate lively arrival state!
+  let scrollDriven = !reducedMotion && window.innerWidth > 960;
+  let targetHours = reducedMotion ? 4.0 : scrollDriven ? 0 : 2.6;
+  let elapsedHours = targetHours;
   let playing = false;
+  let inView = false;
   let rafId = 0;
-  let lastTs = 0;
+  let lastTs = performance.now();
   let w = 0;
   let h = 0;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-  function resize() {
-    const rect = canvas.getBoundingClientRect();
-    w = Math.max(1, Math.round(rect.width));
-    h = Math.max(1, Math.round(rect.height));
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(w * dpr);
-    canvas.height = Math.floor(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawMap();
-  }
+  // Offscreen cache for static MNR China territory & lat/lon grid (60fps scroll sweep!)
+  const baseCache = document.createElement("canvas");
+  const bctx = baseCache.getContext("2d");
+  let cacheW = 0;
+  let cacheH = 0;
 
   function project(lon, lat) {
     const cos35 = 0.81915;
@@ -166,11 +170,96 @@ export function initLivingCircle(data, chinaGeo) {
     ];
   }
 
+  function renderBaseCache() {
+    if (cacheW === w && cacheH === h) return;
+    cacheW = w;
+    cacheH = h;
+    baseCache.width = Math.max(1, Math.floor(w * dpr));
+    baseCache.height = Math.max(1, Math.floor(h * dpr));
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bctx.clearRect(0, 0, w, h);
+
+    // Subtle grid
+    bctx.strokeStyle = "rgba(180, 218, 210, 0.045)";
+    bctx.lineWidth = 1;
+    for (let lon = 82; lon <= 134; lon += 6) {
+      const a = project(lon, 18);
+      const b = project(lon, 50);
+      bctx.beginPath();
+      bctx.moveTo(a[0], a[1]);
+      bctx.lineTo(b[0], b[1]);
+      bctx.stroke();
+    }
+    for (let lat = 20; lat <= 50; lat += 6) {
+      const a = project(80, lat);
+      const b = project(134, lat);
+      bctx.beginPath();
+      bctx.moveTo(a[0], a[1]);
+      bctx.lineTo(b[0], b[1]);
+      bctx.stroke();
+    }
+
+    // MNR China Territory
+    bctx.fillStyle = "rgba(12, 24, 28, 0.72)";
+    bctx.strokeStyle = "rgba(154, 206, 198, 0.16)";
+    bctx.lineWidth = 0.7;
+    for (const r of rings) {
+      if (r.length < 6) continue;
+      bctx.beginPath();
+      for (let i = 0; i < r.length; i++) {
+        const pt = project(r[i][0], r[i][1]);
+        if (i === 0) bctx.moveTo(pt[0], pt[1]);
+        else bctx.lineTo(pt[0], pt[1]);
+      }
+      bctx.closePath();
+      bctx.fill();
+      bctx.stroke();
+    }
+  }
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    w = Math.max(1, Math.round(rect.width));
+    h = Math.max(1, Math.round(rect.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cacheW = 0;
+    if (window.innerWidth <= 960 && scrollDriven) {
+      scrollDriven = false;
+      if (resumeBtn) resumeBtn.hidden = true;
+      if (elapsedHours < 0.2) {
+        elapsedHours = 2.6;
+        targetHours = 2.6;
+      }
+    }
+    renderBaseCache();
+    updateReadouts();
+    drawMap();
+  }
+
   let lastBoardKey = "";
   function updateReadouts() {
     if (clockEl) clockEl.textContent = fmtClock(elapsedHours);
     if (stationEl) stationEl.textContent = `${activeOrigin.station} 07:00 始发 · ${activeOrigin.tag}`;
-    if (slider) slider.value = elapsedHours.toFixed(2);
+    if (slider && document.activeElement !== slider) slider.value = elapsedHours.toFixed(2);
+
+    if (progressEl) {
+      progressEl.style.transform = `scaleX(${clamp(elapsedHours / 4, 0, 1).toFixed(4)})`;
+    }
+    if (cueLabelEl) {
+      if (playing) {
+        cueLabelEl.textContent = `自动推演中 · ${fmtClock(elapsedHours)} / 11:00`;
+      } else if (scrollDriven) {
+        cueLabelEl.textContent =
+          elapsedHours >= 3.85
+            ? "11:00 四小时生活圈展开完毕 · 继续向下进入疆域 ↓"
+            : `${fmtClock(elapsedHours)} / 11:00 · 向下滚动推进四小时生活圈 ↓`;
+      } else {
+        cueLabelEl.textContent = `手动推演模式 · ${fmtClock(elapsedHours)} / 11:00`;
+      }
+    }
 
     presetBtns.forEach((b) => {
       b.classList.toggle("active", Math.abs(Number(b.dataset.lcHour) - elapsedHours) < 0.08);
@@ -202,44 +291,10 @@ export function initLivingCircle(data, chinaGeo) {
   }
 
   function drawMap() {
+    if (!w || !h) return;
+    renderBaseCache();
     ctx.clearRect(0, 0, w, h);
-
-    // Subtle grid
-    ctx.strokeStyle = "rgba(180, 218, 210, 0.045)";
-    ctx.lineWidth = 1;
-    for (let lon = 82; lon <= 134; lon += 6) {
-      const a = project(lon, 18);
-      const b = project(lon, 50);
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.stroke();
-    }
-    for (let lat = 20; lat <= 50; lat += 6) {
-      const a = project(80, lat);
-      const b = project(134, lat);
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.stroke();
-    }
-
-    // MNR China Territory
-    ctx.fillStyle = "rgba(12, 24, 28, 0.72)";
-    ctx.strokeStyle = "rgba(154, 206, 198, 0.16)";
-    ctx.lineWidth = 0.7;
-    for (const r of rings) {
-      if (r.length < 6) continue;
-      ctx.beginPath();
-      for (let i = 0; i < r.length; i++) {
-        const pt = project(r[i][0], r[i][1]);
-        if (i === 0) ctx.moveTo(pt[0], pt[1]);
-        else ctx.lineTo(pt[0], pt[1]);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
+    ctx.drawImage(baseCache, 0, 0, w, h);
 
     const origPt = project(activeData.originCoord[0], activeData.originCoord[1]);
     const pxPerDeg = Math.min(w / 46, h / 34) * 0.96;
@@ -270,12 +325,14 @@ export function initLivingCircle(data, chinaGeo) {
     ctx.lineCap = "round";
     for (const d of activeData.dests) {
       const destPt = project(d.coord[0], d.coord[1]);
-      const frac = Math.max(0, Math.min(1, elapsedHours / Math.max(0.1, d.hours)));
+      const frac = clamp(elapsedHours / Math.max(0.1, d.hours), 0, 1);
       const reached = frac >= 0.999;
 
       // Quadratic control point for subtle orbital arc
       const mx = (origPt[0] + destPt[0]) * 0.5;
-      const my = (origPt[1] + destPt[1]) * 0.5 - Math.hypot(destPt[0] - origPt[0], destPt[1] - origPt[1]) * 0.12;
+      const my =
+        (origPt[1] + destPt[1]) * 0.5 -
+        Math.hypot(destPt[0] - origPt[0], destPt[1] - origPt[1]) * 0.12;
 
       // Faint preview track
       ctx.strokeStyle = "rgba(226, 240, 236, 0.08)";
@@ -321,8 +378,8 @@ export function initLivingCircle(data, chinaGeo) {
 
       if (reached) {
         const [ox, oy] = LC_LABEL_OFFSET[d.short] || [7, 3];
-        const lx = Math.max(8, Math.min(w - 78, destPt[0] + ox));
-        const ly = Math.max(14, Math.min(h - 8, destPt[1] + oy));
+        const lx = clamp(destPt[0] + ox, 8, Math.max(8, w - 78));
+        const ly = clamp(destPt[1] + oy, 14, Math.max(14, h - 8));
         ctx.font = '500 10px "Space Grotesk", "PingFang SC", sans-serif';
         ctx.fillStyle = "#EAF6F3";
         ctx.fillText(`${d.short} ${fmtClock(d.hours)}`, lx, ly);
@@ -340,51 +397,103 @@ export function initLivingCircle(data, chinaGeo) {
     ctx.restore();
   }
 
+  function updateScroll() {
+    if (reducedMotion || !sticky || window.innerWidth <= 960) return;
+    const rect = section.getBoundingClientRect();
+    const scrollable = Math.max(1, section.offsetHeight - sticky.offsetHeight);
+    const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
+    const p = clamp((navH - rect.top) / scrollable, 0, 1);
+    if (scrollDriven) {
+      targetHours = p * 4.0;
+    }
+  }
+
+  function ensureLoop() {
+    if (!rafId && (inView || playing)) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+
   function stopPlay() {
     playing = false;
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
     if (playIcon) playIcon.textContent = "▶";
   }
 
-  function playStep(ts) {
-    if (!playing) return;
-    if (!lastTs) lastTs = ts;
-    const dt = Math.min(0.05, (ts - lastTs) / 1000);
-    lastTs = ts;
-    elapsedHours += dt * 0.62; // ~6.5 seconds for full 07:00 -> 11:00 run
-    if (elapsedHours >= 4.0) {
-      elapsedHours = 4.0;
-      updateReadouts();
-      drawMap();
-      stopPlay();
-      return;
+  function releaseScrollControl() {
+    scrollDriven = false;
+    if (resumeBtn && !reducedMotion && window.innerWidth > 960) {
+      resumeBtn.hidden = false;
     }
+  }
+
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
+
+    if (playing) {
+      elapsedHours += dt * 0.62; // ~6.5 seconds for full 07:00 -> 11:00 run
+      if (elapsedHours >= 4.0) {
+        elapsedHours = 4.0;
+        targetHours = 4.0;
+        stopPlay();
+      } else {
+        targetHours = elapsedHours;
+      }
+    } else if (scrollDriven && !reducedMotion) {
+      elapsedHours = adaptiveDamp(elapsedHours, targetHours, 10, 28, dt, 1.6);
+    } else {
+      elapsedHours = targetHours;
+    }
+
     updateReadouts();
     drawMap();
-    rafId = requestAnimationFrame(playStep);
+
+    const settling = Math.abs(targetHours - elapsedHours) > 0.002;
+    if (playing || (inView && settling)) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      elapsedHours = targetHours;
+      updateReadouts();
+      drawMap();
+      rafId = 0;
+    }
+  }
+
+  if (resumeBtn) {
+    resumeBtn.addEventListener("click", () => {
+      stopPlay();
+      scrollDriven = true;
+      resumeBtn.hidden = true;
+      updateScroll();
+      ensureLoop();
+    });
   }
 
   if (playBtn) {
     playBtn.addEventListener("click", () => {
+      releaseScrollControl();
       if (playing) {
         stopPlay();
+        updateReadouts();
         return;
       }
-      if (elapsedHours >= 3.95) elapsedHours = 0;
+      if (elapsedHours >= 3.95) {
+        elapsedHours = 0;
+        targetHours = 0;
+      }
       playing = true;
-      lastTs = 0;
       if (playIcon) playIcon.textContent = "❚❚";
-      rafId = requestAnimationFrame(playStep);
+      ensureLoop();
     });
   }
 
   if (slider) {
     slider.addEventListener("input", () => {
+      releaseScrollControl();
       stopPlay();
       elapsedHours = Number(slider.value);
+      targetHours = elapsedHours;
       updateReadouts();
       drawMap();
     });
@@ -392,8 +501,10 @@ export function initLivingCircle(data, chinaGeo) {
 
   presetBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
+      releaseScrollControl();
       stopPlay();
       elapsedHours = Number(btn.dataset.lcHour);
+      targetHours = elapsedHours;
       updateReadouts();
       drawMap();
     });
@@ -404,7 +515,7 @@ export function initLivingCircle(data, chinaGeo) {
       btn.addEventListener("click", () => {
         const next = ORIGINS.find((o) => o.city === btn.dataset.lcOrigin);
         if (!next) return;
-        stopPlay();
+        if (playing) stopPlay();
         activeOrigin = next;
         activeData = getDestinations(next.city);
         lastBoardKey = "";
@@ -417,8 +528,43 @@ export function initLivingCircle(data, chinaGeo) {
     });
   }
 
-  if (reducedMotion) elapsedHours = 4.0;
+  window.addEventListener(
+    "scroll",
+    () => {
+      updateScroll();
+      if (inView && scrollDriven) ensureLoop();
+    },
+    { passive: true }
+  );
+
+  if (typeof IntersectionObserver !== "undefined") {
+    const io = new IntersectionObserver(
+      (entries) => {
+        inView = entries[0].isIntersecting;
+        if (inView) {
+          updateScroll();
+          ensureLoop();
+        } else {
+          if (!reducedMotion && window.innerWidth > 960 && !playing && !scrollDriven) {
+            scrollDriven = true;
+            if (resumeBtn) resumeBtn.hidden = true;
+          }
+          updateScroll();
+          if (!playing) {
+            elapsedHours = targetHours;
+            updateReadouts();
+            drawMap();
+          }
+        }
+      },
+      { threshold: 0.01 }
+    );
+    io.observe(section);
+  }
+
   resize();
+  updateScroll();
+  if (scrollDriven) elapsedHours = targetHours;
   updateReadouts();
   drawMap();
 

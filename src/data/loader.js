@@ -78,6 +78,8 @@ export function shortCityName(name) {
   return String(name || "").replace(/(特别行政区|自治州|地区|市)$/, "");
 }
 
+export const DATA_VERSION = "20261201b";
+
 export async function loadDatasets() {
   if (window.__HSR_OFFLINE_BUNDLE__) {
     const { china, data } = window.__HSR_OFFLINE_BUNDLE__;
@@ -86,8 +88,8 @@ export async function loadDatasets() {
   }
 
   const [chinaRes, dataRes] = await Promise.all([
-    fetch("./public/data/china.json"),
-    fetch("./public/data/hsr-data.json"),
+    fetch(`./public/data/china.json?v=${DATA_VERSION}`),
+    fetch(`./public/data/hsr-data.json?v=${DATA_VERSION}`),
   ]);
 
   if (!chinaRes.ok || !dataRes.ok) {

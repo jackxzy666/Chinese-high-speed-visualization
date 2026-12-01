@@ -40,6 +40,18 @@ export function damp(current, target, rate, dt) {
 }
 
 /**
+ * Velocity-aware adaptive damping: silky cinematic damping on calm scrolls,
+ * fast catch-up on rapid flicks, and clean snap across large jumps.
+ */
+export function adaptiveDamp(current, target, baseRate, fastRate, dt, snapThreshold = 0.42) {
+  const diff = Math.abs(target - current);
+  if (diff < 0.0005 || diff >= snapThreshold) return target;
+  const boost = clamp(diff / snapThreshold, 0, 1);
+  const rate = lerp(baseRate, fastRate, boost * boost);
+  return damp(current, target, rate, dt);
+}
+
+/**
  * Bell curve with a flat 1.0 reading dwell plateau across [inEnd, outStart].
  * If outStart >= 1, stays at 1.0 until the end of the scroll track.
  */
@@ -63,6 +75,25 @@ export function weightedScrollToIndex(p, weights) {
     if (target < acc) return i;
   }
   return weights.length - 1;
+}
+
+/**
+ * Map normalized scroll progress p in [0, 1] continuously across unevenly weighted bins
+ * into [0, weights.length], interpolating linearly within each active bin.
+ */
+export function weightedScrollToContinuous(p, weights) {
+  if (!Array.isArray(weights) || !weights.length) return 0;
+  const total = weights.reduce((acc, w) => acc + Math.max(0.001, w), 0);
+  const target = clamp(p, 0, 1) * total;
+  let acc = 0;
+  for (let i = 0; i < weights.length; i++) {
+    const w = Math.max(0.001, weights[i]);
+    if (target <= acc + w || i === weights.length - 1) {
+      return i + clamp((target - acc) / w, 0, 1);
+    }
+    acc += w;
+  }
+  return weights.length;
 }
 
 /**
@@ -91,6 +122,7 @@ export function observeOnce(
 ) {
   let fired = false;
   let observer = null;
+  let scrollFallback = null;
 
   function trigger() {
     if (fired) return;
@@ -98,6 +130,10 @@ export function observeOnce(
     if (observer) {
       observer.disconnect();
       observer = null;
+    }
+    if (scrollFallback) {
+      window.removeEventListener("scroll", scrollFallback);
+      scrollFallback = null;
     }
     if (typeof onEnter === "function") onEnter();
   }
@@ -111,9 +147,9 @@ export function observeOnce(
 
   const rect = el.getBoundingClientRect();
   const vh = window.innerHeight || 900;
-  const alreadyVisible = rect.top < vh * 0.96 && rect.bottom > 0;
+  const alreadyVisibleOrPassed = rect.top < vh * 1.05;
 
-  if (reduced || alreadyVisible || typeof IntersectionObserver === "undefined") {
+  if (reduced || alreadyVisibleOrPassed || typeof IntersectionObserver === "undefined") {
     trigger();
     return trigger;
   }
@@ -128,5 +164,14 @@ export function observeOnce(
   }, options);
 
   observer.observe(el);
+
+  scrollFallback = () => {
+    if (fired) return;
+    const r = el.getBoundingClientRect();
+    if (r.top < (window.innerHeight || 900) * 1.08) {
+      trigger();
+    }
+  };
+  window.addEventListener("scroll", scrollFallback, { passive: true });
   return trigger;
 }

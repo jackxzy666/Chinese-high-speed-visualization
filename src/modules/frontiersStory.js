@@ -9,7 +9,7 @@
  * Beat 2 (0.69–1.00): 十二民族自治州入网 — Pulses all 12 autonomous prefectures in real opening order (2013-2025).
  */
 
-import { clamp, damp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js";
+import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261201b";
 
 const HU_NORTH = [127.5, 50.2]; // 黑河 Heihe
 const HU_SOUTH = [98.5, 25.0];  // 腾冲 Tengchong
@@ -451,7 +451,7 @@ export function initFrontiersStory(data, chinaGeo) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     if (!reducedMotion) {
-      smoothP = damp(smoothP, scrollP, 7.5, dt);
+      smoothP = adaptiveDamp(smoothP, scrollP, 10.5, 30, dt, 0.42);
       phase += dt * 1.1;
     }
     drawFrame();
@@ -478,6 +478,10 @@ export function initFrontiersStory(data, chinaGeo) {
         lastTs = performance.now();
         updateScroll();
         rafId = requestAnimationFrame(tick);
+      } else if (!inView) {
+        updateScroll();
+        smoothP = scrollP;
+        drawFrame();
       }
     },
     { threshold: 0.01 }

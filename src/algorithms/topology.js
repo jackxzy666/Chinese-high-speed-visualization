@@ -1,4 +1,4 @@
-import { matchSpeedTier, shortCityName } from "../data/loader.js";
+import { matchSpeedTier, shortCityName } from "../data/loader.js?v=20261201b";
 
 export const MILESTONE_LABELS = [
   { y: 2008, tag: "城际起步" },

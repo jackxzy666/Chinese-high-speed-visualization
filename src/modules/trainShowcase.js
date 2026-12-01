@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { adaptiveDamp } from "./scrollEngine.js?v=20261201b";
 
 const MODEL_URL = "./public/models/cr400af.glb";
 const CAR_PITCH = 26.256; // Exact CR400AF CAD car pitch (m)
@@ -582,6 +583,7 @@ export function initTrainShowcase() {
   const state = {
     renderMode: "tech", // "tech" (Stealth Orbital Titanium + CAD Edges) | "wireframe" (Holographic CAD Wireframe)
     scrollP: prefersReduced ? 0.84 : 0,
+    smoothP: prefersReduced ? 0.84 : 0,
     explodeManual: null,
     roofCurrent: prefersReduced ? 1 : 0,
     fullCurrent: prefersReduced ? 1 : 0,
@@ -1040,40 +1042,28 @@ export function initTrainShowcase() {
   let lastTime = performance.now();
   let lastToggleExpState = null;
 
-  const io = new IntersectionObserver(
-    (entries) => {
-      state.inView = entries[0].isIntersecting;
-      if (state.inView && !rafId) {
-        lastTime = performance.now();
-        rafId = requestAnimationFrame(tick);
-      }
-    },
-    { threshold: 0.01 }
-  );
-  io.observe(section);
-
-  function tick(now) {
-    if (!state.inView) {
-      rafId = 0;
-      return;
-    }
-    rafId = requestAnimationFrame(tick);
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-    lastTime = now;
-
+  function applyPoseAndRender(dt, snapAll = false) {
     if (!modelReady) {
       renderer.render(scene, camera);
       return;
     }
 
-    const p = state.scrollP;
-    const damp = 1 - Math.exp(-dt * 6.2);
+    state.smoothP =
+      snapAll || prefersReduced
+        ? state.scrollP
+        : adaptiveDamp(state.smoothP, state.scrollP, 9.5, 30, dt, 0.45);
+    const p = state.smoothP;
+    const isFastCatchup = Math.abs(state.scrollP - state.smoothP) > 0.12;
+    const camRate = isFastCatchup ? 22 : 9.5;
+    const camDamp = snapAll ? 1 : 1 - Math.exp(-dt * camRate);
 
     // Phase 1 (0..0.26): 8-car Arrival glide (350 km/h -> 0 km/h)
     const arriveRaw = clamp(p / 0.26, 0, 1);
     const arrivalNorm = prefersReduced ? 1 : 1 - Math.pow(1 - arriveRaw, 3);
     const targetTrainX = -154 * (1 - arrivalNorm);
-    state.trainXCurrent = lerp(state.trainXCurrent, targetTrainX, damp);
+    state.trainXCurrent = snapAll
+      ? targetTrainX
+      : adaptiveDamp(state.trainXCurrent, targetTrainX, 10, 30, dt, 68);
     trainRoot.position.x = state.trainXCurrent;
 
     const simSpeed = p < 0.26 ? Math.round(350 * Math.pow(1 - arriveRaw, 1.45)) : 0;
@@ -1087,9 +1077,13 @@ export function initTrainShowcase() {
     const targetRoof = state.explodeManual !== null ? state.explodeManual : scrollRoof;
     const targetFull = state.explodeManual !== null ? state.explodeManual : scrollFull;
 
-    const expDamp = 1 - Math.exp(-dt * 5.2);
-    state.roofCurrent = lerp(state.roofCurrent, targetRoof, expDamp);
-    state.fullCurrent = lerp(state.fullCurrent, targetFull, expDamp);
+    const expSnap = state.explodeManual !== null ? 1.2 : 0.45;
+    state.roofCurrent = snapAll
+      ? targetRoof
+      : adaptiveDamp(state.roofCurrent, targetRoof, 8.5, 26, dt, expSnap);
+    state.fullCurrent = snapAll
+      ? targetFull
+      : adaptiveDamp(state.fullCurrent, targetFull, 8.5, 26, dt, expSnap);
 
     const overallExplode = state.roofCurrent * 0.42 + state.fullCurrent * 0.58;
     if (ui.explodeVal) {
@@ -1116,8 +1110,8 @@ export function initTrainShowcase() {
     explodeGuides.material.opacity = overallExplode * 0.36;
 
     // Camera choreography across 4 phases
-    state.dragYaw = lerp(state.dragYaw, state.targetYaw, damp);
-    state.dragPitch = lerp(state.dragPitch, state.targetPitch, damp);
+    state.dragYaw = lerp(state.dragYaw, state.targetYaw, camDamp);
+    state.dragPitch = lerp(state.dragPitch, state.targetPitch, camDamp);
 
     if (state.focusedPart && SUBSYSTEMS[state.focusedPart]) {
       const f = SUBSYSTEMS[state.focusedPart].focus;
@@ -1157,13 +1151,13 @@ export function initTrainShowcase() {
       desiredCamPos.copy(desiredCamTarget).add(offset);
     }
 
-    camPosCurrent.lerp(desiredCamPos, damp);
-    camTargetCurrent.lerp(desiredCamTarget, damp);
+    camPosCurrent.lerp(desiredCamPos, camDamp);
+    camTargetCurrent.lerp(desiredCamTarget, camDamp);
     camera.position.copy(camPosCurrent);
     camera.lookAt(camTargetCurrent);
 
     // Hover Raycasting
-    if (state.pointerDirty && !state.isDragging) {
+    if (!snapAll && state.pointerDirty && !state.isDragging) {
       state.pointerDirty = false;
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(interactiveMeshes, false);
@@ -1178,12 +1172,39 @@ export function initTrainShowcase() {
         state.hoveredPart = nextHover;
       }
       applyHighlightAndCard(state.hoveredPart);
-    } else if (state.hoveredPart && state.pointerActive) {
+    } else if (!snapAll && state.hoveredPart && state.pointerActive) {
       applyHighlightAndCard(state.hoveredPart);
     }
 
     renderer.render(scene, camera);
     updateCallouts(overallExplode);
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      state.inView = entries[0].isIntersecting;
+      if (state.inView && !rafId) {
+        lastTime = performance.now();
+        updateScrollState(false);
+        rafId = requestAnimationFrame(tick);
+      } else if (!state.inView) {
+        updateScrollState(false);
+        applyPoseAndRender(0.016, true);
+      }
+    },
+    { threshold: 0.01 }
+  );
+  io.observe(section);
+
+  function tick(now) {
+    if (!state.inView) {
+      rafId = 0;
+      return;
+    }
+    rafId = requestAnimationFrame(tick);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    applyPoseAndRender(dt, false);
   }
 
   resize();

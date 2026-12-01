@@ -1,4 +1,4 @@
-import { fmtNum } from "../data/loader.js";
+import { fmtNum } from "../data/loader.js?v=20261201b";
 
 const GLYPHS = "01/X#·—+:=<>";
 
@@ -117,6 +117,12 @@ export function initMotionSystem() {
   document.documentElement.classList.add("js-ready");
 
   function activateElement(target) {
+    if (!target || target.classList.contains("in")) {
+      pendingReveals.delete(target);
+      return;
+    }
+    pendingReveals.delete(target);
+    revealObs.unobserve(target);
     target.classList.add("in");
     target.querySelectorAll(".sec-kicker[data-scramble]").forEach((s) => {
       if (!s.dataset.scrambled) {
@@ -133,14 +139,14 @@ export function initMotionSystem() {
     target.querySelectorAll("[data-count]").forEach((c) => animateCount(c));
   }
 
-  // 1. Staggered reveal (.rv & .rv-curtain)
+  // 1. Staggered reveal (.rv & .rv-curtain) + fast-scroll sweep set
   const revealEls = [...document.querySelectorAll(".rv, .rv-curtain")];
+  const pendingReveals = new Set(revealEls);
   const revealObs = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         activateElement(entry.target);
-        revealObs.unobserve(entry.target);
       }
     },
     { rootMargin: "0px 0px -6% 0px", threshold: 0.06 }
@@ -157,7 +163,7 @@ export function initMotionSystem() {
     typewriterText(tw, tw.dataset.typewriter, 32);
   });
   requestAnimationFrame(() => {
-    document.querySelectorAll("#hero .rv").forEach((el) => el.classList.add("in"));
+    document.querySelectorAll("#hero .rv").forEach((el) => activateElement(el));
   });
 
   // 2. WCAG 2.2.2 Pause/Play control for continuous telemetry marquee (label toggles, no aria-pressed)
@@ -197,6 +203,15 @@ export function initMotionSystem() {
     if (progressBar && (!supportsScrollTimeline || reducedMotion)) {
       const ratio = Math.min(1, Math.max(0, sy / maxScroll));
       progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    }
+
+    // Fast-scroll sweep fallback: guarantee no .rv / .rv-curtain stays stuck invisible
+    if (pendingReveals.size > 0) {
+      for (const el of pendingReveals) {
+        if (el.getBoundingClientRect().top < vh * 0.98) {
+          activateElement(el);
+        }
+      }
     }
 
     // Active navigation & right-edge chapter rail highlight
@@ -259,6 +274,9 @@ export function initMotionSystem() {
     },
     { passive: true }
   );
+  if ("onscrollend" in window) {
+    window.addEventListener("scrollend", () => onScrollFrame(), { passive: true });
+  }
   onScrollFrame();
 
   // 4. Pointer-tracked spotlight hover sheen

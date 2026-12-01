@@ -28,6 +28,27 @@
   border-radius: 50%;
   background: var(--mint);
   box-shadow: 0 0 8px var(--mint);
+  animation: livePulse 2.2s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 8px var(--mint);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.82);
+    box-shadow: 0 0 14px var(--mint);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-live-entry .live-dot,
+  .btn-orbital-live .live-dot {
+    animation: none;
+  }
 }
 
 .topbar-actions {

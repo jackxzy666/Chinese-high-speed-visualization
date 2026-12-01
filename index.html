@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <title>CHINA HSR // 中国高速铁路网络时空演化与可达性分析</title>
-  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261201a">
-  <link rel="stylesheet" href="./src/styles/layout.css?v=20261201a">
-  <link rel="stylesheet" href="./src/styles/components.css?v=20261201a">
-  <link rel="stylesheet" href="./src/styles/running.css?v=20261201a">
+  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261201b">
+  <link rel="stylesheet" href="./src/styles/layout.css?v=20261201b">
+  <link rel="stylesheet" href="./src/styles/components.css?v=20261201b">
+  <link rel="stylesheet" href="./src/styles/running.css?v=20261201b">
   <script type="importmap">
     {
       "imports": {
@@ -60,7 +60,7 @@
       <div class="topbar-actions">
         <button type="button" class="btn-live-entry" data-open-running="live">
           <span class="live-dot" aria-hidden="true"></span>
-          <span>实况运行图</span>
+          <span>实时运行图</span>
         </button>
         <button type="button" class="btn-ghost" id="btnMethodology" command="show-modal" commandfor="methodologyDialog">
           数据口径
@@ -108,6 +108,10 @@
               <span>进入复兴号三维叙事</span>
               <span class="btn-arrow" aria-hidden="true">→</span>
             </a>
+            <button type="button" class="btn-orbital btn-orbital-live" data-open-running="live">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span>全国实时运行图</span>
+            </button>
           </div>
         </div>
       </div>
@@ -334,14 +338,17 @@
         <div class="command-grid-bg" aria-hidden="true"></div>
         <div class="command-horizon" aria-hidden="true"></div>
 
-        <!-- Edge-to-edge full viewport Geo Canvas -->
+        <!-- Edge-to-edge full viewport Geo Canvas + Continuous Month-by-Month Flow Overlay -->
         <div id="cMap" class="command-map"></div>
+        <canvas id="evoFlowCanvas" class="evo-flow-canvas" aria-hidden="true"></canvas>
+        <div id="evoTooltip" class="evo-tooltip" hidden role="status"></div>
 
         <!-- Top-Left Floating Year & Delta Island -->
         <div class="hud-island hud-tl">
           <div class="hud-eyebrow mono" data-scramble="03 // SPATIOTEMPORAL COMMAND">03 // SPATIOTEMPORAL COMMAND</div>
           <div class="hud-year-line">
-            <span class="hud-year-num num" id="hudYear">2010</span>
+            <span class="hud-year-num num" id="hudYear">2008</span>
+            <span class="hud-month-sub mono" id="hudMonth">.01</span>
             <span class="hud-phase-tag" id="hudMilestoneTag">起步阶段</span>
           </div>
           <div class="hud-delta-strip">
@@ -372,7 +379,7 @@
           <span class="hud-sep" aria-hidden="true"></span>
           <button type="button" class="btn-live-entry" data-open-running="live">
             <span class="live-dot" aria-hidden="true"></span>
-            <span>实况运行图</span>
+            <span>实时运行图</span>
           </button>
         </div>
 
@@ -463,7 +470,7 @@
               <span id="playIcon">▶</span>
             </button>
             <div class="slider-box">
-              <input type="range" id="yearSlider" min="2008" max="2026" value="2010" step="1" aria-label="年份时间轴">
+              <input type="range" id="yearSlider" min="2008" max="2026.95" value="2008" step="0.05" aria-label="年份时间轴">
               <div class="milestone-rail" id="milestoneRail">
                 <button type="button" data-y="2008"><span>2008</span><em>起步</em></button>
                 <button type="button" data-y="2011"><span>2011</span><em>京沪</em></button>
@@ -563,52 +570,63 @@
       </div>
     </section>
 
-    <!-- ================= ACT 5B: 07:00 出发 · 四小时中国生活圈实时推演 ================= -->
-    <section class="act-section" id="livingCircle" data-sec="livingCircle" aria-label="07:00 出发四小时生活圈实时推演">
-      <div class="container">
-        <div class="sec-header rv">
-          <div>
-            <div class="mono sec-kicker" data-scramble="05 // 07:00 LIVING CIRCLE SIMULATOR">05 // 07:00 LIVING CIRCLE SIMULATOR</div>
-            <h2>早发午至：07:00 四小时生活圈实时推演</h2>
-          </div>
-          <div class="pill-group" id="lcOriginSwitch" role="group" aria-label="选择始发核心枢纽"></div>
-        </div>
-
-        <div class="lc-grid rv-curtain" style="--d:1">
-          <div class="glass-frame lc-map-frame">
-            <canvas id="livingCanvas" class="lc-canvas" aria-label="07:00 出发等时波纹动态推演地图"></canvas>
-          </div>
-
-          <aside class="glass-frame lc-console spotlight">
+    <!-- ================= ACT 5B: 210vh 固定视口 07:00 出发 · 四小时中国生活圈实时推演 ================= -->
+    <section class="act-living" id="livingCircle" data-sec="livingCircle" aria-label="07:00 出发四小时生活圈实时推演">
+      <div class="lc-sticky">
+        <div class="container">
+          <div class="sec-header rv">
             <div>
-              <div class="lc-clock-top">
-                <span class="mono lc-station-label" id="lcStationLabel">郑州东站 07:00 始发 · 中原枢纽 #1</span>
+              <div class="mono sec-kicker" data-scramble="05 // 07:00 LIVING CIRCLE SIMULATOR">05 // 07:00 LIVING CIRCLE SIMULATOR</div>
+              <h2>早发午至：07:00 四小时生活圈实时推演</h2>
+            </div>
+            <div class="pill-group" id="lcOriginSwitch" role="group" aria-label="选择始发核心枢纽"></div>
+          </div>
+
+          <div class="lc-grid rv-curtain" style="--d:1">
+            <div class="glass-frame lc-map-frame">
+              <canvas id="livingCanvas" class="lc-canvas" aria-label="07:00 出发等时波纹动态推演地图"></canvas>
+            </div>
+
+            <aside class="glass-frame lc-console spotlight">
+              <div>
+                <div class="lc-clock-top">
+                  <span class="mono lc-station-label" id="lcStationLabel">郑州东站 07:00 始发 · 中原枢纽 #1</span>
+                  <button type="button" class="evo-resume-btn mono" id="btnLcResumeScroll" hidden>恢复滚动</button>
+                </div>
+                <div class="lc-clock-val num" id="lcClockDisplay">07:00</div>
               </div>
-              <div class="lc-clock-val num" id="lcClockDisplay">09:36</div>
-            </div>
 
-            <div class="lc-slider-row">
-              <button type="button" class="play-btn" id="btnLcPlay" aria-label="播放 07:00 至 11:00 实时推演">
-                <span id="lcPlayIcon">▶</span>
-              </button>
-              <label for="lcTimeSlider" class="sr-only">推演时刻（07:00 至 11:00）</label>
-              <input type="range" id="lcTimeSlider" min="0" max="4" step="0.05" value="2.6">
-            </div>
+              <div class="lc-slider-row">
+                <button type="button" class="play-btn" id="btnLcPlay" aria-label="播放 07:00 至 11:00 实时推演">
+                  <span id="lcPlayIcon">▶</span>
+                </button>
+                <label for="lcTimeSlider" class="sr-only">推演时刻（07:00 至 11:00）</label>
+                <input type="range" id="lcTimeSlider" min="0" max="4" step="0.05" value="0">
+              </div>
 
-            <div class="lc-presets" role="group" aria-label="快捷时刻节点">
-              <button type="button" class="lc-preset-btn" data-lc-hour="1">08:00</button>
-              <button type="button" class="lc-preset-btn" data-lc-hour="2">09:00</button>
-              <button type="button" class="lc-preset-btn" data-lc-hour="3">10:00</button>
-              <button type="button" class="lc-preset-btn" data-lc-hour="4">11:00</button>
-            </div>
+              <div class="lc-presets" role="group" aria-label="快捷时刻节点">
+                <button type="button" class="lc-preset-btn" data-lc-hour="1">08:00</button>
+                <button type="button" class="lc-preset-btn" data-lc-hour="2">09:00</button>
+                <button type="button" class="lc-preset-btn" data-lc-hour="3">10:00</button>
+                <button type="button" class="lc-preset-btn" data-lc-hour="4">11:00</button>
+              </div>
 
-            <div class="lc-kpis">
-              <div><span class="k">此时已抵达省会</span><span class="v num mint" id="lcReachedCount">—</span></div>
-              <div><span class="k">最远触达半径</span><span class="v num amber" id="lcMaxDist">—</span></div>
-            </div>
+              <div class="lc-kpis">
+                <div><span class="k">此时已抵达省会</span><span class="v num mint" id="lcReachedCount">—</span></div>
+                <div><span class="k">最远触达半径</span><span class="v num amber" id="lcMaxDist">—</span></div>
+              </div>
 
-            <div class="lc-board" id="lcArrivalBoard" aria-label="四小时可达省会时刻表"></div>
-          </aside>
+              <div class="lc-board" id="lcArrivalBoard" aria-label="四小时可达省会时刻表"></div>
+
+              <div class="sticky-cue-row mono">
+                <span id="lcCueLabel">07:00 → 11:00 · 向下滚动推进四小时生活圈 ↓</span>
+                <button type="button" class="lc-live-jump mono" data-open-running="live">全国实时动车图 ↗</button>
+              </div>
+              <div class="zy-progress-track lc-progress-track" aria-hidden="true">
+                <i id="lcProgressFill"></i>
+              </div>
+            </aside>
+          </div>
         </div>
       </div>
     </section>
@@ -814,8 +832,8 @@
             <h2>省会可达性与四小时交通圈</h2>
           </div>
           <div class="pill-group" id="reachViewSwitch" role="tablist" aria-label="可达性视图切换">
-            <button type="button" class="pill active" role="tab" aria-selected="true" data-view="isochrone">轨道等时圈</button>
-            <button type="button" class="pill" role="tab" aria-selected="false" data-view="wheel">枢纽星轮</button>
+            <button type="button" class="pill active" role="tab" aria-selected="true" data-view="wheel">枢纽星轮</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-view="isochrone">轨道等时圈</button>
             <button type="button" class="pill" role="tab" aria-selected="false" data-view="matrix">32×32 时间矩阵</button>
             <button type="button" class="pill" role="tab" aria-selected="false" data-view="coverage">省域双口径覆盖</button>
           </div>
@@ -830,7 +848,7 @@
         </div>
 
         <!-- Mode A: Orbital Isochrone Radar -->
-        <div class="reach-panel rv-curtain" id="viewIsochrone" style="--d:1">
+        <div class="reach-panel" id="viewIsochrone" hidden>
           <div class="iso-grid">
             <div class="glass-frame iso-map-frame">
               <div class="iso-radar-glow" aria-hidden="true"></div>
@@ -885,8 +903,8 @@
           </div>
         </div>
 
-        <!-- Mode B: Interactive Rotating 32-Hub Radial Star-Wheel -->
-        <div class="reach-panel" id="viewWheel" hidden>
+        <!-- Mode B: Interactive Rotating 32-Hub Radial Star-Wheel (Default Active View) -->
+        <div class="reach-panel rv-curtain" id="viewWheel" style="--d:1">
           <div class="wheel-grid">
             <div class="glass-frame wheel-stage-frame">
               <canvas id="cHubWheel" class="hub-wheel-canvas" aria-label="全国 32 座省会高铁枢纽可旋转放射星轮图"></canvas>
@@ -1378,7 +1396,7 @@
     </div>
   </dialog>
 
-  <script src="./public/vendor/echarts.min.js?v=20261201a"></script>
-  <script type="module" src="./src/main.js?v=20261201a"></script>
+  <script src="./public/vendor/echarts.min.js?v=20261201b"></script>
+  <script type="module" src="./src/main.js?v=20261201b"></script>
 </body>
 </html>

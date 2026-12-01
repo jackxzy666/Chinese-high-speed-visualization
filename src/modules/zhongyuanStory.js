@@ -10,7 +10,7 @@
  *                     (西成 −81.2%, 贵广 −81.0%, 兰新 1,776 km, 广西/贵州 100% 市市通), handing directly into #reachability.
  */
 
-import { clamp, damp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js";
+import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261201b";
 
 const ZHENGZHOU = [113.62, 34.75];
 
@@ -486,7 +486,7 @@ export function initZhongyuanStory(data, chinaGeo) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     if (!reducedMotion) {
-      smoothP = damp(smoothP, scrollP, 7.5, dt);
+      smoothP = adaptiveDamp(smoothP, scrollP, 10.5, 30, dt, 0.42);
       pulsePhase += dt * 1.1;
     }
     drawFrame();
@@ -514,6 +514,10 @@ export function initZhongyuanStory(data, chinaGeo) {
         lastTs = performance.now();
         updateScroll();
         rafId = requestAnimationFrame(tick);
+      } else if (!inView) {
+        updateScroll();
+        smoothP = scrollP;
+        drawFrame();
       }
     },
     { threshold: 0.01 }

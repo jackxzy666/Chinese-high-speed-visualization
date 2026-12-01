@@ -1,4 +1,4 @@
-import { clamp, damp, smoothstep } from "./scrollEngine.js";
+import { adaptiveDamp, clamp, smoothstep } from "./scrollEngine.js?v=20261201b";
 
 /**
  * Inter-Act Scale Transition Visual (#bridgeCanvas)
@@ -250,7 +250,7 @@ export function initBridgeVisual() {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     if (!reduced) {
-      currentP = damp(currentP, targetP, 8.0, dt);
+      currentP = adaptiveDamp(currentP, targetP, 11, 30, dt, 0.45);
     } else {
       currentP = 1;
     }
@@ -276,7 +276,13 @@ export function initBridgeVisual() {
   const io = new IntersectionObserver(
     (entries) => {
       inView = entries[0].isIntersecting;
-      if (inView) schedule();
+      if (inView) {
+        schedule();
+      } else {
+        updateScroll();
+        currentP = targetP;
+        draw();
+      }
     },
     { threshold: 0.01 }
   );

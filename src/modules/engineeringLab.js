@@ -6,8 +6,8 @@ import {
   FONT_MONO,
   FONT_SANS,
   THEME,
-} from "../data/loader.js";
-import { observeOnce } from "./scrollEngine.js";
+} from "../data/loader.js?v=20261201b";
+import { observeOnce } from "./scrollEngine.js?v=20261201b";
 
 /**
  * Act 7: Extreme Terrain Engineering Profiles & Low-Carbon Comparison Lab

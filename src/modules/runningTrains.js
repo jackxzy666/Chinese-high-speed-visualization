@@ -64,7 +64,7 @@ export function initRunningTrains(china, cities) {
       loading = (
         embedded
           ? Promise.resolve().then(() => JSON.parse(embedded.textContent))
-          : fetch("./public/data/running-trains.json").then((response) => {
+          : fetch("./public/data/running-trains.json?v=20261201b").then((response) => {
               if (!response.ok) throw new Error("Timetable unavailable");
               return response.json();
             })

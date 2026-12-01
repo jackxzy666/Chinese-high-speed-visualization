@@ -3,7 +3,7 @@ import {
   HERO_HUBS,
   HERO_MACRO_CORRIDORS,
 } from "../data/corridors.js";
-import { damp } from "./scrollEngine.js";
+import { adaptiveDamp, damp } from "./scrollEngine.js?v=20261201b";
 
 const DEG = Math.PI / 180;
 
@@ -588,7 +588,7 @@ export function initHero(data, chinaGeo) {
     if (advance && !reducedMotion) {
       curLon = damp(curLon, tgtLon, 3.8, dt);
       curLat = damp(curLat, tgtLat, 3.8, dt);
-      heroScrollCurrent = damp(heroScrollCurrent, heroScrollP, 6.8, dt);
+      heroScrollCurrent = adaptiveDamp(heroScrollCurrent, heroScrollP, 10, 30, dt, 0.42);
       pulsePhase += dt * 1.25;
       for (const ring of orbitalRings) {
         ring.phase = (ring.phase + ring.speed * dt60 + Math.PI * 2) % (Math.PI * 2);
@@ -736,11 +736,17 @@ export function initHero(data, chinaGeo) {
     (entries) => {
       visible = entries[0].isIntersecting;
       if (visible && !reducedMotion && !rafId) {
+        updateHeroScroll();
         lastTs = performance.now();
         rafId = requestAnimationFrame(loop);
-      } else if (!visible && rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
+      } else if (!visible) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        updateHeroScroll();
+        heroScrollCurrent = heroScrollP;
+        draw(false, 0.016);
       }
     },
     { threshold: 0.02 }

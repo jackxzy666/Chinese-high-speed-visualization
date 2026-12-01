@@ -7,11 +7,11 @@ import {
   FONT_SANS,
   THEME,
   shortCityName,
-} from "../data/loader.js";
+} from "../data/loader.js?v=20261201b";
 import { buildReachabilityIndex } from "../algorithms/topology.js";
-import { scrambleText } from "./motion.js";
-import { observeOnce } from "./scrollEngine.js";
-import { createHubWheel } from "./hubWheel.js";
+import { scrambleText } from "./motion.js?v=20261201b";
+import { observeOnce } from "./scrollEngine.js?v=20261201b";
+import { createHubWheel } from "./hubWheel.js?v=20261201b";
 
 const BUCKET_COLOR = {
   b2: "#E6F4F1",
@@ -45,7 +45,7 @@ export function initReachability(data) {
   let coverChart = null;
   let isoZoom = 1.18;
   let showAllDestinations = false;
-  let activeView = "isochrone";
+  let activeView = "wheel";
 
   const quickListEl = document.getElementById("capitalQuickList");
   const selectEl = document.getElementById("capitalSelect");
@@ -540,7 +540,10 @@ export function initReachability(data) {
       setTimeout(() => isoChart?.resize(), 20);
     } else if (viewKey === "wheel") {
       ensureHubWheel();
-      setTimeout(() => hubWheel?.resize(), 20);
+      setTimeout(() => {
+        hubWheel?.resize();
+        hubWheel?.playIntro(true);
+      }, 20);
     } else if (viewKey === "matrix") {
       ensureHeatChart();
       setTimeout(() => heatChart?.resize(), 20);
@@ -554,7 +557,7 @@ export function initReachability(data) {
     btn.addEventListener("click", () => {
       setOrigin(Number(btn.dataset.idx));
       if (activeView !== "isochrone" && activeView !== "wheel") {
-        switchView("isochrone");
+        switchView("wheel");
       }
     });
   });
@@ -562,7 +565,7 @@ export function initReachability(data) {
   selectEl.addEventListener("change", () => {
     setOrigin(Number(selectEl.value));
     if (activeView !== "isochrone" && activeView !== "wheel") {
-      switchView("isochrone");
+      switchView("wheel");
     }
   });
 
@@ -578,11 +581,24 @@ export function initReachability(data) {
     });
   }
 
-  // Populate sidebar KPIs immediately (zero "—" placeholders); trigger map growth when scrolled into view
+  // Populate sidebar KPIs & prepare 32-hub star-wheel; trigger rotational unfolding when scrolled into view
   updateOriginText(false);
-  observeOnce(document.getElementById("reachability") || views.isochrone, () => {
-    if (activeView === "isochrone") renderOrigin(false);
-  });
+  ensureHubWheel();
+  observeOnce(
+    document.getElementById("reachability") || views.wheel,
+    () => {
+      if (activeView === "wheel") {
+        ensureHubWheel();
+        setTimeout(() => {
+          hubWheel?.resize();
+          hubWheel?.playIntro(false);
+        }, 20);
+      } else if (activeView === "isochrone") {
+        renderOrigin(false);
+      }
+    },
+    { rootMargin: "0px 0px -12% 0px", threshold: 0.12 }
+  );
 
   return {
     resize: () => {
