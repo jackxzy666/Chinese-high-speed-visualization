@@ -7,11 +7,11 @@ import {
   FONT_SANS,
   THEME,
   shortCityName,
-} from "../data/loader.js?v=20261202d";
-import { buildReachabilityIndex } from "../algorithms/topology.js?v=20261202d";
-import { scrambleText } from "./motion.js?v=20261202d";
-import { observeOnce } from "./scrollEngine.js?v=20261202d";
-import { createHubWheel } from "./hubWheel.js?v=20261202d";
+} from "../data/loader.js?v=20261202e";
+import { buildReachabilityIndex } from "../algorithms/topology.js?v=20261202e";
+import { scrambleText } from "./motion.js?v=20261202e";
+import { observeOnce } from "./scrollEngine.js?v=20261202e";
+import { createHubWheel } from "./hubWheel.js?v=20261202e";
 
 const BUCKET_COLOR = {
   b2: "#E6F4F1",

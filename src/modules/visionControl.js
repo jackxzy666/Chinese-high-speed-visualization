@@ -3,11 +3,13 @@ import {
   clamp,
   classifyHandPose,
   computeDualHandSpan,
+  detectHorizontalSwipe,
   estimateBodyTelemetry,
+  evaluateVerticalScrollRate,
   selectPrimaryPose,
-} from "./visionGestureMath.js?v=20261202d";
-import { sonifier } from "./sonification.js?v=20261202d";
-import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261202d";
+} from "./visionGestureMath.js?v=20261202e";
+import { sonifier } from "./sonification.js?v=20261202e";
+import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261202e";
 
 const FIST_HOLD_MS = 1300;
 const STARTUP_LOCK_GRACE_MS = 2200;
@@ -24,6 +26,8 @@ const NAV_STOPS = [
   "engineering",
   "cadence",
   "reachability",
+  "analytics",
+  "ledger",
 ];
 
 // MediaPipe 21-point hand bone connections
@@ -84,19 +88,22 @@ export function initVisionControl(hooks = {}) {
   let lastVideoTime = -1;
   let frameCount = 0;
 
-  // Signal filters & gesture state machine
-  const fCursorX = new OneEuroFilter(1.25, 0.015);
-  const fCursorY = new OneEuroFilter(1.25, 0.015);
-  const fPalmX = new OneEuroFilter(1.1, 0.018);
-  const fPalmY = new OneEuroFilter(1.1, 0.018);
-  const fSpan = new OneEuroFilter(1.0, 0.01);
+  // Signal filters & gesture state machine (responsive beta for [0..1] normalized coordinates)
+  const fCursorX = new OneEuroFilter(1.4, 0.8);
+  const fCursorY = new OneEuroFilter(1.4, 0.8);
+  const fPalmX = new OneEuroFilter(1.8, 2.5);
+  const fPalmY = new OneEuroFilter(1.8, 2.2);
+  const fSpan = new OneEuroFilter(1.2, 0.4);
 
   let prevPalmX = null;
   let prevPalmY = null;
   let prevPalmTs = 0;
-  let swipeAnchorX = null;
-  let swipeAnchorTs = 0;
+  let palmHistory = [];
+  let lastOpenPalmMs = 0;
   let lastSwipeMs = 0;
+  let lastSwipeDir = 0;
+  let pendingNavIdx = null;
+  let pendingNavUntilMs = 0;
   let lastVictoryMs = 0;
   let lastPinchClickMs = 0;
   let prevPinched = false;
@@ -112,7 +119,18 @@ export function initVisionControl(hooks = {}) {
   let visionReadyMs = 0;
   let palmUnlockStartMs = 0;
   let hoveredEl = null;
-  let canvasFeedback = { fistProgress: 0, fistCenter: null, swipeProgress: 0 };
+  let canvasFeedback = {
+    fistProgress: 0,
+    fistCenter: null,
+    swipeProgress: 0,
+    scrollZone: "NEUTRAL",
+    scrollIntensity: 0,
+  };
+
+  window.addEventListener("wheel", () => { pendingNavIdx = null; }, { passive: true });
+  window.addEventListener("pointerdown", (e) => {
+    if (!pipEl.contains(e.target)) pendingNavIdx = null;
+  }, { passive: true });
 
   function clearAirHover() {
     if (hoveredEl) {
@@ -235,9 +253,15 @@ export function initVisionControl(hooks = {}) {
   }
 
   function stepChapter(dir) {
-    const curId = getActiveSectionId();
-    const curIdx = Math.max(0, NAV_STOPS.indexOf(curId));
-    const nextIdx = clamp(curIdx + dir, 0, NAV_STOPS.length - 1);
+    const now = performance.now();
+    const baseIdx =
+      pendingNavIdx != null && now < pendingNavUntilMs
+        ? pendingNavIdx
+        : Math.max(0, NAV_STOPS.indexOf(getActiveSectionId()));
+    const nextIdx = clamp(baseIdx + dir, 0, NAV_STOPS.length - 1);
+    pendingNavIdx = nextIdx;
+    pendingNavUntilMs = now + 1800;
+
     const targetId = NAV_STOPS[nextIdx];
     const targetLabel = CHAPTER_GUIDES[targetId]?.label || targetId.toUpperCase();
     hooks.scrollToSection?.(targetId, 0);
@@ -246,7 +270,7 @@ export function initVisionControl(hooks = {}) {
     guide.showToast(
       "swipe",
       dir > 0 ? `下一幕 → ${targetLabel}` : `← 上一幕 ${targetLabel}`,
-      "继续左右挥手可快速翻页",
+      "可连续同方向挥手快速翻页",
       1500
     );
     setCommand(dir > 0 ? `SWIPE NEXT → ${targetId.toUpperCase()}` : `← SWIPE PREV ${targetId.toUpperCase()}`, 1100);
@@ -323,8 +347,49 @@ export function initVisionControl(hooks = {}) {
       sctx.stroke();
     }
 
+    // Continuous Vertical Scroll Zone rails (top 36% = UP, bottom 36% = DOWN)
+    const upY = h * 0.36;
+    const dnY = h * 0.64;
+    if (feedback && feedback.scrollZone === "UP") {
+      const a = 0.14 + 0.18 * (feedback.scrollIntensity || 0);
+      sctx.fillStyle = `rgba(122, 216, 197, ${a.toFixed(3)})`;
+      sctx.fillRect(0, 0, w, upY);
+    } else if (feedback && feedback.scrollZone === "DOWN") {
+      const a = 0.14 + 0.18 * (feedback.scrollIntensity || 0);
+      sctx.fillStyle = `rgba(244, 174, 96, ${a.toFixed(3)})`;
+      sctx.fillRect(0, dnY, w, h - dnY);
+    }
+
+    sctx.strokeStyle =
+      feedback?.scrollZone === "UP" ? "rgba(122, 216, 197, 0.72)" : "rgba(122, 216, 197, 0.22)";
+    sctx.lineWidth = 1;
+    sctx.setLineDash([4, 3]);
+    sctx.beginPath();
+    sctx.moveTo(8, upY);
+    sctx.lineTo(w - 8, upY);
+    sctx.stroke();
+
+    sctx.strokeStyle =
+      feedback?.scrollZone === "DOWN" ? "rgba(244, 174, 96, 0.78)" : "rgba(244, 174, 96, 0.22)";
+    sctx.beginPath();
+    sctx.moveTo(8, dnY);
+    sctx.lineTo(w - 8, dnY);
+    sctx.stroke();
+    sctx.setLineDash([]);
+
+    // Subtle zone hint glyphs
+    sctx.font = "600 8.5px ui-monospace, Menlo, monospace";
+    sctx.textAlign = "right";
+    sctx.fillStyle =
+      feedback?.scrollZone === "UP" ? "rgba(122, 216, 197, 0.96)" : "rgba(122, 216, 197, 0.42)";
+    sctx.fillText("▲ 上滚区", w - 8, 13);
+    sctx.fillStyle =
+      feedback?.scrollZone === "DOWN" ? "rgba(244, 174, 96, 0.96)" : "rgba(244, 174, 96, 0.42)";
+    sctx.fillText("▼ 下滚区", w - 8, h - 6);
+    sctx.textAlign = "left";
+
     // Center active lock zone brackets
-    sctx.strokeStyle = "rgba(244, 174, 96, 0.25)";
+    sctx.strokeStyle = "rgba(244, 174, 96, 0.18)";
     sctx.setLineDash([3, 3]);
     sctx.strokeRect(w * 0.18, h * 0.08, w * 0.64, h * 0.84);
     sctx.setLineDash([]);
@@ -440,7 +505,13 @@ export function initVisionControl(hooks = {}) {
     const tSec = nowMs / 1000;
     const actId = getActiveSectionId();
     guide.setChapter(actId);
-    canvasFeedback = { fistProgress: 0, fistCenter: null, swipeProgress: 0 };
+    canvasFeedback = {
+      fistProgress: 0,
+      fistCenter: null,
+      swipeProgress: 0,
+      scrollZone: "NEUTRAL",
+      scrollIntensity: 0,
+    };
     const body = estimateBodyTelemetry(primaryPose);
 
     // 1. Visitor Presence Handoff & Body Parallax
@@ -480,7 +551,7 @@ export function initVisionControl(hooks = {}) {
       hideCursor();
       prevPalmX = null;
       prevPalmY = null;
-      swipeAnchorX = null;
+      palmHistory = [];
       prevDialAngle = null;
       prevPinched = false;
       fistStartMs = 0;
@@ -589,69 +660,90 @@ export function initVisionControl(hooks = {}) {
       prevPinched = false;
     }
 
-    // Open Palm -> Swipe Page Flip / Vertical Scroll / Context Scrub / Star-Wheel Dial
+    // Open Palm (with 240ms NEUTRAL hysteresis so fast motion blur never breaks swipe/scroll)
     if (h0.pose === "OPEN_PALM") {
+      lastOpenPalmMs = nowMs;
+    }
+    const isPalmTracking =
+      h0.pose === "OPEN_PALM" ||
+      (h0.pose === "NEUTRAL" && nowMs - lastOpenPalmMs < 240);
+
+    if (isPalmTracking) {
       const mx = fPalmX.filter(1 - h0.palmCenter[0], tSec);
       const my = fPalmY.filter(h0.palmCenter[1], tSec);
       guide.setLivePose("张掌操控", true);
 
-      if (prevPalmX != null && prevPalmTs > 0) {
-        const dt = Math.max(0.016, (nowMs - prevPalmTs) / 1000);
-        const vx = (mx - prevPalmX) / dt;
-        const dy = my - prevPalmY;
+      palmHistory.push({ x: mx, y: my, t: nowMs });
+      while (palmHistory.length > 2 && nowMs - palmHistory[0].t > 340) {
+        palmHistory.shift();
+      }
 
-        if (swipeAnchorX == null || nowMs - swipeAnchorTs > 420) {
-          swipeAnchorX = mx;
-          swipeAnchorTs = nowMs;
-        }
-        const totalDx = mx - swipeAnchorX;
-        canvasFeedback.swipeProgress = clamp(totalDx / 0.11, -1, 1);
+      // A. Rolling-window continuous horizontal swipe detection (works repeatedly!)
+      const swipeRes = detectHorizontalSwipe(palmHistory, nowMs, lastSwipeMs, lastSwipeDir);
+      canvasFeedback.swipeProgress = swipeRes.progress;
 
-        // Fast horizontal swipe -> Discrete Chapter Page Flip!
-        if (nowMs - lastSwipeMs > 750 && Math.abs(vx) > 0.46 && Math.abs(totalDx) > 0.11) {
-          lastSwipeMs = nowMs;
-          swipeAnchorX = null;
-          guide.setActiveGesture("swipe");
-          // Mirrored coords: swiping hand right-to-left (negative dx) flips to NEXT chapter
-          stepChapter(totalDx < 0 ? 1 : -1);
-          prevPalmX = mx;
-          prevPalmY = my;
-          prevPalmTs = nowMs;
-          return;
-        }
+      if (swipeRes.triggered) {
+        lastSwipeMs = nowMs;
+        lastSwipeDir = swipeRes.dir;
+        palmHistory = [];
+        guide.setActiveGesture("swipe");
+        stepChapter(swipeRes.dir);
+        prevPalmX = mx;
+        prevPalmY = my;
+        prevPalmTs = nowMs;
+        return;
+      }
 
-        // Context-specific continuous sculpting
-        if (actId === "reachability" && hands.length === 1) {
-          guide.setActiveGesture("dial");
-          if (prevDialAngle != null) {
-            let dA = h0.wristAngle - prevDialAngle;
-            if (dA > Math.PI) dA -= Math.PI * 2;
-            if (dA < -Math.PI) dA += Math.PI * 2;
-            if (Math.abs(dA) > 0.015 && Math.abs(dA) < 0.65) {
-              hooks.rotateWheelBy?.(-dA * 1.45);
-              setCommand(`STAR-WHEEL DIAL ${dA > 0 ? "↺" : "↻"}`);
-            }
+      // B. Continuous vertical palm scrolling (Upper UP zone / Lower DOWN zone / Mid-band drag)
+      const dt = prevPalmTs > 0 ? clamp((nowMs - prevPalmTs) / 1000, 0.012, 0.12) : 0.033;
+      const dy = prevPalmY != null ? my - prevPalmY : 0;
+      const scrollRes = evaluateVerticalScrollRate(my, dy, dt, window.innerHeight || 900);
+      canvasFeedback.scrollZone = scrollRes.zone;
+      canvasFeedback.scrollIntensity = scrollRes.intensity;
+
+      const inContinuousScrollZone = scrollRes.zone === "UP" || scrollRes.zone === "DOWN";
+
+      if (inContinuousScrollZone) {
+        // Always allow continuous vertical scroll across ALL 12 chapters (never trapped!)
+        pendingNavIdx = null;
+        window.scrollBy({ top: scrollRes.pxDelta, behavior: "auto" });
+        guide.setActiveGesture("scroll");
+        guide.setLivePose(scrollRes.zone === "UP" ? "持续上滚" : "持续下滚", true);
+        setCommand(scrollRes.zone === "UP" ? "▲ PALM SCROLL UP · 持续上滚" : "▼ PALM SCROLL DOWN · 持续下滚");
+        prevDialAngle = null;
+      } else if (actId === "reachability" && hands.length === 1) {
+        // Middle band in Act 9 -> Wrist-dial rotates 32-Hub Star-Wheel
+        guide.setActiveGesture("dial");
+        if (prevDialAngle != null) {
+          let dA = h0.wristAngle - prevDialAngle;
+          if (dA > Math.PI) dA -= Math.PI * 2;
+          if (dA < -Math.PI) dA += Math.PI * 2;
+          if (Math.abs(dA) > 0.015 && Math.abs(dA) < 0.65) {
+            hooks.rotateWheelBy?.(-dA * 1.45);
+            setCommand(`STAR-WHEEL DIAL ${dA > 0 ? "↺" : "↻"}`);
           }
-          prevDialAngle = h0.wristAngle;
-        } else if (actId === "evolution" && hands.length === 1 && Math.abs(vx) < 0.45) {
-          guide.setActiveGesture("scrub");
-          const yearF = 2008 + clamp((mx - 0.16) / 0.68, 0, 1) * 18.95;
-          if (Math.abs(yearF - lastScrubYear) > 0.08) {
-            lastScrubYear = yearF;
-            hooks.scrubEvolutionYear?.(yearF);
-          }
-          setCommand(`TIMELINE SCRUB ${Math.floor(yearF)}`);
-          prevDialAngle = null;
-        } else if (Math.abs(dy) > 0.008 && Math.abs(vx) < 0.4) {
-          guide.setActiveGesture("scroll");
-          window.scrollBy({ top: dy * window.innerHeight * 1.15, behavior: "auto" });
-          setCommand("PALM GLIDE // 缓移漫游");
-          prevDialAngle = null;
-        } else {
-          guide.setActiveGesture("swipe");
         }
+        prevDialAngle = h0.wristAngle;
+      } else if (actId === "evolution" && hands.length === 1 && Math.abs(swipeRes.avgVx) < 0.42) {
+        // Middle band in Act 4 -> Smooth year scrub
+        guide.setActiveGesture("scrub");
+        const yearF = 2008 + clamp((mx - 0.16) / 0.68, 0, 1) * 18.95;
+        if (Math.abs(yearF - lastScrubYear) > 0.08) {
+          lastScrubYear = yearF;
+          hooks.scrubEvolutionYear?.(yearF);
+        }
+        setCommand(`TIMELINE SCRUB ${Math.floor(yearF)}`);
+        prevDialAngle = null;
+      } else if (scrollRes.zone === "DRAG" && Math.abs(scrollRes.pxDelta) > 0.5) {
+        // Middle band deliberate vertical drag
+        pendingNavIdx = null;
+        window.scrollBy({ top: scrollRes.pxDelta, behavior: "auto" });
+        guide.setActiveGesture("scroll");
+        setCommand("PALM GLIDE // 缓移漫游");
+        prevDialAngle = null;
       } else {
         guide.setActiveGesture("swipe");
+        prevDialAngle = null;
       }
 
       prevPalmX = mx;
@@ -662,6 +754,7 @@ export function initVisionControl(hooks = {}) {
       guide.setActiveGesture(null);
       prevPalmX = null;
       prevPalmY = null;
+      palmHistory = [];
       prevDialAngle = null;
     }
   }
@@ -838,6 +931,11 @@ export function initVisionControl(hooks = {}) {
     loading = false;
     locked = false;
     palmUnlockStartMs = 0;
+    palmHistory = [];
+    lastSwipeDir = 0;
+    pendingNavIdx = null;
+    pendingNavUntilMs = 0;
+    lastOpenPalmMs = 0;
     lastScrubYear = -1;
     if (rafId) {
       cancelAnimationFrame(rafId);

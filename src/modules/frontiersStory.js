@@ -9,7 +9,7 @@
  * Beat 2 (0.69–1.00): 十二民族自治州入网 — Pulses all 12 autonomous prefectures in real opening order (2013-2025).
  */
 
-import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261202d";
+import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261202e";
 
 const HU_NORTH = [127.5, 50.2]; // 黑河 Heihe
 const HU_SOUTH = [98.5, 25.0];  // 腾冲 Tengchong

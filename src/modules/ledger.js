@@ -2,8 +2,8 @@ import {
   FONT_SANS,
   fmtNum,
   matchSpeedTier,
-} from "../data/loader.js?v=20261202d";
-import { scrambleText } from "./motion.js?v=20261202d";
+} from "../data/loader.js?v=20261202e";
+import { scrambleText } from "./motion.js?v=20261202e";
 
 const TYPE_DOT = {
   干线: "#7AD8C5",

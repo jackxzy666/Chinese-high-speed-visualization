@@ -7,7 +7,7 @@
 ## 1. 被测站点与运行方式
 
 - **线上预览（GitHub Pages）**：<https://jackxzy666.github.io/Chinese-high-speed-visualization/>
-  - ⚠️ 测试线上时**务必执行硬刷新 / 禁用缓存**（DevTools `Disable cache` 或隐身模式），避免旧版 CSS/JS 缓存干扰；当前资源版本后缀为 `?v=20261202d`。
+  - ⚠️ 测试线上时**务必执行硬刷新 / 禁用缓存**（DevTools `Disable cache` 或隐身模式），避免旧版 CSS/JS 缓存干扰；当前资源版本后缀为 `?v=20261202e`。
 - **本地零依赖启动（推荐优先本地实测）**：
   ```bash
   git clone https://github.com/jackxzy666/Chinese-high-speed-visualization.git
@@ -78,7 +78,7 @@
 13. **端侧体感交互 `#visionHudPip`（离线 MediaPipe 手势与体态传感）**
     - [ ] `1440×900` 与 `1280×720` 下顶栏 6 枚操作按钮（声景 / 体感 / 智艺导览 / 展陈 / 实时运行图 / 数据口径）保持单行 `56px` 零换行裁切；默认页面加载不自动拉取摄像头或 `.wasm`/`.task` 大文件。
     - [ ] 点击顶栏「体感」（`#btnVisionToggle`）后显示分步雷达加载态并弹出右下角纯黑 OLED 骨骼遥测窗 `#visionHudPip`（`276px` 宽 `VISION // EDGE` + 5 按钮单行零裁切，默认不显示人脸画面，支持 `⇄` 左右换边与左下角章节胶囊 `#floatingWayfinder` 自动避让零重叠），其上方实时展示当前幕 3 组可点击试演的循环 SVG 动画动作指引（`#visionCoachPanel`），顶部弹出非阻塞动画引导浮条（`#visionActionToast`），点击「图鉴」打开全幕 9 组动作动画弹窗（`#visionGuideDialog`）；确认 `/public/vendor/mediapipe/wasm/vision_wasm_internal.wasm` 返回 `200` 且 `Content-Type: application/wasm`。
-    - [ ] 有摄像头环境：验证开启前 `2.2s` 不会因自然放松手误锁；单掌左右挥手翻页（3 指容错 + 边缘流光与画布箭头）、握拳 `1.3s` 蓄力光环锁定与「张开五指 `0.65s` / 点击解锁」恢复、食指隔空瞄准高亮目标（`.vision-air-hover`）+ 捏合点击、Act 3 双掌/双臂张开拆解复兴号 & Victory「V」仅在复兴号切换线框、Act 4 单掌横移推演年份、Act 9 腕部旋转星轮及 `?mode=exhibition&vision=1` 走近自动暂停巡航。
+    - [ ] 有摄像头环境：验证开启前 `2.2s` 不会因自然放松手误锁；张掌抬高至画布 `▲ 上滚区` 持续上滚、放低至 `▼ 下滚区` 持续下滚（跨 12 幕不卡死）、停于中区自动暂停；中区单掌连续多次同向挥手可连续翻幕（`520ms` 节拍 + `pendingNavIdx` 队列不卡在同一幕，回手归位不误触反向翻页）；握拳 `1.3s` 蓄力光环锁定与「张开五指 `0.65s` / 点击解锁」恢复；食指隔空瞄准高亮目标（`.vision-air-hover`）+ 捏合点击；Act 3 双掌/双臂张开拆解复兴号 & Victory「V」仅在复兴号切换线框；Act 4 单掌中区横移推演年份；Act 9 中区腕部旋转星轮。
     - [ ] 中宽屏与全站寻路：`≤1120px`（如 `960×800`）顶栏自动浮现 `章节 ▾` 下拉目录（12 幕跳转）；首屏底部 `#heroScrollCue` 随下滑淡出，滚过首屏后左下角浮现 `#floatingWayfinder`（`‹ / › / ↑`）且支持 `[` / `]` 快捷键翻幕。
     - [ ] 无摄像头或拒绝授权环境：优雅提示并展示「开启骨骼模拟演示」（`#btnVisionDemo`），点击后流畅渲染纯黑 OLED 骨骼演示动画，零未捕获报错，点击 `✕` 关闭后状态复位。
 

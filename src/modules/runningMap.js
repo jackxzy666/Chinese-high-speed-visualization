@@ -1,6 +1,6 @@
-import { atlasCenter, atlasViewport, prepareSeaInset } from "./atlasGeometry.js?v=20261202d";
-import { drawMapLabel } from "./mapLabels.js?v=20261202d";
-import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261202d";
+import { atlasCenter, atlasViewport, prepareSeaInset } from "./atlasGeometry.js?v=20261202e";
+import { drawMapLabel } from "./mapLabels.js?v=20261202e";
+import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261202e";
 
 const COLOR_ON_TIME = "#7AD8C5";
 const COLOR_DELAY_MED = "#F4AE60";

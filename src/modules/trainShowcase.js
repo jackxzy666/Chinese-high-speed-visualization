@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { adaptiveDamp } from "./scrollEngine.js?v=20261202d";
+import { adaptiveDamp } from "./scrollEngine.js?v=20261202e";
 
 const MODEL_URL = "./public/models/cr400af.glb";
 const CAR_PITCH = 26.256; // Exact CR400AF CAD car pitch (m)

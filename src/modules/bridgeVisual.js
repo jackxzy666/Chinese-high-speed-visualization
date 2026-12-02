@@ -1,4 +1,4 @@
-import { adaptiveDamp, clamp, smoothstep } from "./scrollEngine.js?v=20261202d";
+import { adaptiveDamp, clamp, smoothstep } from "./scrollEngine.js?v=20261202e";
 
 /**
  * Inter-Act Scale Transition Visual (#bridgeCanvas)

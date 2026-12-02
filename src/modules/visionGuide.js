@@ -10,9 +10,9 @@ export const GESTURE_CATALOG = {
   swipe: {
     id: "swipe",
     title: "左右挥手翻页",
-    shortHint: "张掌左右快挥切换上下幕",
-    detail: "张开五指面向镜头，单掌快速向左挥动进入下一幕，向右挥动返回上一幕（屏幕边缘亮起流光提示）。",
-    scope: "全局 10 幕",
+    shortHint: "中区左右快挥可连续翻幕",
+    detail: "在画面中区张开手掌快速向左挥动进下一幕、向右挥动回上一幕；支持同方向连续多次挥手翻页，回手归位不会误触反向回退。",
+    scope: "全局 12 幕",
     badge: "CORE",
     svg: `
       <svg class="vg-svg vg-anim-swipe" viewBox="0 0 48 48" aria-hidden="true">
@@ -29,10 +29,10 @@ export const GESTURE_CATALOG = {
   scroll: {
     id: "scroll",
     title: "张掌上下滚卷",
-    shortHint: "掌心上下缓移漫游长卷",
-    detail: "张开手掌保持稳定，向上或向下缓慢移动掌心，即可像在空中抚摸时间轴般连续推进长卷滚动。",
+    shortHint: "抬高持续上滚 · 放低持续下滚",
+    detail: "张开手掌抬高至骨骼窗上方「▲ 上滚区」即可持续向上滚动，放低至下方「▼ 下滚区」即可持续向下滚动；停在中央自动暂停。",
     scope: "全局长卷",
-    badge: "NAV",
+    badge: "SCROLL",
     svg: `
       <svg class="vg-svg vg-anim-scroll" viewBox="0 0 48 48" aria-hidden="true">
         <line x1="36" y1="8" x2="36" y2="40" stroke="rgba(122,216,197,0.26)" stroke-width="1.5" stroke-dasharray="2.5 2.5"/>
@@ -172,7 +172,7 @@ export const GESTURE_CATALOG = {
 };
 
 export const CHAPTER_GUIDES = {
-  hero: { label: "00 序章 · 行星地球", items: ["swipe", "parallax", "pinch"] },
+  hero: { label: "00 序章 · 行星地球", items: ["swipe", "scroll", "pinch"] },
   manifesto: { label: "01 宏观态势", items: ["swipe", "scroll", "pinch"] },
   train: { label: "02 复兴号 · 3D 拆解", items: ["spread", "victory", "swipe"] },
   evolution: { label: "03 演化 · 19 年轨网", items: ["scrub", "swipe", "pinch"] },

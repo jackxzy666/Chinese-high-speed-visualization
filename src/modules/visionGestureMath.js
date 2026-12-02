@@ -87,8 +87,8 @@ export function classifyHandPose(lm) {
   const indexTip = [lm[8].x, lm[8].y];
   const wristAngle = Math.atan2(middleMcp.y - wrist.y, middleMcp.x - wrist.x);
 
-  // Finger extension via tip-to-wrist vs pip-to-wrist ratio (invariant to hand rotation & distance)
-  const isExt = (tipIdx, pipIdx, ratio = 1.14) =>
+  // Finger extension via tip-to-wrist vs pip-to-wrist ratio (foreshortening-resistant 1.06)
+  const isExt = (tipIdx, pipIdx, ratio = 1.06) =>
     dist2D(lm[tipIdx], wrist) > dist2D(lm[pipIdx], wrist) * ratio;
 
   const indexExt = isExt(8, 6);
@@ -202,5 +202,97 @@ export function estimateBodyTelemetry(pose) {
     parallaxX,
     armSpan,
     shoulderSpan,
+  };
+}
+
+/**
+ * Hybrid continuous vertical palm scroll:
+ * - Upper zone (normY < 0.36): continuous smooth upward scrolling (360..1450 px/s)
+ * - Lower zone (normY > 0.64): continuous smooth downward scrolling (360..1450 px/s)
+ * - Middle neutral band (0.36..0.64): responsive direct vertical drag when moving fast, calm when steady
+ */
+export function evaluateVerticalScrollRate(normY, dy = 0, dtSec = 0.033, viewportH = 900) {
+  const dt = clamp(dtSec, 0.008, 0.12);
+  if (normY < 0.36) {
+    const t = clamp((0.36 - normY) / 0.28, 0, 1);
+    const speed = -(360 + 1090 * t * t);
+    return { pxDelta: speed * dt, zone: "UP", intensity: t };
+  }
+  if (normY > 0.64) {
+    const t = clamp((normY - 0.64) / 0.28, 0, 1);
+    const speed = 360 + 1090 * t * t;
+    return { pxDelta: speed * dt, zone: "DOWN", intensity: t };
+  }
+  const vy = dy / Math.max(0.016, dt);
+  if (Math.abs(vy) > 0.14) {
+    return {
+      pxDelta: dy * viewportH * 1.9,
+      zone: "DRAG",
+      intensity: clamp(Math.abs(vy) / 0.8, 0, 1),
+    };
+  }
+  return { pxDelta: 0, zone: "NEUTRAL", intensity: 0 };
+}
+
+/**
+ * Rolling-window (80..320ms) horizontal swipe detector with continuous same-direction cadence
+ * and opposite-direction anti-rebound guard so return strokes never undo the previous page flip.
+ */
+export function detectHorizontalSwipe(history, nowMs, lastSwipeMs = 0, lastSwipeDir = 0) {
+  if (!Array.isArray(history) || history.length < 2) {
+    return { triggered: false, dir: 0, progress: 0, avgVx: 0 };
+  }
+
+  const cur = history[history.length - 1];
+  let best = null;
+  let bestAbsDx = 0;
+
+  for (let i = history.length - 2; i >= 0; i--) {
+    const s = history[i];
+    const age = cur.t - s.t;
+    if (age < 80) continue;
+    if (age > 320) break;
+    const absDx = Math.abs(cur.x - s.x);
+    if (absDx > bestAbsDx) {
+      bestAbsDx = absDx;
+      best = s;
+    }
+  }
+
+  if (!best) {
+    return { triggered: false, dir: 0, progress: 0, avgVx: 0 };
+  }
+
+  const spanDx = cur.x - best.x;
+  const spanDy = cur.y - best.y;
+  const spanDt = Math.max(0.08, (cur.t - best.t) / 1000);
+  const avgVx = spanDx / spanDt;
+
+  const isHorizLikely = Math.abs(spanDx) >= Math.abs(spanDy) * 1.1;
+  const progress = isHorizLikely ? clamp(spanDx / 0.12, -1, 1) : 0;
+
+  const horizontalDominant = Math.abs(spanDx) >= Math.abs(spanDy) * 1.25;
+  if (!horizontalDominant || Math.abs(spanDx) < 0.12 || Math.abs(avgVx) < 0.38) {
+    return { triggered: false, dir: 0, progress, avgVx };
+  }
+
+  // Mirrored coords: swiping right-to-left (spanDx < 0) -> NEXT (+1); left-to-right -> PREV (-1)
+  const dir = spanDx < 0 ? 1 : -1;
+  const elapsed = nowMs - lastSwipeMs;
+
+  let allowed = false;
+  if (lastSwipeDir === 0 || dir === lastSwipeDir) {
+    allowed = elapsed >= 520;
+  } else {
+    allowed =
+      elapsed >= 950 ||
+      (elapsed >= 520 && Math.abs(avgVx) >= 0.95 && Math.abs(spanDx) >= 0.18);
+  }
+
+  return {
+    triggered: allowed,
+    dir: allowed ? dir : 0,
+    progress,
+    avgVx,
   };
 }
