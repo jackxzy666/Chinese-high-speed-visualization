@@ -53,6 +53,10 @@ const server = http.createServer((req, res) => {
 
       const ext = path.extname(targetPath).toLowerCase();
       const contentType = MIME[ext] || "application/octet-stream";
+      const isImmutableVendor = urlPath.includes("/public/vendor/mediapipe/");
+      const cacheControl = isImmutableVendor
+        ? "public, max-age=31536000, immutable"
+        : "no-cache";
       const totalSize = tStat.size;
       const rangeHeader = req.headers.range;
 
@@ -70,7 +74,7 @@ const server = http.createServer((req, res) => {
           "Accept-Ranges": "bytes",
           "Content-Length": end - start + 1,
           "Content-Type": contentType,
-          "Cache-Control": "no-cache",
+          "Cache-Control": cacheControl,
         });
         if (req.method === "HEAD") {
           res.end();
@@ -84,7 +88,7 @@ const server = http.createServer((req, res) => {
         "Content-Type": contentType,
         "Content-Length": totalSize,
         "Accept-Ranges": "bytes",
-        "Cache-Control": "no-cache",
+        "Cache-Control": cacheControl,
       });
       if (req.method === "HEAD") {
         res.end();

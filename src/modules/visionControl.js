@@ -8,9 +8,9 @@ import {
   evaluateVerticalScrollRate,
   selectPrimaryPose,
   stepSmoothScrollVelocity,
-} from "./visionGestureMath.js?v=20261202g";
-import { sonifier } from "./sonification.js?v=20261202g";
-import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261202g";
+} from "./visionGestureMath.js?v=20261203a";
+import { sonifier } from "./sonification.js?v=20261203a";
+import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261203a";
 
 const FIST_HOLD_MS = 1300;
 const STARTUP_LOCK_GRACE_MS = 2200;
@@ -53,6 +53,9 @@ const MEDIAPIPE_BUNDLE_URL = "../../public/vendor/mediapipe/vision_bundle.mjs";
 const MEDIAPIPE_WASM_DIR = "./public/vendor/mediapipe/wasm";
 const HAND_MODEL_URL = "./public/vendor/mediapipe/models/hand_landmarker.task";
 const POSE_MODEL_URL = "./public/vendor/mediapipe/models/pose_landmarker_lite.task";
+const MEDIAPIPE_CACHE_NAME = "crh-mediapipe-0.10.18";
+const DEFAULT_WASM_BYTES = 9_150_000;
+const DEFAULT_HAND_BYTES = 7_550_000;
 
 /**
  * Offline Edge Computer-Vision Gesture & Body-Posture Controller
@@ -85,6 +88,16 @@ export function initVisionControl(hooks = {}) {
   let stream = null;
   let handLandmarker = null;
   let poseLandmarker = null;
+  let handLoadPromise = null;
+  let poseLoadPromise = null;
+  let cachedVisionMod = null;
+  let cachedBaseFileset = null;
+  let cachedRuntimeFileset = null;
+  let cachedWasmBlobUrl = null;
+  let lastBootFromCache = false;
+  let prewarmStarted = false;
+  const inflightFetches = new Map();
+  let handProgressListeners = [];
   let rafId = 0;
   let lastVideoTime = -1;
   let frameCount = 0;
@@ -156,6 +169,8 @@ export function initVisionControl(hooks = {}) {
       lastScrollZone: "NEUTRAL",
       lastCommand: "",
       currentChapter: "hero",
+      bootTimeMs: 0,
+      fromCache: false,
     };
   }
   let telemetry = createEmptyTelemetry();
@@ -506,9 +521,9 @@ export function initVisionControl(hooks = {}) {
       sctx.stroke();
     }
 
-    // Continuous Vertical Scroll Zone rails (top 36% = UP, bottom 36% = DOWN)
-    const upY = h * 0.36;
-    const dnY = h * 0.64;
+    // Continuous Vertical Scroll Zone rails (top 34% = UP, bottom 34% = DOWN, calm 32% middle)
+    const upY = h * 0.34;
+    const dnY = h * 0.66;
     if (feedback && feedback.scrollZone === "UP") {
       const a = 0.14 + 0.18 * (feedback.scrollIntensity || 0);
       sctx.fillStyle = `rgba(122, 216, 197, ${a.toFixed(3)})`;
@@ -922,52 +937,315 @@ export function initVisionControl(hooks = {}) {
     }
   }
 
-  async function ensureModelsLoaded() {
-    if (handLandmarker && poseLandmarker) return true;
-    setStatus("2/3 正在载入离线 WASM 引擎…");
-    guide.setLoadingStep("2/3 载入离线 WASM 引擎…");
-    const visionMod = await import(MEDIAPIPE_BUNDLE_URL);
-    const { FilesetResolver, HandLandmarker, PoseLandmarker } = visionMod;
-    const fileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_DIR);
-    setStatus("3/3 正在加载 21 点手势与 33 点体态模型…");
-    guide.setLoadingStep("3/3 载入 21 点手势与 33 点体态模型…");
+  function fetchCachedAsset(url, expectedType, onByteProgress = null) {
+    const absUrl = new URL(url, window.location.href).href;
+    const existing = inflightFetches.get(absUrl);
+    if (existing) {
+      if (onByteProgress) {
+        existing.listeners.push(onByteProgress);
+        if (existing.lastLoaded > 0 || existing.lastTotal > 0) {
+          onByteProgress(existing.lastLoaded, existing.lastTotal, false);
+        }
+      }
+      return existing.promise;
+    }
 
-    const createWithFallback = async (Factory, opts) => {
-      try {
-        return await Factory.createFromOptions(fileset, {
-          ...opts,
-          baseOptions: { ...opts.baseOptions, delegate: "GPU" },
-        });
-      } catch {
-        return await Factory.createFromOptions(fileset, {
-          ...opts,
-          baseOptions: { ...opts.baseOptions, delegate: "CPU" },
-        });
+    const entry = {
+      listeners: onByteProgress ? [onByteProgress] : [],
+      lastLoaded: 0,
+      lastTotal: 0,
+      promise: null,
+    };
+    const notify = (loaded, total, fromCache) => {
+      entry.lastLoaded = loaded;
+      entry.lastTotal = total;
+      for (const fn of entry.listeners) {
+        try {
+          fn(loaded, total, fromCache);
+        } catch {}
       }
     };
 
-    const [hand, pose] = await Promise.all([
-      createWithFallback(HandLandmarker, {
-        baseOptions: { modelAssetPath: HAND_MODEL_URL },
-        runningMode: "VIDEO",
-        numHands: 2,
-        minHandDetectionConfidence: 0.62,
-        minHandPresenceConfidence: 0.58,
-        minTrackingConfidence: 0.58,
-      }),
-      createWithFallback(PoseLandmarker, {
-        baseOptions: { modelAssetPath: POSE_MODEL_URL },
-        runningMode: "VIDEO",
-        numPoses: 2,
-        minPoseDetectionConfidence: 0.55,
-        minPosePresenceConfidence: 0.55,
-        minTrackingConfidence: 0.55,
-      }),
-    ]);
+    entry.promise = (async () => {
+      let cache = null;
+      try {
+        if (typeof window !== "undefined" && "caches" in window && window.caches) {
+          cache = await window.caches.open(MEDIAPIPE_CACHE_NAME);
+          const hit = await cache.match(absUrl);
+          if (hit) {
+            const buf = await hit.arrayBuffer();
+            notify(buf.byteLength, buf.byteLength, true);
+            return { buffer: buf, fromCache: true };
+          }
+        }
+      } catch {}
 
-    handLandmarker = hand;
-    poseLandmarker = pose;
-    return true;
+      const res = await fetch(absUrl);
+      if (!res.ok) {
+        throw new Error(`Model asset HTTP ${res.status}: ${url}`);
+      }
+      const headerTotal = Number(res.headers.get("content-length")) || 0;
+      let mergedBytes = null;
+
+      if (res.body && typeof res.body.getReader === "function") {
+        const reader = res.body.getReader();
+        const chunks = [];
+        let loaded = 0;
+        let lastEmitMs = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value && value.byteLength) {
+            chunks.push(value);
+            loaded += value.byteLength;
+            const now = performance.now();
+            if (now - lastEmitMs >= 65 || (headerTotal > 0 && loaded >= headerTotal)) {
+              lastEmitMs = now;
+              notify(loaded, headerTotal || loaded, false);
+            }
+          }
+        }
+        mergedBytes = new Uint8Array(loaded);
+        let offset = 0;
+        for (const chunk of chunks) {
+          mergedBytes.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        notify(loaded, headerTotal || loaded, false);
+      } else {
+        const buf = await res.arrayBuffer();
+        mergedBytes = new Uint8Array(buf);
+        notify(mergedBytes.byteLength, mergedBytes.byteLength, false);
+      }
+
+      // Persist in browser Cache Storage BEFORE returning buffer so repeat visits load in < 1s
+      if (cache && mergedBytes) {
+        try {
+          await cache.put(
+            absUrl,
+            new Response(mergedBytes.slice(0), {
+              headers: {
+                "Content-Type": expectedType,
+                "Content-Length": String(mergedBytes.byteLength),
+              },
+            })
+          );
+        } catch {}
+      }
+      return { buffer: mergedBytes.buffer, fromCache: false };
+    })().finally(() => {
+      inflightFetches.delete(absUrl);
+    });
+
+    inflightFetches.set(absUrl, entry);
+    return entry.promise;
+  }
+
+  async function createTaskWithGpuTimeout(Factory, runtimeFileset, baseFileset, modelBuffer, opts, gpuTimeoutMs = 6000) {
+    const buildOptions = (delegate) => ({
+      ...opts,
+      baseOptions: {
+        // MediaPipe forbids setting both modelAssetPath and modelAssetBuffer simultaneously
+        modelAssetBuffer: new Uint8Array(modelBuffer.slice(0)),
+        delegate,
+      },
+    });
+
+    const attempt = async (fileset, delegate, timeoutMs = 0) => {
+      const taskPromise = Factory.createFromOptions(fileset, buildOptions(delegate));
+      if (!timeoutMs) return taskPromise;
+      taskPromise.catch(() => {});
+      let timer = 0;
+      try {
+        return await Promise.race([
+          taskPromise,
+          new Promise((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error(`MediaPipe ${delegate} timeout (${timeoutMs}ms)`)),
+              timeoutMs
+            );
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    try {
+      return await attempt(runtimeFileset, "GPU", gpuTimeoutMs);
+    } catch {
+      try {
+        return await attempt(runtimeFileset, "CPU", 0);
+      } catch {
+        return await attempt(baseFileset, "CPU", 0);
+      }
+    }
+  }
+
+  async function ensureHandModelLoaded(onProgress = null) {
+    if (handLandmarker) {
+      onProgress?.("端侧手势引擎就绪", 1);
+      return { fromCache: true };
+    }
+    if (onProgress) handProgressListeners.push(onProgress);
+    if (handLoadPromise) return handLoadPromise;
+
+    const emitProgress = (text, frac) => {
+      for (const fn of handProgressListeners) {
+        try {
+          fn(text, frac);
+        } catch {}
+      }
+    };
+
+    handLoadPromise = (async () => {
+      emitProgress("正在初始化离线 WASM 引擎…", 0.05);
+      if (!cachedVisionMod) {
+        cachedVisionMod = await import(MEDIAPIPE_BUNDLE_URL);
+      }
+      const { FilesetResolver, HandLandmarker } = cachedVisionMod;
+      if (!cachedBaseFileset) {
+        cachedBaseFileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_DIR);
+      }
+
+      const wasmProg = { loaded: 0, total: DEFAULT_WASM_BYTES, fromCache: false };
+      const handProg = { loaded: 0, total: DEFAULT_HAND_BYTES, fromCache: false };
+
+      const emitCombined = () => {
+        if (wasmProg.fromCache && handProg.fromCache) {
+          emitProgress("本地缓存极速载入中…", 0.88);
+          return;
+        }
+        const loadedSum = wasmProg.loaded + handProg.loaded;
+        const totalSum = Math.max(loadedSum, wasmProg.total + handProg.total, 1);
+        const ratio = clamp(loadedSum / totalSum, 0, 1);
+        const mbLoaded = (loadedSum / 1048576).toFixed(1);
+        const mbTotal = (totalSum / 1048576).toFixed(1);
+        const pct = Math.round(ratio * 100);
+        emitProgress(`载入端侧手势引擎 ${mbLoaded} / ${mbTotal} MB · ${pct}%`, 0.08 + ratio * 0.78);
+      };
+
+      const [wasmRes, handRes] = await Promise.all([
+        fetchCachedAsset(cachedBaseFileset.wasmBinaryPath, "application/wasm", (l, t, fc) => {
+          wasmProg.loaded = l;
+          if (t > 0) wasmProg.total = t;
+          wasmProg.fromCache = fc;
+          emitCombined();
+        }),
+        fetchCachedAsset(HAND_MODEL_URL, "application/octet-stream", (l, t, fc) => {
+          handProg.loaded = l;
+          if (t > 0) handProg.total = t;
+          handProg.fromCache = fc;
+          emitCombined();
+        }),
+      ]);
+
+      if (!cachedRuntimeFileset) {
+        if (cachedWasmBlobUrl) URL.revokeObjectURL(cachedWasmBlobUrl);
+        cachedWasmBlobUrl = URL.createObjectURL(
+          new Blob([wasmRes.buffer], { type: "application/wasm" })
+        );
+        cachedRuntimeFileset = {
+          ...cachedBaseFileset,
+          wasmBinaryPath: cachedWasmBlobUrl,
+        };
+      }
+
+      lastBootFromCache = Boolean(wasmRes.fromCache && handRes.fromCache);
+      emitProgress(
+        lastBootFromCache ? "本地缓存极速启动手势推理…" : "正在编译 21 点手势推理引擎…",
+        0.91
+      );
+
+      handLandmarker = await createTaskWithGpuTimeout(
+        HandLandmarker,
+        cachedRuntimeFileset,
+        cachedBaseFileset,
+        handRes.buffer,
+        {
+          runningMode: "VIDEO",
+          numHands: 2,
+          minHandDetectionConfidence: 0.62,
+          minHandPresenceConfidence: 0.58,
+          minTrackingConfidence: 0.58,
+        },
+        6000
+      );
+
+      emitProgress("21 点手势引擎就绪", 1);
+      return { fromCache: lastBootFromCache };
+    })()
+      .catch((err) => {
+        handLoadPromise = null;
+        throw err;
+      })
+      .finally(() => {
+        handProgressListeners = [];
+      });
+
+    return handLoadPromise;
+  }
+
+  function loadPoseInBackground(delayMs = 450) {
+    if (poseLandmarker) return Promise.resolve(poseLandmarker);
+    if (poseLoadPromise) return poseLoadPromise;
+
+    poseLoadPromise = (async () => {
+      if (delayMs > 0) {
+        await new Promise((r) => setTimeout(r, delayMs));
+      }
+      if (!active && !loading) return null;
+      if (!cachedVisionMod || !cachedBaseFileset || !cachedRuntimeFileset) {
+        if (handLoadPromise) await handLoadPromise;
+      }
+      if (!cachedVisionMod || !cachedBaseFileset || !cachedRuntimeFileset) return null;
+
+      const { PoseLandmarker } = cachedVisionMod;
+      const poseRes = await fetchCachedAsset(POSE_MODEL_URL, "application/octet-stream");
+      if (!active && !loading) return null;
+
+      poseLandmarker = await createTaskWithGpuTimeout(
+        PoseLandmarker,
+        cachedRuntimeFileset,
+        cachedBaseFileset,
+        poseRes.buffer,
+        {
+          runningMode: "VIDEO",
+          numPoses: 2,
+          minPoseDetectionConfidence: 0.55,
+          minPosePresenceConfidence: 0.55,
+          minTrackingConfidence: 0.55,
+        },
+        6000
+      );
+      return poseLandmarker;
+    })().catch(() => {
+      poseLoadPromise = null;
+      return null;
+    });
+
+    return poseLoadPromise;
+  }
+
+  function prewarmHandAssets() {
+    if (prewarmStarted || handLandmarker || active || loading) return;
+    prewarmStarted = true;
+    (async () => {
+      try {
+        if (!cachedVisionMod) {
+          cachedVisionMod = await import(MEDIAPIPE_BUNDLE_URL);
+        }
+        if (!cachedBaseFileset) {
+          cachedBaseFileset = await cachedVisionMod.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_DIR);
+        }
+        await Promise.all([
+          fetchCachedAsset(cachedBaseFileset.wasmBinaryPath, "application/wasm"),
+          fetchCachedAsset(HAND_MODEL_URL, "application/octet-stream"),
+        ]);
+      } catch {
+        prewarmStarted = false;
+      }
+    })();
   }
 
   function visionLoop(nowMs) {
@@ -1065,6 +1343,7 @@ export function initVisionControl(hooks = {}) {
     demoMode = false;
     inputMode = "camera";
     activeSource = "webcam";
+    const t0 = performance.now();
     telemetry = createEmptyTelemetry();
     telemetry.inputMode = "camera";
     telemetry.source = "webcam";
@@ -1077,29 +1356,44 @@ export function initVisionControl(hooks = {}) {
     toggleBtn.setAttribute("aria-pressed", "true");
     if (demoBtn) demoBtn.hidden = true;
     setCommand("INITIALIZING EDGE AI…");
-    setStatus("1/3 请求本地摄像头授权…");
-    guide.setLoadingStep("1/3 请求本地摄像头授权…");
+    setStatus("正在并行请求摄像头与端侧手势引擎…");
+    guide.setLoadingStep("请求摄像头并载入端侧手势引擎…", 0.04);
+
+    // Launch hand model download/cache hydration in parallel with camera permission prompt
+    const modelPromise = ensureHandModelLoaded((stepText, frac) => {
+      if (!loading) return;
+      setStatus(stepText);
+      guide.setLoadingStep(stepText, frac);
+    });
+    modelPromise.catch(() => {});
 
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw new Error("当前浏览器环境不支持摄像头接口");
       }
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: "user" },
-        audio: false,
-      });
-      if (videoEl) {
-        videoEl.removeAttribute("src");
-        videoEl.srcObject = stream;
-        await videoEl.play();
-      }
-      await ensureModelsLoaded();
+      const camPromise = (async () => {
+        const s = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: "user" },
+          audio: false,
+        });
+        stream = s;
+        if (videoEl) {
+          videoEl.removeAttribute("src");
+          videoEl.srcObject = stream;
+          await videoEl.play();
+        }
+      })();
+
+      const [, modelRes] = await Promise.all([camPromise, modelPromise]);
+      if (!loading) return;
       active = true;
       loading = false;
       visionReadyMs = performance.now();
+      telemetry.bootTimeMs = Math.round(visionReadyMs - t0);
+      telemetry.fromCache = Boolean(modelRes?.fromCache);
       guide.setLoadingStep(null);
       setStatus("EDGE AI · 本地推理零上传");
-      setCommand("READY · 挥手翻页 / 张臂拆解");
+      setCommand("READY · 挥手翻页 / 张掌滚卷");
       guide.setChapter(getActiveSectionId());
       guide.showToast(
         "swipe",
@@ -1110,6 +1404,8 @@ export function initVisionControl(hooks = {}) {
       );
       syncTelemetryDom(performance.now(), true);
       rafId = requestAnimationFrame(visionLoop);
+      // Stage 2: silently hydrate 33-point upper-body PoseLandmarker Lite in background
+      loadPoseInBackground(450);
     } catch (err) {
       loading = false;
       guide.setLoadingStep(null);
@@ -1138,6 +1434,7 @@ export function initVisionControl(hooks = {}) {
     demoMode = false;
     inputMode = "video";
     activeSource = url;
+    const t0 = performance.now();
     telemetry = createEmptyTelemetry();
     telemetry.inputMode = "video";
     telemetry.source = url;
@@ -1153,39 +1450,53 @@ export function initVisionControl(hooks = {}) {
     if (demoBtn) demoBtn.hidden = true;
     guide.setChapter(getActiveSectionId());
     guide.setLivePose("视频回放…", false);
-    guide.setLoadingStep("1/3 载入真实测试视频…");
+    guide.setLoadingStep("并行载入测试视频与端侧手势引擎…", 0.05);
     setStatus(`QA VIDEO // ${url.split("/").pop()}`);
+
+    const modelPromise = ensureHandModelLoaded((stepText, frac) => {
+      if (!loading) return;
+      guide.setLoadingStep(stepText, frac);
+    });
+    modelPromise.catch(() => {});
 
     try {
       if (!videoEl) throw new Error("Missing video element");
-      videoEl.srcObject = null;
-      videoEl.muted = true;
-      videoEl.loop = true;
-      videoEl.playsInline = true;
-      videoEl.crossOrigin = "anonymous";
-      videoEl.src = url;
-      await new Promise((resolve, reject) => {
-        const onReady = () => { cleanup(); resolve(); };
-        const onErr = () => { cleanup(); reject(new Error(`Video load failed: ${url}`)); };
-        const cleanup = () => {
-          videoEl.removeEventListener("loadeddata", onReady);
-          videoEl.removeEventListener("error", onErr);
-        };
-        if (videoEl.readyState >= 2) { resolve(); return; }
-        videoEl.addEventListener("loadeddata", onReady, { once: true });
-        videoEl.addEventListener("error", onErr, { once: true });
-      });
-      await videoEl.play();
-      await ensureModelsLoaded();
+      const videoLoadPromise = (async () => {
+        videoEl.srcObject = null;
+        videoEl.muted = true;
+        videoEl.loop = true;
+        videoEl.playsInline = true;
+        videoEl.crossOrigin = "anonymous";
+        videoEl.src = url;
+        await new Promise((resolve, reject) => {
+          const onReady = () => { cleanup(); resolve(); };
+          const onErr = () => { cleanup(); reject(new Error(`Video load failed: ${url}`)); };
+          const cleanup = () => {
+            videoEl.removeEventListener("loadeddata", onReady);
+            videoEl.removeEventListener("error", onErr);
+          };
+          if (videoEl.readyState >= 2) { resolve(); return; }
+          videoEl.addEventListener("loadeddata", onReady, { once: true });
+          videoEl.addEventListener("error", onErr, { once: true });
+        });
+        await videoEl.play();
+      })();
+
+      const [, modelRes] = await Promise.all([videoLoadPromise, modelPromise]);
+      if (!loading) return;
       active = true;
       loading = false;
       lastVideoTime = -1;
       visionReadyMs = performance.now();
+      telemetry.bootTimeMs = Math.round(visionReadyMs - t0);
+      telemetry.fromCache = Boolean(modelRes?.fromCache);
       guide.setLoadingStep(null);
       setStatus(`QA VIDEO // ${url.split("/").pop()}`);
       setCommand("REPLAY ACTIVE · 真实视频端侧推理中");
       syncTelemetryDom(performance.now(), true);
       rafId = requestAnimationFrame(visionLoop);
+      // Hydrate PoseLandmarker immediately in background for real-video body telemetry
+      loadPoseInBackground(0);
     } catch (err) {
       loading = false;
       guide.setLoadingStep(null);
@@ -1205,6 +1516,7 @@ export function initVisionControl(hooks = {}) {
     inputMode = "fixture";
     fixtureScenario = scenarioName;
     activeSource = scenarioName;
+    const t0 = performance.now();
     telemetry = createEmptyTelemetry();
     telemetry.inputMode = "fixture";
     telemetry.source = scenarioName;
@@ -1220,16 +1532,24 @@ export function initVisionControl(hooks = {}) {
     if (demoBtn) demoBtn.hidden = true;
     guide.setChapter(getActiveSectionId());
     guide.setLivePose("素材轨迹…", false);
-    guide.setLoadingStep("1/3 载入官方人手素材…");
+    guide.setLoadingStep("并行载入人手素材与端侧手势引擎…", 0.05);
     setStatus(`QA FIXTURE // ${scenarioName}`);
+
+    const modelPromise = ensureHandModelLoaded((stepText, frac) => {
+      if (!loading) return;
+      guide.setLoadingStep(stepText, frac);
+    });
+    modelPromise.catch(() => {});
 
     try {
       const base = "./tests/fixtures/gestures";
-      const [openPalm, fist, victory] = await Promise.all([
+      const imgsPromise = Promise.all([
         loadFixtureImage(`${base}/open_palm.jpg`),
         loadFixtureImage(`${base}/fist.jpg`),
         loadFixtureImage(`${base}/victory.jpg`),
       ]);
+      const [[openPalm, fist, victory], modelRes] = await Promise.all([imgsPromise, modelPromise]);
+      if (!loading) return;
       fixtureImgs = { openPalm, fist, victory };
       if (!fixtureCanvas) {
         fixtureCanvas = document.createElement("canvas");
@@ -1237,12 +1557,13 @@ export function initVisionControl(hooks = {}) {
         fixtureCanvas.height = 360;
         fixtureCtx = fixtureCanvas.getContext("2d");
       }
-      await ensureModelsLoaded();
       active = true;
       loading = false;
       fixtureStartMs = performance.now();
       lastFixtureInferMs = 0;
-      visionReadyMs = performance.now();
+      visionReadyMs = fixtureStartMs;
+      telemetry.bootTimeMs = Math.round(visionReadyMs - t0);
+      telemetry.fromCache = Boolean(modelRes?.fromCache);
       guide.setLoadingStep(null);
       setStatus(`QA FIXTURE // ${scenarioName}`);
       setCommand(`FIXTURE ACTIVE · ${scenarioName}`);
@@ -1317,6 +1638,7 @@ export function initVisionControl(hooks = {}) {
     toggleBtn.setAttribute("aria-pressed", "false");
   }
 
+  toggleBtn.addEventListener("pointerenter", prewarmHandAssets, { once: true, passive: true });
   toggleBtn.addEventListener("click", () => {
     if (active || !pipEl.hidden) stop();
     else start();

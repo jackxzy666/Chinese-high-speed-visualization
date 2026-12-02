@@ -203,6 +203,8 @@ export function initVisionGuide({ onUnlock, onTryGesture, onToggleDock } = {}) {
   const dockSideBtn = document.getElementById("btnVisionDockSide");
   const loaderOverlay = document.getElementById("visionLoaderOverlay");
   const loaderText = document.getElementById("visionLoaderText");
+  const loadTrack = document.getElementById("visionLoadTrack");
+  const loadFill = document.getElementById("visionLoadFill");
 
   const toastEl = document.getElementById("visionActionToast");
   const toastIconEl = document.getElementById("visionToastIcon");
@@ -319,13 +321,23 @@ export function initVisionGuide({ onUnlock, onTryGesture, onToggleDock } = {}) {
     });
   }
 
-  function setLoadingStep(stepText) {
+  function setLoadingStep(stepText, progress = null) {
     if (!loaderOverlay) return;
     if (!stepText) {
       loaderOverlay.hidden = true;
+      if (loadTrack) loadTrack.hidden = true;
       return;
     }
     if (loaderText) loaderText.textContent = stepText;
+    if (loadTrack && loadFill) {
+      if (typeof progress === "number" && Number.isFinite(progress)) {
+        loadTrack.hidden = false;
+        const pct = Math.max(0.03, Math.min(1, progress));
+        loadFill.style.transform = `scaleX(${pct.toFixed(3)})`;
+      } else {
+        loadTrack.hidden = true;
+      }
+    }
     loaderOverlay.hidden = false;
   }
 

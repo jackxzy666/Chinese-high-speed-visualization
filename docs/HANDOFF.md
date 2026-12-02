@@ -5,8 +5,8 @@
 status: IDLE
 owner: muamu925c
 started_at: 2026-12-02T01:13:00+08:00
-updated_at: 2026-12-02T16:50:00+08:00
-finished_at: 2026-12-02T16:50:00+08:00
+updated_at: 2026-12-03T00:40:00+08:00
+finished_at: 2026-12-03T00:40:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -70,6 +70,19 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-12-03 00:40 (+08:00) · by muamu925c
+- **状态**：已完成 MediaPipe 端侧两阶段缓存极速启动改造与张掌滚速舒缓调优（`?v=20261203a`），经 Node 单测与实机 Chrome 冷启动 / 热缓存重载 / 真实视频双阶段挂载三组验证全部通过（`0` 报错、`0` 失败请求），推送至 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要（`?v=20261203a`）**：
+  1. **两阶段渐进式启动与 Cache Storage 持久化（`src/modules/visionControl.js`、`server.mjs`）**：
+     - 拆分 `ensureModelsLoaded()` 为「一阶段手势先启（`ensureHandModelLoaded`）+ 二阶段体态静默后台挂载（`loadPoseInBackground`）」，启动阶段不再因等待 `pose_landmarker_lite.task`（5.5 MB）或双模型并发争抢 WebGL GPU 而卡死在 `3/3`。
+     - 引入浏览器持久化缓存 `caches.open("crh-mediapipe-0.10.18")`（配合 `server.mjs` 对 `/public/vendor/mediapipe/` 下发 `Cache-Control: public, max-age=31536000, immutable`）与 `modelAssetBuffer` + WASM `Blob` URL 实例化，二次打开或刷新零重复下载（本地实测冷启 `350 ms` → 热启 `152 ms`，`fromCache: true`）。
+     - 摄像头授权（`getUserMedia`）与手势引擎下载并行执行；为 `#btnVisionToggle` 增加一次性 `pointerenter` 悬停静默预热（不请求摄像头、不改动 DOM）；为 GPU Delegate 增加 `6000 ms` 超时保护自动平滑降级 CPU。
+  2. **实时字节级加载进度条（`index.html`、`src/styles/components.css`、`src/modules/visionGuide.js`）**：在 `#visionLoaderOverlay` 内新增 `#visionLoadTrack` / `#visionLoadFill` GPU `scaleX` 进度轨，下载时实时流式播报 `载入端侧手势引擎 X.X / Y.Y MB · NN%` 或 `本地缓存极速载入中…`。
+  3. **张掌持续上下滚速展厅级舒缓调优（`src/modules/visionGestureMath.js`、`src/modules/visionControl.js`）**：将中区静默带拓宽至 `0.34..0.66`（同步更新画布虚线导轨），上下区连续速度由 `320..1280 px/s` 降为柔和阅读节拍 `135..540 px/s`（`y=0.80` 约 `236 px/s`，1 秒推进 ~`202 px`），并将加速阻尼系数由 `8.5` 调柔至 `6.5`（刹车保持 `11.5`）。
+- **验证情况**：
+  - 35/35 JS/MJS 通过 `node --check`，0 旧版本戳残留；Node 手势数学单测通过（`dnMidPxPerSec: 236`，1 秒推进 `202 px`，连挥 `swipeDirs: [1,1,1]` 零反弹）；
+  - 实机 Chrome 3 组验证全通过（`0` 控制台错误、`0` 失败网络请求）：冷启 `?visionFixture=scroll_down_up` 耗时 `bootTimeMs=350ms`（`fromCache: false`），116/116 检测，下滚阶段 `maxScrollY=388` 且 `scrollReversalsInHold=0`；热重载 `fromCache: true`、`bootTimeMs=152ms` 且 `.wasm`/`.task` 零重复请求；真实视频 `?visionVideo=./tests/fixtures/gestures/sign_hello_real.webm` 热启 `178ms`，`handDetectedFrames=21` 且后台二阶段 `PoseLandmarker` 在 `764ms` 内自动挂载输出 `poseDetectedFrames=10`。
 
 ### 2026-12-02 16:50 (+08:00) · by muamu925c
 - **状态**：已完成 MediaPipe 真实视频与官方人手素材回放测试体系搭建（`?v=20261202g`），实机运行 5 组真实媒体神经网络回归测试并顺带捕获修复了「回手归位误触发反向翻页」真实缺陷，产出可供外部 Agent 直接接手测试与优化的专项交接文档 `docs/VISION-QA-HANDOFF.md`，推送 `origin/main`，锁已释放（`IDLE`）。

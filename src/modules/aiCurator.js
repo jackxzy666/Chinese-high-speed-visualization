@@ -1,6 +1,6 @@
-import { buildReachabilityIndex, computeTopologyMetrics } from "../algorithms/topology.js?v=20261202g";
-import { shortCityName } from "../data/loader.js?v=20261202g";
-import { sonifier } from "./sonification.js?v=20261202g";
+import { buildReachabilityIndex, computeTopologyMetrics } from "../algorithms/topology.js?v=20261203a";
+import { shortCityName } from "../data/loader.js?v=20261203a";
+import { sonifier } from "./sonification.js?v=20261203a";
 
 const QUICK_PROMPTS = [
   { label: "成都 4h 生活圈", query: "从成都出发 4 小时能抵达哪些城市？" },

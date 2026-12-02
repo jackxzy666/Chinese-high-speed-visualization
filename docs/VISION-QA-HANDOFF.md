@@ -1,7 +1,7 @@
 # MediaPipe 端侧体感交互 · 外部 Agent 独立测试与优化交接文档
 
 > **用途**：本文件可直接发送给任意 AI Coding / QA Agent（Playwright、Browser Agent、Codex、Claude Code 等）执行**无物理摄像头依赖的真实视频 / 真实人手端侧推理回归测试、手感调优与缺陷排查**。
-> **当前版本**：`?v=20261202g`（离线 `@mediapipe/tasks-vision@0.10.18`，零外网 CDN）
+> **当前版本**：`?v=20261203a`（离线 `@mediapipe/tasks-vision@0.10.18`，两阶段手势先启 + Cache Storage 持久化缓存，零外网 CDN）
 > **并发修改协议**：如需修改仓库源码，请务必先阅读并遵守仓库根目录 `AGENTS.md` 与 `docs/HANDOFF.md` 的异步锁机制。
 
 ---
@@ -59,7 +59,9 @@ PORT=4174 node server.mjs
     "lastPose": "OPEN_PALM",
     "lastScrollZone": "NEUTRAL",
     "lastCommand": "SWIPE NEXT → ZHONGYUAN",
-    "currentChapter": "zhongyuan"
+    "currentChapter": "zhongyuan",
+    "bootTimeMs": 152,
+    "fromCache": true
   }
   ```
 
@@ -81,15 +83,15 @@ PORT=4174 node server.mjs
 
 ---
 
-## 4. 量化验收门槛与当前实测基线（`?v=20261202g` 实机浏览器实测）
+## 4. 量化验收门槛与当前实测基线（`?v=20261203a` 实机浏览器实测）
 
-所有 5 组场景必须在 `0` 控制台错误、`0` 失败网络请求（`status >= 400`）下通过以下门槛：
+所有场景必须在 `0` 控制台错误、`0` 失败网络请求（`status >= 400`）下通过以下门槛：
 
-| 场景 ID | 测试 URL | 等待时长 | 验收硬门槛 | 当前实测基线（`2026-12-02` 实机浏览器实测） |
+| 场景 ID | 测试 URL | 等待时长 | 验收硬门槛 | 当前实测基线（实机 Chrome 实测） |
 |---|---|---|---|---|
 | **A. 真实挥手视频** | `?visionVideo=./tests/fixtures/gestures/hand_wave_real.webm` | `6.0s` | `handDetectedFrames / framesProcessed >= 0.80`；`poseDetectedFrames > 0`；0 报错 | `149 / 158`（`94.3%` 手部检测），`157 / 158`（`99.4%` 体态检测），`0` 报错 |
-| **B. 真实上肢手语视频** | `?visionVideo=./tests/fixtures/gestures/sign_hello_real.webm` | `6.0s` | `handDetectedFrames > 0` 且 `poseDetectedFrames > 0`；`scrollReversalsInHold === 0` | `191 / 191`（`100%` 手部），`190 / 191`（`99.5%` 体态），平滑下滚至 `scrollY=5090`，`scrollReversalsInHold=0` |
-| **C. 真实下垂手掌持续滚卷** | `?visionFixture=scroll_down_up` | `4.2s` + `3.5s` | 4.2s 时 `scrollY > 300`；7.7s 时平稳回滚减小；全程 **`scrollReversalsInHold === 0`** | `220/220`（`100%` `OPEN_PALM`），`t1: scrollY=1038 (max 1040)` → `t2: scrollY=142`，**`scrollReversalsInHold=0`** |
+| **B. 真实上肢手语视频（双阶段启动）** | `?visionVideo=./tests/fixtures/gestures/sign_hello_real.webm` | `1.0s`–`6.0s` | `handDetectedFrames > 0` 且后台二阶段 `poseDetectedFrames > 0`；`scrollReversalsInHold === 0` | 热启 `bootTimeMs=178ms`（`fromCache: true`），`764ms` 内 `handDetectedFrames=21`、`poseDetectedFrames=10`、`0` 报错 |
+| **C. 真实下垂手掌舒缓滚卷 + 冷/热缓存** | `?visionFixture=scroll_down_up` | `4.2s` + 重载 | 4.2s 时舒缓推进（`300..650px`）；全程 **`scrollReversalsInHold === 0`**；热重载 `fromCache === true` 且无 `.wasm`/`.task` 重复请求 | 冷启 `bootTimeMs=350ms`（`fromCache: false`），`116/116` 检测，下滚 `maxScrollY=388` 且 **`scrollReversalsInHold=0`**；热重载 **`bootTimeMs=152ms`、`fromCache: true`** |
 | **D. 连续 3+ 次挥手连翻（含回手防反弹）** | `?visionFixture=multi_swipe` | `7.0s` | `swipeCount >= 3`；**`swipeDirs` 仅含 `1`（零 `-1` 回手误反弹）**；`currentChapter` 跨越 `train` 及之后 | `205/205` `OPEN_PALM`，**`swipeCount=4`，`swipeDirs=[1,1,1,1]`（0 反弹）**，直达 `zhongyuan (scrollY=9210)` |
 | **E. 握拳锁定 + 张掌解锁闭环** | `?visionFixture=fist_lock` | `6.5s` | `poseCounts.FIST > 0`；`lockCount >= 1`；`unlockCount >= 1` | `174/174` 检测（`126 OPEN_PALM`, `48 FIST`），**`lockCount=1, unlockCount=1`**，状态回落 `UNLOCKED` |
 
@@ -98,13 +100,16 @@ PORT=4174 node server.mjs
 ```bash
 node --input-type=module -e '
 import assert from "node:assert/strict";
-import { classifyHandPose, evaluateVerticalScrollRate, stepSmoothScrollVelocity, detectHorizontalSwipe } from "./src/modules/visionGestureMath.js";
-assert.equal(evaluateVerticalScrollRate(0.50, 0.03, 1/30).speedPxPerSec, 0);
-assert(evaluateVerticalScrollRate(0.80).speedPxPerSec > 400);
-assert(evaluateVerticalScrollRate(0.20).speedPxPerSec < -400);
-let v = 0; for (let i = 0; i < 60; i++) v = stepSmoothScrollVelocity(v, 600, 1/60);
-assert(v > 550);
-console.log("visionGestureMath quick smoke PASS");
+import { evaluateVerticalScrollRate, stepSmoothScrollVelocity } from "./src/modules/visionGestureMath.js";
+assert.equal(evaluateVerticalScrollRate(0.50).speedPxPerSec, 0);
+assert.equal(evaluateVerticalScrollRate(0.34).speedPxPerSec, 0);
+assert.equal(evaluateVerticalScrollRate(0.66).speedPxPerSec, 0);
+const mid = evaluateVerticalScrollRate(0.80).speedPxPerSec;
+assert(mid >= 200 && mid <= 280, `mid=${mid}`);
+assert(Math.abs(evaluateVerticalScrollRate(0.95).speedPxPerSec - 540) < 1e-6);
+let v = 0; for (let i = 0; i < 60; i++) v = stepSmoothScrollVelocity(v, mid, 1/60);
+assert(v > 220 && v <= mid + 1);
+console.log("visionGestureMath quick smoke PASS", { midPxPerSec: Math.round(mid) });
 '
 ```
 
@@ -114,11 +119,11 @@ console.log("visionGestureMath quick smoke PASS");
 
 | 模块文件 | 核心职责 | 关键可调常量 / 符号 |
 |---|---|---|
-| `src/modules/visionGestureMath.js` | 纯数学滤波、姿态分类、速度区滚动、滑动窗口挥手检测（零 DOM 依赖） | `isExt` 抗透视伸指比 `1.06`；`evaluateVerticalScrollRate` 上/下滚区边界 `0.36 / 0.64`、速度 `320..1280 px/s`；`stepSmoothScrollVelocity` 阻尼系数 `8.5 / 11.5`；`detectHorizontalSwipe` 窗口 `80..260ms`、位移 `≥0.14`、速度 `≥0.82/s`、同向冷却 `520ms`、反向防反弹 `1250ms`（强反挥 `≥1.35/s` 可提前） |
-| `src/modules/visionControl.js` | MediaPipe 懒加载、60/120fps `behavior:"instant"` 滚动循环、多幕连翻队列、OLED 骨骼画布、视频/素材回放与遥测 | `FIST_HOLD_MS = 1300`；`STARTUP_LOCK_GRACE_MS = 2200`；`PALM_UNLOCK_MS = 650`；`fPalmX = OneEuroFilter(1.8, 2.5)`；`pendingNavIdx`（`1800ms` 连翻队列）；`240ms` `NEUTRAL` 滞回；`NAV_STOPS`（12 幕）；`window.__CRH_VISION__` |
-| `src/modules/visionGuide.js` | 9 组纯矢量 GPU 动画 SVG、按章节动态编排、可点击试演、顶部动效浮条、9 格图鉴弹窗与 `⇄` 换边 | `GESTURE_CATALOG`（9 组 SVG）；`CHAPTER_GUIDES`（12 幕推荐组合）；`initVisionGuide` |
-| `src/styles/components.css` | 体感窗 `276px` 样式、9 组 `@keyframes`、雷达加载态、隔空瞄准高亮 `.vision-air-hover`、换边与胶囊避让 | `.vision-hud-pip` / `.vision-hud-pip.dock-left` / `.vision-coach-item` / `.vision-action-toast` / `.vision-guide-dialog` |
-| `server.mjs` | 离线静态服务，已配置 `.wasm` (`application/wasm`)、`.task`、`.webm`、`.mp4` 及 HTTP `206 Range` | `MIME` 映射与 `Range` 流式分发 |
+| `src/modules/visionGestureMath.js` | 纯数学滤波、姿态分类、速度区滚动、滑动窗口挥手检测（零 DOM 依赖） | `isExt` 抗透视伸指比 `1.06`；`evaluateVerticalScrollRate` 上/下滚区边界 `0.34 / 0.66`、展厅舒缓速度 `135..540 px/s`；`stepSmoothScrollVelocity` 阻尼系数 `6.5 / 11.5`；`detectHorizontalSwipe` 窗口 `80..260ms`、位移 `≥0.14`、速度 `≥0.82/s`、同向冷却 `520ms`、反向防反弹 `1250ms`（强反挥 `≥1.35/s` 可提前） |
+| `src/modules/visionControl.js` | MediaPipe 两阶段启动（手势先启 + 体态后台挂载）、Cache Storage (`crh-mediapipe-0.10.18`) 持久化、悬停静默预热、GPU `6000ms` 超时降级 CPU、60/120fps `behavior:"instant"` 滚动循环、多幕连翻队列、OLED 骨骼画布、视频/素材回放与遥测 | `MEDIAPIPE_CACHE_NAME = "crh-mediapipe-0.10.18"`；`FIST_HOLD_MS = 1300`；`STARTUP_LOCK_GRACE_MS = 2200`；`PALM_UNLOCK_MS = 650`；`fPalmX = OneEuroFilter(1.8, 2.5)`；`pendingNavIdx`（`1800ms` 连翻队列）；`240ms` `NEUTRAL` 滞回；`NAV_STOPS`（12 幕）；`window.__CRH_VISION__` |
+| `src/modules/visionGuide.js` | 9 组纯矢量 GPU 动画 SVG、按章节动态编排、可点击试演、实时加载进度轨、顶部动效浮条、9 格图鉴弹窗与 `⇄` 换边 | `GESTURE_CATALOG`（9 组 SVG）；`CHAPTER_GUIDES`（12 幕推荐组合）；`setLoadingStep(stepText, progress)`；`initVisionGuide` |
+| `src/styles/components.css` | 体感窗 `276px` 样式、9 组 `@keyframes`、雷达加载态与 `#visionLoadTrack` 进度条、隔空瞄准高亮 `.vision-air-hover`、换边与胶囊避让 | `.vision-hud-pip` / `.vision-hud-pip.dock-left` / `.vision-load-track` / `.vision-coach-item` / `.vision-action-toast` / `.vision-guide-dialog` |
+| `server.mjs` | 离线静态服务，已配置 `.wasm` (`application/wasm`)、`.task`、`.webm`、`.mp4`、HTTP `206 Range` 及 `/public/vendor/mediapipe/` 长效不可变缓存 | `MIME` 映射、`Range` 流式分发、`Cache-Control: public, max-age=31536000, immutable` |
 
 ---
 
@@ -136,7 +141,7 @@ console.log("visionGestureMath quick smoke PASS");
 
 ```markdown
 ### MediaPipe 体感专项 QA 报告
-- Commit / 版本：?v=20261202g
+- Commit / 版本：?v=20261203a
 - 浏览器与视口：
 - 控制台错误 / 失败请求数：
 

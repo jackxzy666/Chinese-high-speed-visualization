@@ -206,21 +206,21 @@ export function estimateBodyTelemetry(pose) {
 }
 
 /**
- * Tremor-free continuous vertical palm velocity-zone scroll:
- * - Upper zone (normY < 0.36): smooth upward velocity (-320..-1280 px/s)
- * - Lower zone (normY > 0.64): smooth downward velocity (+320..+1280 px/s)
- * - Middle neutral band (0.36..0.64): strictly 0 px/s (zero hand-tremor jitter)
+ * Tremor-free museum-pace continuous vertical palm velocity-zone scroll:
+ * - Upper zone (normY < 0.34): smooth upward velocity (-135..-540 px/s)
+ * - Lower zone (normY > 0.66): smooth downward velocity (+135..+540 px/s)
+ * - Middle neutral band (0.34..0.66): strictly 0 px/s (zero hand-tremor jitter)
  */
 export function evaluateVerticalScrollRate(normY, _dy = 0, dtSec = 0.033, _viewportH = 900) {
   const dt = clamp(dtSec, 0.008, 0.12);
-  if (normY < 0.36) {
-    const t = clamp((0.36 - normY) / 0.28, 0, 1);
-    const speedPxPerSec = -(320 + 960 * t * t);
+  if (normY < 0.34) {
+    const t = clamp((0.34 - normY) / 0.28, 0, 1);
+    const speedPxPerSec = -(135 + 405 * t * t);
     return { speedPxPerSec, pxDelta: speedPxPerSec * dt, zone: "UP", intensity: t };
   }
-  if (normY > 0.64) {
-    const t = clamp((normY - 0.64) / 0.28, 0, 1);
-    const speedPxPerSec = 320 + 960 * t * t;
+  if (normY > 0.66) {
+    const t = clamp((normY - 0.66) / 0.28, 0, 1);
+    const speedPxPerSec = 135 + 405 * t * t;
     return { speedPxPerSec, pxDelta: speedPxPerSec * dt, zone: "DOWN", intensity: t };
   }
   return { speedPxPerSec: 0, pxDelta: 0, zone: "NEUTRAL", intensity: 0 };
@@ -231,7 +231,7 @@ export function evaluateVerticalScrollRate(normY, _dy = 0, dtSec = 0.033, _viewp
  */
 export function stepSmoothScrollVelocity(currentVel, targetVel, dtSec) {
   const dt = clamp(dtSec, 0.004, 0.05);
-  const lambda = Math.abs(targetVel) > 1 ? 8.5 : 11.5;
+  const lambda = Math.abs(targetVel) > 1 ? 6.5 : 11.5;
   const alpha = 1 - Math.exp(-lambda * dt);
   const next = currentVel + (targetVel - currentVel) * alpha;
   return targetVel === 0 && Math.abs(next) < 6 ? 0 : next;
