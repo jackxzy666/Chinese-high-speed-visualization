@@ -7,9 +7,10 @@ import {
   estimateBodyTelemetry,
   evaluateVerticalScrollRate,
   selectPrimaryPose,
-} from "./visionGestureMath.js?v=20261202e";
-import { sonifier } from "./sonification.js?v=20261202e";
-import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261202e";
+  stepSmoothScrollVelocity,
+} from "./visionGestureMath.js?v=20261202f";
+import { sonifier } from "./sonification.js?v=20261202f";
+import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261202f";
 
 const FIST_HOLD_MS = 1300;
 const STARTUP_LOCK_GRACE_MS = 2200;
@@ -119,6 +120,10 @@ export function initVisionControl(hooks = {}) {
   let visionReadyMs = 0;
   let palmUnlockStartMs = 0;
   let hoveredEl = null;
+  let scrollVelTarget = 0;
+  let scrollVelCurrent = 0;
+  let scrollSubPx = 0;
+  let lastRafMs = 0;
   let canvasFeedback = {
     fistProgress: 0,
     fistCenter: null,
@@ -127,9 +132,21 @@ export function initVisionControl(hooks = {}) {
     scrollIntensity: 0,
   };
 
-  window.addEventListener("wheel", () => { pendingNavIdx = null; }, { passive: true });
+  function haltSmoothScroll() {
+    scrollVelTarget = 0;
+    scrollVelCurrent = 0;
+    scrollSubPx = 0;
+  }
+
+  window.addEventListener("wheel", () => {
+    pendingNavIdx = null;
+    haltSmoothScroll();
+  }, { passive: true });
   window.addEventListener("pointerdown", (e) => {
-    if (!pipEl.contains(e.target)) pendingNavIdx = null;
+    if (!pipEl.contains(e.target)) {
+      pendingNavIdx = null;
+      haltSmoothScroll();
+    }
   }, { passive: true });
 
   function clearAirHover() {
@@ -253,6 +270,7 @@ export function initVisionControl(hooks = {}) {
   }
 
   function stepChapter(dir) {
+    haltSmoothScroll();
     const now = performance.now();
     const baseIdx =
       pendingNavIdx != null && now < pendingNavUntilMs
@@ -505,6 +523,7 @@ export function initVisionControl(hooks = {}) {
     const tSec = nowMs / 1000;
     const actId = getActiveSectionId();
     guide.setChapter(actId);
+    scrollVelTarget = 0;
     canvasFeedback = {
       fistProgress: 0,
       fistCenter: null,
@@ -694,25 +713,24 @@ export function initVisionControl(hooks = {}) {
         return;
       }
 
-      // B. Continuous vertical palm scrolling (Upper UP zone / Lower DOWN zone / Mid-band drag)
-      const dt = prevPalmTs > 0 ? clamp((nowMs - prevPalmTs) / 1000, 0.012, 0.12) : 0.033;
-      const dy = prevPalmY != null ? my - prevPalmY : 0;
-      const scrollRes = evaluateVerticalScrollRate(my, dy, dt, window.innerHeight || 900);
+      // B. Smooth 60/120fps continuous vertical palm scroll (velocity fed into rAF loop)
+      const scrollRes = evaluateVerticalScrollRate(my);
       canvasFeedback.scrollZone = scrollRes.zone;
       canvasFeedback.scrollIntensity = scrollRes.intensity;
 
       const inContinuousScrollZone = scrollRes.zone === "UP" || scrollRes.zone === "DOWN";
 
       if (inContinuousScrollZone) {
-        // Always allow continuous vertical scroll across ALL 12 chapters (never trapped!)
+        // Feed continuous target velocity to 60/120fps display loop (behavior: "instant", zero jitter!)
         pendingNavIdx = null;
-        window.scrollBy({ top: scrollRes.pxDelta, behavior: "auto" });
+        scrollVelTarget = scrollRes.speedPxPerSec;
         guide.setActiveGesture("scroll");
         guide.setLivePose(scrollRes.zone === "UP" ? "持续上滚" : "持续下滚", true);
         setCommand(scrollRes.zone === "UP" ? "▲ PALM SCROLL UP · 持续上滚" : "▼ PALM SCROLL DOWN · 持续下滚");
         prevDialAngle = null;
       } else if (actId === "reachability" && hands.length === 1) {
         // Middle band in Act 9 -> Wrist-dial rotates 32-Hub Star-Wheel
+        scrollVelTarget = 0;
         guide.setActiveGesture("dial");
         if (prevDialAngle != null) {
           let dA = h0.wristAngle - prevDialAngle;
@@ -726,6 +744,7 @@ export function initVisionControl(hooks = {}) {
         prevDialAngle = h0.wristAngle;
       } else if (actId === "evolution" && hands.length === 1 && Math.abs(swipeRes.avgVx) < 0.42) {
         // Middle band in Act 4 -> Smooth year scrub
+        scrollVelTarget = 0;
         guide.setActiveGesture("scrub");
         const yearF = 2008 + clamp((mx - 0.16) / 0.68, 0, 1) * 18.95;
         if (Math.abs(yearF - lastScrubYear) > 0.08) {
@@ -734,14 +753,8 @@ export function initVisionControl(hooks = {}) {
         }
         setCommand(`TIMELINE SCRUB ${Math.floor(yearF)}`);
         prevDialAngle = null;
-      } else if (scrollRes.zone === "DRAG" && Math.abs(scrollRes.pxDelta) > 0.5) {
-        // Middle band deliberate vertical drag
-        pendingNavIdx = null;
-        window.scrollBy({ top: scrollRes.pxDelta, behavior: "auto" });
-        guide.setActiveGesture("scroll");
-        setCommand("PALM GLIDE // 缓移漫游");
-        prevDialAngle = null;
       } else {
+        scrollVelTarget = 0;
         guide.setActiveGesture("swipe");
         prevDialAngle = null;
       }
@@ -813,6 +826,26 @@ export function initVisionControl(hooks = {}) {
       return;
     }
     rafId = requestAnimationFrame(visionLoop);
+
+    // 60/120fps display-synced momentum scroll (decoupled from 24-30fps webcam frames)
+    // Uses behavior: "instant" to override CSS html { scroll-behavior: smooth } and eliminate jitter!
+    const rafDt = lastRafMs > 0 ? clamp((nowMs - lastRafMs) / 1000, 0.004, 0.05) : 0.016;
+    lastRafMs = nowMs;
+    if (!demoMode && !locked) {
+      scrollVelCurrent = stepSmoothScrollVelocity(scrollVelCurrent, scrollVelTarget, rafDt);
+      if (Math.abs(scrollVelCurrent) >= 6) {
+        scrollSubPx += scrollVelCurrent * rafDt;
+        const wholePx = Math.trunc(scrollSubPx);
+        if (wholePx !== 0) {
+          scrollSubPx -= wholePx;
+          window.scrollBy({ top: wholePx, behavior: "instant" });
+        }
+      } else {
+        scrollSubPx = 0;
+      }
+    } else if (locked) {
+      haltSmoothScroll();
+    }
 
     if (demoMode) {
       const ph = nowMs / 1000;
@@ -937,6 +970,8 @@ export function initVisionControl(hooks = {}) {
     pendingNavUntilMs = 0;
     lastOpenPalmMs = 0;
     lastScrubYear = -1;
+    lastRafMs = 0;
+    haltSmoothScroll();
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = 0;

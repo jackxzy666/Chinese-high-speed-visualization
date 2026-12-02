@@ -5,8 +5,8 @@
 status: IDLE
 owner: muamu925c
 started_at: 2026-12-02T01:13:00+08:00
-updated_at: 2026-12-02T16:24:00+08:00
-finished_at: 2026-12-02T16:24:00+08:00
+updated_at: 2026-12-02T16:29:00+08:00
+finished_at: 2026-12-02T16:29:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -70,6 +70,16 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-12-02 16:29 (+08:00) · by muamu925c
+- **状态**：已根除手掌持续下垂/上抬滚动时的画面高频抖动问题（`?v=20261202f`），将体感滚动升级为 60/120fps 显示刷新率同步阻尼推进，经 Node 60fps 单调平滑测试与实机浏览器复检通过，一并推送至 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要（`?v=20261202f`）**：
+  1. **根除 `html { scroll-behavior: smooth }` 引起的每帧抖动（`visionControl.js`）**：将连续滚动调用由 `window.scrollBy(..., behavior: "auto")`（会继承 CSS `smooth` 导致每帧反复重启 400ms 插值而剧烈抖动）改为显式 `behavior: "instant"`。
+  2. **60/120fps 显示帧同步阻尼滚动（`visionGestureMath.js`、`visionControl.js`）**：新增 `stepSmoothScrollVelocity` 指数阻尼速度器与亚像素累加器，在 `visionLoop` 每次 `requestAnimationFrame`（早于 24–30fps 摄像头去重早退）按显示刷新率平滑消费 `scrollVelTarget`，彻底消除摄像头低帧率跳跃感；手掌返回中区或离场时平滑刹停，手动滚轮/点击/翻页/锁定时即时归零。
+  3. **中区零手抖静默（`visionGestureMath.js`）**：移除中区 `±dy` 敏感微拖拽，中区（`36%–64%`）严格输出 `0 px/s`，杜绝手部微颤引起上下震荡；验证手掌自然下垂（腕高指低）仍稳定识别为 `OPEN_PALM` 并顺滑触发 `▼ 下滚区`。
+- **验证情况**：
+  - 35/35 JS/MJS 文件通过 `node --check`，0 旧版本戳残留；Node 单元验证 60fps 持续下滚/上滚每帧严格单调递增/递减（`±564px / 1s`）、回中平滑归零、中区 `±0.03` 手抖 `0 px/s`、倒置下垂手掌 `OPEN_PALM`、3 连挥零反弹及零 `behavior: "auto"` 残留；
+  - 实机浏览器（`http://127.0.0.1:4174/`）验证通过：`0` 控制台错误、`49/49` 请求成功（`40/40` `?v=20261202f` 资源 `200 OK`）、画布滚动区标识清晰、350ms 间隔 3 连翻直达 `#evolution`。
 
 ### 2026-12-02 16:24 (+08:00) · by muamu925c
 - **状态**：已彻底修复 MediaPipe 体感交互中「无法持续手掌上下滚动」与「无法持续左右挥手翻页」两项核心体验缺陷（`?v=20261202e`），经 Node 连续滚动/3 连挥单元测试及实机浏览器连续翻幕验收通过，推送 `origin/main`，锁已释放（`IDLE`）。

@@ -1,6 +1,6 @@
-import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261202e";
-import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261202e";
-import { sonifier } from "./sonification.js?v=20261202e";
+import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261202f";
+import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261202f";
+import { sonifier } from "./sonification.js?v=20261202f";
 
 const TAU = Math.PI * 2;
 const FOCUS_ANGLE = (-28 * Math.PI) / 180; // Top-right golden reading angle

@@ -206,32 +206,35 @@ export function estimateBodyTelemetry(pose) {
 }
 
 /**
- * Hybrid continuous vertical palm scroll:
- * - Upper zone (normY < 0.36): continuous smooth upward scrolling (360..1450 px/s)
- * - Lower zone (normY > 0.64): continuous smooth downward scrolling (360..1450 px/s)
- * - Middle neutral band (0.36..0.64): responsive direct vertical drag when moving fast, calm when steady
+ * Tremor-free continuous vertical palm velocity-zone scroll:
+ * - Upper zone (normY < 0.36): smooth upward velocity (-320..-1280 px/s)
+ * - Lower zone (normY > 0.64): smooth downward velocity (+320..+1280 px/s)
+ * - Middle neutral band (0.36..0.64): strictly 0 px/s (zero hand-tremor jitter)
  */
-export function evaluateVerticalScrollRate(normY, dy = 0, dtSec = 0.033, viewportH = 900) {
+export function evaluateVerticalScrollRate(normY, _dy = 0, dtSec = 0.033, _viewportH = 900) {
   const dt = clamp(dtSec, 0.008, 0.12);
   if (normY < 0.36) {
     const t = clamp((0.36 - normY) / 0.28, 0, 1);
-    const speed = -(360 + 1090 * t * t);
-    return { pxDelta: speed * dt, zone: "UP", intensity: t };
+    const speedPxPerSec = -(320 + 960 * t * t);
+    return { speedPxPerSec, pxDelta: speedPxPerSec * dt, zone: "UP", intensity: t };
   }
   if (normY > 0.64) {
     const t = clamp((normY - 0.64) / 0.28, 0, 1);
-    const speed = 360 + 1090 * t * t;
-    return { pxDelta: speed * dt, zone: "DOWN", intensity: t };
+    const speedPxPerSec = 320 + 960 * t * t;
+    return { speedPxPerSec, pxDelta: speedPxPerSec * dt, zone: "DOWN", intensity: t };
   }
-  const vy = dy / Math.max(0.016, dt);
-  if (Math.abs(vy) > 0.14) {
-    return {
-      pxDelta: dy * viewportH * 1.9,
-      zone: "DRAG",
-      intensity: clamp(Math.abs(vy) / 0.8, 0, 1),
-    };
-  }
-  return { pxDelta: 0, zone: "NEUTRAL", intensity: 0 };
+  return { speedPxPerSec: 0, pxDelta: 0, zone: "NEUTRAL", intensity: 0 };
+}
+
+/**
+ * Frame-rate-independent 60/120fps exponential scroll velocity damper.
+ */
+export function stepSmoothScrollVelocity(currentVel, targetVel, dtSec) {
+  const dt = clamp(dtSec, 0.004, 0.05);
+  const lambda = Math.abs(targetVel) > 1 ? 8.5 : 11.5;
+  const alpha = 1 - Math.exp(-lambda * dt);
+  const next = currentVel + (targetVel - currentVel) * alpha;
+  return targetVel === 0 && Math.abs(next) < 6 ? 0 : next;
 }
 
 /**
