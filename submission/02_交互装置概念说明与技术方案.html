@@ -127,11 +127,12 @@
     <h1>《脉动·轨纪：中国高速铁路时空演化实时生成交互系统》</h1>
     <p class="sub">
       投稿类别：<strong>（三）人机协作交互装置（实时生成交互系统 / 沉浸式体验装置）</strong> ·
-      线上地址：https://jackxzy666.github.io/Chinese-high-speed-visualization/（展陈巡航：`?mode=exhibition`）
+      线上地址：https://jackxzy666.github.io/Chinese-high-speed-visualization/（展陈巡航：`?mode=exhibition&amp;vision=1`）
     </p>
 
     <div class="pill-row">
       <span class="pill">100% 离线零断网运行</span>
+      <span class="pill">离线 MediaPipe 隔空手势与体态传感</span>
       <span class="pill">真实 SolidWorks CR400AF 三维装配体</span>
       <span class="pill">Web Audio 东方五声数据声景</span>
       <span class="pill">AI 智艺交互导览与镜头调度</span>
@@ -149,35 +150,52 @@
       <tbody>
         <tr><td>01 策展与文化母题</td><td>人类创作者</td><td>确立纯黑 OLED 航天遥测视觉语法、11 幕沉浸式叙事节奏、中原“中/米”枢纽文化表达及西南—东盟陆桥国际对话视域</td></tr>
         <tr><td>02 多智能体 AI 协同</td><td>Gemini / Codex 智能体</td><td>协同解析 SolidWorks 参数化 3D 模型、构建 BFS 图论拓扑引擎、32 枢纽放射星轮极坐标几何与浏览器自动化质检闭环</td></tr>
-        <tr><td>03 实时视听生成层</td><td>WebGL / Canvas / Web Audio</td><td>零预渲染视频：所有光束、火花、连线弦与五声音阶（宫商角徵羽）立体声景均随观众交互与实时数据动态合成</td></tr>
+        <tr><td>03 实时视听与体感层</td><td>WebGL / Audio / MediaPipe</td><td>零预渲染视频、零云端上传：离线 MediaPipe 手势与体态端侧推理驱动隔空交互，同步实时合成五声音阶（宫商角徵羽）立体声景</td></tr>
         <tr><td>04 权威数据底座</td><td>国铁/自然资源部/GTFS</td><td>自然资源部标准行政区划底图、357 条区段台账、校准后 32×32 时间矩阵、9,315 班 GTFS 时刻表及正晚点实况接口</td></tr>
       </tbody>
     </table>
 
-    <h2>二、五层实时生成技术架构</h2>
+    <h2>二、五层实时生成与端侧视觉技术架构</h2>
     <div class="diagram-box">
-      <svg viewBox="0 0 740 210" width="100%" aria-label="系统五层技术架构图">
-        <rect x="10" y="10" width="720" height="34" rx="4" fill="#0d1b20" stroke="#f4ae60" stroke-width="1"/>
-        <text x="370" y="31" fill="#f4ae60" font-size="12" text-anchor="middle" font-weight="600">L5 展厅交互与策展层：4K 触控大屏 · 双语自动巡航 (?mode=exhibition) · AI 智艺问答镜头调度</text>
+      <svg viewBox="0 0 740 218" width="100%" aria-label="系统五层技术架构图">
+        <rect x="10" y="8" width="720" height="36" rx="4" fill="#0d1b20" stroke="#f4ae60" stroke-width="1"/>
+        <text x="370" y="30" fill="#f4ae60" font-size="11.5" text-anchor="middle" font-weight="600">L5 展厅多模态交互层：离线 MediaPipe 隔空手势/体态 · 4K 触控大屏 · 双语巡航 (?mode=exhibition) · AI 智艺导览</text>
 
-        <rect x="10" y="54" width="352" height="44" rx="4" fill="#0b181c" stroke="#7ad8c5" stroke-width="1"/>
-        <text x="186" y="73" fill="#e6f2ef" font-size="11.5" text-anchor="middle" font-weight="600">L4 视觉生成引擎</text>
-        <text x="186" y="90" fill="#98aba7" font-size="10" text-anchor="middle">Three.js r160 WebGL · 高DPI Canvas 2D · ECharts 5</text>
+        <rect x="10" y="54" width="232" height="46" rx="4" fill="#0b181c" stroke="#7ad8c5" stroke-width="1"/>
+        <text x="126" y="74" fill="#e6f2ef" font-size="11" text-anchor="middle" font-weight="600">L4 视觉生成引擎</text>
+        <text x="126" y="90" fill="#98aba7" font-size="9.5" text-anchor="middle">Three.js r160 · Canvas 2D · ECharts 5</text>
 
-        <rect x="378" y="54" width="352" height="44" rx="4" fill="#0b181c" stroke="#f4ae60" stroke-width="1"/>
-        <text x="554" y="73" fill="#e6f2ef" font-size="11.5" text-anchor="middle" font-weight="600">L4 声景生成引擎 (Web Audio API)</text>
-        <text x="554" y="90" fill="#98aba7" font-size="10" text-anchor="middle">C2+G2 轨网共振底噪 · 宫商角徵羽五声脉冲 · 经度立体声像</text>
+        <rect x="254" y="54" width="232" height="46" rx="4" fill="#0b181c" stroke="#7ad8c5" stroke-width="1"/>
+        <text x="370" y="74" fill="#7ad8c5" font-size="11" text-anchor="middle" font-weight="600">L4 端侧视觉传感 (MediaPipe)</text>
+        <text x="370" y="90" fill="#98aba7" font-size="9.5" text-anchor="middle">21 点手势 + 33 点体态 · OLED 隐私骨骼</text>
 
-        <rect x="10" y="108" width="720" height="40" rx="4" fill="#091316" stroke="rgba(122,216,197,0.45)" stroke-width="1"/>
-        <text x="370" y="126" fill="#7ad8c5" font-size="11.5" text-anchor="middle" font-weight="600">L3 实时计算与空间算法层</text>
-        <text x="370" y="142" fill="#98aba7" font-size="10" text-anchor="middle">速度自适应阻尼 scrollEngine · 实时 BFS 连通图论 · 32 枢纽放射星轮极坐标 · 保序 DP 停站正晚点对齐</text>
+        <rect x="498" y="54" width="232" height="46" rx="4" fill="#0b181c" stroke="#f4ae60" stroke-width="1"/>
+        <text x="614" y="74" fill="#e6f2ef" font-size="11" text-anchor="middle" font-weight="600">L4 声景生成引擎 (Web Audio)</text>
+        <text x="614" y="90" fill="#98aba7" font-size="9.5" text-anchor="middle">C2+G2 轨网共振 · 五声脉冲 · 经度声像</text>
 
-        <rect x="10" y="158" width="720" height="42" rx="4" fill="#070e10" stroke="rgba(226,240,236,0.22)" stroke-width="1"/>
-        <text x="370" y="176" fill="#e6f2ef" font-size="11.5" text-anchor="middle" font-weight="600">L1–L2 离线权威数据与三维工程资产底座（零外部 CDN · 断网可用）</text>
-        <text x="370" y="192" fill="#98aba7" font-size="10" text-anchor="middle">cr400af.glb (SolidWorks 2020) · china.json (自然资源部) · hsr-data.json (357区段/284城/32×32矩阵) · running-trains.json (9,315班)</text>
+        <rect x="10" y="110" width="720" height="42" rx="4" fill="#091316" stroke="rgba(122,216,197,0.45)" stroke-width="1"/>
+        <text x="370" y="128" fill="#7ad8c5" font-size="11.5" text-anchor="middle" font-weight="600">L3 实时计算与空间算法层</text>
+        <text x="370" y="144" fill="#98aba7" font-size="10" text-anchor="middle">One-Euro 滤波手势状态机 · 自适应阻尼 scrollEngine · 实时 BFS 连通图论 · 32 枢纽放射星轮 · 保序 DP 时刻对齐</text>
+
+        <rect x="10" y="162" width="720" height="44" rx="4" fill="#070e10" stroke="rgba(226,240,236,0.22)" stroke-width="1"/>
+        <text x="370" y="180" fill="#e6f2ef" font-size="11.5" text-anchor="middle" font-weight="600">L1–L2 离线权威数据、三维工程与端侧模型底座（零外部 CDN · 断网可用）</text>
+        <text x="370" y="197" fill="#98aba7" font-size="9.5" text-anchor="middle">cr400af.glb · MediaPipe WASM &amp; .task 模型 · china.json (自然资源部) · hsr-data.json (357区段/32×32矩阵) · running-trains.json</text>
       </svg>
-      <div class="diagram-cap">图 1：《脉动·轨纪》五层实时生成与离线运行技术架构</div>
+      <div class="diagram-cap">图 1：《脉动·轨纪》五层实时生成与端侧视觉传感离线技术架构</div>
     </div>
+
+    <table>
+      <thead>
+        <tr><th style="width:24%">体感交互动作</th><th style="width:22%">生效章节</th><th>装置视觉与声景响应（MediaPipe 本地零上传推理）</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>单掌左右快挥 / 上下缓移</td><td>全局 10 幕</td><td>隔空翻页（左右边缘琥珀/冰薄荷流光反馈）与丝滑滚卷；握拳 0.4s 瞬间定格防误触</td></tr>
+        <tr><td>食指指向 + 拇食捏合</td><td>全局界面 / 枢纽</td><td>唤出冰薄荷隔空瞄准光标，捏合执行真实点击（切换城市、开启弹窗与导览）</td></tr>
+        <tr><td>双掌 / 双臂左右张合</td><td>复兴号 3D / 生活圈</td><td>无级拆解 CR400AF 7 大工程子系统；在生活圈章节实时推演 07:00 → 11:00 辐射圈</td></tr>
+        <tr><td>单手腕部旋转 / Victory V</td><td>32 枢纽星轮 / 复兴号</td><td>隔空拨动 32 省会放射星盘并高亮 4h 弦线；V 手势一键切换钛金实体 ↔ 蓝图线框</td></tr>
+        <tr><td>身体左右倾移 / 走近离开</td><td>地球 / 复兴号 / 巡航</td><td>实时驱动 3D 视差微倾；走入 1.5–2.8m 自动移交主控权，离开 20s 恢复自动巡航</td></tr>
+      </tbody>
+    </table>
 
     <h2>三、成都展厅现场空间布展方案（示意图与硬件清单）</h2>
     <div class="diagram-box">
@@ -185,7 +203,10 @@
         <!-- Dark Gallery Elevation -->
         <rect x="12" y="12" width="440" height="178" rx="4" fill="#060b0d" stroke="rgba(226,240,236,0.18)"/>
         <text x="24" y="30" fill="#98aba7" font-size="9.5" font-family="monospace">ELEVATION // 暗场美术馆展墙正视图（推荐 86" 4K OLED 触控屏）</text>
-        <!-- Recessed 86" OLED Screen -->
+        <!-- Recessed 86" OLED Screen + Top Camera Sensor -->
+        <rect x="218" y="34" width="28" height="7" rx="2" fill="#0d1b20" stroke="#f4ae60" stroke-width="1"/>
+        <circle cx="232" cy="37.5" r="2" fill="#7ad8c5"/>
+        <text x="252" y="39" fill="#f4ae60" font-size="8.5" font-family="monospace">1080p 90°广角摄像头 (MediaPipe)</text>
         <rect x="74" y="42" width="316" height="110" rx="2" fill="#000000" stroke="#7ad8c5" stroke-width="1.4"/>
         <!-- Stylized Star-Wheel + China Arc on screen -->
         <circle cx="176" cy="97" r="36" fill="none" stroke="rgba(122,216,197,0.45)" stroke-width="1"/>
@@ -201,31 +222,31 @@
         <line x1="20" y1="176" x2="444" y2="176" stroke="rgba(226,240,236,0.25)" stroke-width="1"/>
         <circle cx="222" cy="116" r="7" fill="#1d2b30" stroke="#98aba7" stroke-width="0.8"/>
         <path d="M210 176 L213 128 Q222 123 231 128 L234 176 Z" fill="#162328" stroke="#98aba7" stroke-width="0.8"/>
-        <text x="232" y="168" fill="#7ad8c5" font-size="9" font-family="monospace">1.2m–2.4m 触控与声场区</text>
+        <text x="232" y="168" fill="#7ad8c5" font-size="9" font-family="monospace">1.5m–2.8m 隔空体感与声场交互区</text>
 
         <!-- Top-Down Plan -->
         <rect x="466" y="12" width="262" height="178" rx="4" fill="#060b0d" stroke="rgba(226,240,236,0.18)"/>
-        <text x="478" y="30" fill="#98aba7" font-size="9.5" font-family="monospace">PLAN // 空间平面（2.5m × 2.0m）</text>
+        <text x="478" y="30" fill="#98aba7" font-size="9.5" font-family="monospace">PLAN // 空间平面（2.5m × 2.5m）</text>
         <rect x="512" y="46" width="170" height="8" fill="#7ad8c5"/>
-        <text x="597" y="42" fill="#e6f2ef" font-size="9" text-anchor="middle">4K 触控屏 + 隐藏式主机</text>
-        <!-- Sound cones -->
-        <path d="M512 54 L486 152 L566 152 Z" fill="rgba(122,216,197,0.08)"/>
-        <path d="M682 54 L628 152 L708 152 Z" fill="rgba(244,174,96,0.08)"/>
-        <circle cx="597" cy="112" r="24" fill="none" stroke="#f4ae60" stroke-dasharray="3 3"/>
-        <text x="597" y="115" fill="#f4ae60" font-size="9.5" text-anchor="middle">观众交互区</text>
-        <text x="597" y="172" fill="#98aba7" font-size="9" text-anchor="middle">220V 单路电源 · 无网可全天候自循环</text>
+        <rect x="588" y="54" width="18" height="5" fill="#f4ae60"/>
+        <text x="597" y="42" fill="#e6f2ef" font-size="9" text-anchor="middle">4K 大屏 + 1080p 广角摄像头</text>
+        <!-- Camera FOV & Sound cones -->
+        <path d="M597 59 L518 156 L676 156 Z" fill="rgba(122,216,197,0.09)" stroke="rgba(122,216,197,0.28)" stroke-dasharray="3 2"/>
+        <circle cx="597" cy="116" r="24" fill="none" stroke="#f4ae60" stroke-dasharray="3 3"/>
+        <text x="597" y="119" fill="#f4ae60" font-size="9.5" text-anchor="middle">体感主控区</text>
+        <text x="597" y="172" fill="#98aba7" font-size="8.8" text-anchor="middle">220V 单路电源 · 本地推理零上传 · 无网自循环</text>
       </svg>
-      <div class="diagram-cap">图 2：成都特展暗场交互装置空间立面与平面部署示意（支持触控一体机 / 投影双方案）</div>
+      <div class="diagram-cap">图 2：成都特展暗场交互装置空间立面与平面部署示意（支持隔空体感 + 触控双模）</div>
     </div>
 
     <div class="grid2">
       <div class="card">
-        <strong>方案 A：轻量化 4K 触控一体机（推荐）</strong>
-        65–86 英寸 4K 横屏触控屏 1 台 + 迷你主机（作者可自备）+ 立体声监听音箱/定向耳机，占地仅 2.5m × 2.0m，即插即用。
+        <strong>方案 A：4K 大屏 + 广角摄像头体感交互（推荐）</strong>
+        65–86 英寸 4K 横屏大屏 + 屏顶 1080p 广角 USB 摄像头（90° FOV）+ 迷你主机（作者可自备）+ 立体声监听音箱，占地 2.5m × 2.5m，支持隔空手势与触控双模。
       </div>
       <div class="card">
-        <strong>方案 B：沉浸式暗墙投影交互装置</strong>
-        4K 短焦激光投影（3.5m×2.0m 展墙）+ 前置 27 英寸触控控制台 + 立体声场，适配特展暗场主通道。
+        <strong>方案 B：沉浸式暗墙投影体感装置</strong>
+        4K 短焦激光投影（3.5m×2.0m 展墙）+ 1080p 广角 USB 摄像头隔空主控 + 前置 27 英寸辅助控制台 + 立体声场，适配特展暗场主通道。
       </div>
     </div>
 

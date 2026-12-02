@@ -7,8 +7,8 @@ import {
   FONT_SANS,
   THEME,
   fmtNum,
-} from "../data/loader.js?v=20261202a";
-import { observeOnce } from "./scrollEngine.js?v=20261202a";
+} from "../data/loader.js?v=20261202b";
+import { observeOnce } from "./scrollEngine.js?v=20261202b";
 
 function formatHours(v) {
   const n = Math.round(v * 10) / 10;

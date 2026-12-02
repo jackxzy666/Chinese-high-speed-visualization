@@ -18,6 +18,8 @@ const MIME = {
   ".woff2": "font/woff2",
   ".glb": "model/gltf-binary",
   ".gltf": "model/gltf+json",
+  ".wasm": "application/wasm",
+  ".task": "application/octet-stream",
   ".bin": "application/octet-stream",
 };
 

@@ -1,6 +1,6 @@
-import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261202a";
-import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261202a";
-import { sonifier } from "./sonification.js?v=20261202a";
+import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261202b";
+import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261202b";
+import { sonifier } from "./sonification.js?v=20261202b";
 
 const TAU = Math.PI * 2;
 const FOCUS_ANGLE = (-28 * Math.PI) / 180; // Top-right golden reading angle
@@ -858,10 +858,18 @@ export function createHubWheel(data, index, onSelect) {
     if (autoSpin) ensureAnim();
   }
 
+  function rotateBy(deltaRad) {
+    if (!Number.isFinite(deltaRad)) return;
+    if (autoSpin) setAutoSpin(false);
+    targetAngle += deltaRad;
+    ensureAnim();
+  }
+
   return {
     setOrigin,
     resize,
     playIntro,
     setAutoSpin,
+    rotateBy,
   };
 }

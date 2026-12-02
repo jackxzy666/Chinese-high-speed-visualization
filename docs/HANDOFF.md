@@ -5,8 +5,8 @@
 status: IDLE
 owner: muamu925c
 started_at: 2026-12-02T01:13:00+08:00
-updated_at: 2026-12-02T01:30:00+08:00
-finished_at: 2026-12-02T01:30:00+08:00
+updated_at: 2026-12-02T10:05:00+08:00
+finished_at: 2026-12-02T10:05:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -70,6 +70,19 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-12-02 10:05 (+08:00) · by muamu925c
+- **状态**：已完成离线 MediaPipe 端侧摄像头手势与体态传感交互系统开发（`?v=20261202b`），并同步更新《智艺共生》特展全套投递材料包（`submission/`），经全量 Node 语法/资源完整性/手势算法单元测试通过后推送 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要（`?v=20261202b`）**：
+  1. **100% 离线打包 MediaPipe Tasks Vision 资源（`public/vendor/mediapipe/` & `server.mjs`）**：离线内嵌官方 `@mediapipe/tasks-vision@0.10.18`（`vision_bundle.mjs`、SIMD / no-SIMD WASM 双包、`hand_landmarker.task`、`pose_landmarker_lite.task`），并在 `server.mjs` 补充 `.wasm`（`application/wasm`）与 `.task`（`application/octet-stream`）MIME 映射，保障无网展厅与 GitHub Pages 零外部依赖运行。
+  2. **端侧手势与体态传感引擎（`src/modules/visionGestureMath.js`、`src/modules/visionControl.js`、`src/main.js`）**：
+     - `visionGestureMath.js` 实现无 DOM 依赖的 `OneEuroFilter` 自适应低通滤波、5 类手势尺度不变分类（`OPEN_PALM / FIST / POINT / VICTORY / PINCH`，含握拳防误触捏合判定）、双手间距、多人前景肩宽优先主控锁定（`selectPrimaryPose`）与上肢体态遥测（`estimateBodyTelemetry`）；
+     - `visionControl.js` 实现按需懒加载、GPU→CPU 自动回退、单掌左右挥手隔空翻页（10 幕 + 边缘流光反馈）、掌心上下缓推滚卷、握拳定格锁帧、食指隔空瞄准光标（中心对齐）+ 捏合点击、第三幕双掌/双臂无级拆解 CR400AF 与 V 字切换蓝图线框、第四幕节流时间轴推演（`scrubEvolutionYear`）、第五幕四小时生活圈推演、第九幕单手腕部拨动 32 枢纽放射星轮、序章地球与复兴号身体视差、观众靠近自动暂停展厅巡航（`notifyVisitorPresence`）、纯黑 OLED 矢量骨骼隐私遥测浮窗（默认零人脸曝光、本地推理零上传）及无摄像头骨骼模拟演示模式（`#btnVisionDemo`）。
+  3. **多模块视觉钩子、顶栏布局收紧与隐私说明（`hero.js`、`trainShowcase.js`、`livingCircle.js`、`hubWheel.js`、`reachability.js`、`exhibitionMode.js`、`index.html`、`layout.css`、`running.css`、`components.css`）**：在顶栏新增「体感」开关，补充 `#methodologyDialog` 第 08 条端侧隐私说明与智艺谱系卡 03，并将全站 32 个 JS 模块与 `index.html` 统一同步至 `?v=20261202b`。
+  4. **更新特展投稿材料包（`submission/`）**：重新由官方模板生成 `01_作品信息表_智艺共生特展.docx`（创作理念 466 字 ≤500、简介 81 字 ≤100，XML 校验通过）及 `.md`，更新 `02_交互装置概念说明与技术方案.html/.md`（新增端侧视觉架构层、1080p 广角摄像头展厅立面/平面图与手势编舞表）、`03_演示视频分镜脚本_1080p.md` 与 `04_投稿邮件正文与打包检查清单.md`。
+- **验证情况**：
+  - 全部 34 个 JS/MJS 文件（32 个 `src/` 模块 + `server.mjs` + `vision_bundle.mjs`）通过 `node --check`；`src/` 与 `index.html` 零残留旧版本戳；`.wasm`（`\x00asm`）与 `.task`（含 `hand_detector.tflite` / `pose_detector.tflite`）二进制完整性通过校验；`visionGestureMath.js` 全部单元测试通过；`.docx` 15/15 字段匹配且字数合规。
+  - **注（实机浏览器状态）**：本次执行期间内置 `webview_browser` 未连接活动窗口（`NO_ACTIVE_BROWSER_WINDOW`），故 `#visionHudPip` 与 6 按钮顶栏尚未在实机浏览器窗口中目检截帧；建议本地执行 `node server.mjs` 打开 `http://127.0.0.1:4173/` 点击「体感」直接用本机摄像头验证。
 
 ### 2026-12-02 01:30 (+08:00) · by muamu925c
 - **状态**：已完成面向《“智艺共生”2026 中国-东盟人工智能艺术国际学术年会特展》（交互装置类）的四维策展级升维改造及全套投递材料包（`submission/`），经 `1440×900` 与 `1280×720` 真浏览器全项验收通过并归档 6 张高清展示静帧，推送 `origin/main`，锁已释放（`IDLE`）。

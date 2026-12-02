@@ -7,11 +7,11 @@ import {
   FONT_SANS,
   THEME,
   shortCityName,
-} from "../data/loader.js?v=20261202a";
-import { buildReachabilityIndex } from "../algorithms/topology.js?v=20261202a";
-import { scrambleText } from "./motion.js?v=20261202a";
-import { observeOnce } from "./scrollEngine.js?v=20261202a";
-import { createHubWheel } from "./hubWheel.js?v=20261202a";
+} from "../data/loader.js?v=20261202b";
+import { buildReachabilityIndex } from "../algorithms/topology.js?v=20261202b";
+import { scrambleText } from "./motion.js?v=20261202b";
+import { observeOnce } from "./scrollEngine.js?v=20261202b";
+import { createHubWheel } from "./hubWheel.js?v=20261202b";
 
 const BUCKET_COLOR = {
   b2: "#E6F4F1",
@@ -615,6 +615,12 @@ export function initReachability(data) {
       if (viewKey === "wheel") {
         if (replayIntro) hubWheel?.playIntro(true);
         if (typeof autoSpin === "boolean") hubWheel?.setAutoSpin(autoSpin);
+      }
+    },
+    rotateWheelBy: (deltaRad) => {
+      if (activeView === "wheel") {
+        ensureHubWheel();
+        hubWheel?.rotateBy?.(deltaRad);
       }
     },
   };

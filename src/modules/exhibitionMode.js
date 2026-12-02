@@ -1,4 +1,4 @@
-import { sonifier } from "./sonification.js?v=20261202a";
+import { sonifier } from "./sonification.js?v=20261202b";
 
 const MOVEMENTS = [
   {
@@ -287,9 +287,31 @@ export function initExhibitionMode(hooks = {}) {
     setTimeout(() => start(), 600);
   }
 
+  function notifyVisitorPresence(present) {
+    if (!active) return;
+    if (present && !paused) {
+      paused = true;
+      clearTimers();
+      syncPauseUI();
+      if (statusEl) {
+        statusEl.textContent = "体感侦测到观众靠近 · 已移交隔空交互控制权";
+      }
+    } else if (!present && paused) {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        if (active && paused) {
+          paused = false;
+          syncPauseUI();
+          runMovement(currentIdx);
+        }
+      }, 20000);
+    }
+  }
+
   return {
     start,
     stop,
+    notifyVisitorPresence,
     isActive: () => active,
     sonifier,
   };

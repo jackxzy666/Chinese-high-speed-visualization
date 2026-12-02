@@ -1,23 +1,24 @@
-import { loadDatasets } from "./data/loader.js?v=20261202a";
-import { initMotionSystem } from "./modules/motion.js?v=20261202a";
-import { initHero } from "./modules/hero.js?v=20261202a";
-import { initManifestoScene, initConstellationScene } from "./modules/scenes.js?v=20261202a";
-import { initTrainShowcase } from "./modules/trainShowcase.js?v=20261202a";
-import { initBridgeVisual } from "./modules/bridgeVisual.js?v=20261202a";
-import { initCommandMap } from "./modules/commandMap.js?v=20261202a";
-import { initZhongyuanStory } from "./modules/zhongyuanStory.js?v=20261202a";
-import { initLivingCircle } from "./modules/livingCircle.js?v=20261202a";
-import { initFrontiersStory } from "./modules/frontiersStory.js?v=20261202a";
-import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261202a";
-import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js?v=20261202a";
-import { initReachability } from "./modules/reachability.js?v=20261202a";
-import { initAnalytics } from "./modules/analytics.js?v=20261202a";
-import { initLedger } from "./modules/ledger.js?v=20261202a";
-import { initMethodologyDialog } from "./modules/methodology.js?v=20261202a";
-import { initRunningTrains } from "./modules/runningTrains.js?v=20261202a";
-import { sonifier } from "./modules/sonification.js?v=20261202a";
-import { initAiCurator } from "./modules/aiCurator.js?v=20261202a";
-import { initExhibitionMode } from "./modules/exhibitionMode.js?v=20261202a";
+import { loadDatasets } from "./data/loader.js?v=20261202b";
+import { initMotionSystem } from "./modules/motion.js?v=20261202b";
+import { initHero } from "./modules/hero.js?v=20261202b";
+import { initManifestoScene, initConstellationScene } from "./modules/scenes.js?v=20261202b";
+import { initTrainShowcase } from "./modules/trainShowcase.js?v=20261202b";
+import { initBridgeVisual } from "./modules/bridgeVisual.js?v=20261202b";
+import { initCommandMap } from "./modules/commandMap.js?v=20261202b";
+import { initZhongyuanStory } from "./modules/zhongyuanStory.js?v=20261202b";
+import { initLivingCircle } from "./modules/livingCircle.js?v=20261202b";
+import { initFrontiersStory } from "./modules/frontiersStory.js?v=20261202b";
+import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261202b";
+import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js?v=20261202b";
+import { initReachability } from "./modules/reachability.js?v=20261202b";
+import { initAnalytics } from "./modules/analytics.js?v=20261202b";
+import { initLedger } from "./modules/ledger.js?v=20261202b";
+import { initMethodologyDialog } from "./modules/methodology.js?v=20261202b";
+import { initRunningTrains } from "./modules/runningTrains.js?v=20261202b";
+import { sonifier } from "./modules/sonification.js?v=20261202b";
+import { initAiCurator } from "./modules/aiCurator.js?v=20261202b";
+import { initExhibitionMode } from "./modules/exhibitionMode.js?v=20261202b";
+import { initVisionControl } from "./modules/visionControl.js?v=20261202b";
 
 function initSoundToggleButton() {
   const btn = document.getElementById("btnSoundToggle");
@@ -57,7 +58,7 @@ async function bootstrap() {
   const { china, data } = await loadDatasets();
 
   // Bespoke canvas hero & editorial backdrops (with MNR China GeoJSON + verified corridors)
-  initHero(data, china);
+  const heroCtrl = initHero(data, china);
   initManifestoScene(data, china);
   initConstellationScene(data, china);
 
@@ -82,6 +83,7 @@ async function bootstrap() {
       scrollToSectionFraction("evolution", 0.04);
       setTimeout(() => commandCtrl?.jumpToYear?.(yFloat), 380);
     },
+    scrubEvolutionYear: (yFloat) => commandCtrl?.jumpToYear?.(yFloat),
     startEvolutionTimelapse: () => commandCtrl?.startTimelapse?.(),
     stopEvolutionTimelapse: () => commandCtrl?.stopTimelapse?.(),
     focusLivingOrigin: (cityName, hour = 4.0, autoplay = false) => {
@@ -95,10 +97,23 @@ async function bootstrap() {
     },
     openRunningMap: () => openRunningMap?.("live"),
     startExhibition: () => exhibitionCtrl?.start?.(),
+    toggleExhibition: () => {
+      if (exhibitionCtrl?.isActive?.()) exhibitionCtrl.stop();
+      else exhibitionCtrl?.start?.();
+    },
+    setHeroParallax: (nx, ny) => heroCtrl?.setVisionParallax?.(nx, ny),
+    clearHeroParallax: () => heroCtrl?.clearVisionParallax?.(),
+    setTrainVisionExplode: (v) => trainCtrl?.setVisionExplode?.(v),
+    setTrainVisionYaw: (rad) => trainCtrl?.setVisionYaw?.(rad),
+    toggleTrainWireframe: () => trainCtrl?.toggleRenderMode?.(),
+    setLivingVisionHour: (h) => livingCtrl?.setVisionHour?.(h),
+    rotateWheelBy: (dRad) => reachCtrl?.rotateWheelBy?.(dRad),
+    onVisitorPresence: (present) => exhibitionCtrl?.notifyVisitorPresence?.(present),
   };
 
   const exhibitionCtrl = initExhibitionMode(curatorialHooks);
   initAiCurator(data, curatorialHooks);
+  initVisionControl(curatorialHooks);
 
   const controllers = [
     trainCtrl,

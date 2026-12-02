@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { adaptiveDamp } from "./scrollEngine.js?v=20261202a";
+import { adaptiveDamp } from "./scrollEngine.js?v=20261202b";
 
 const MODEL_URL = "./public/models/cr400af.glb";
 const CAR_PITCH = 26.256; // Exact CR400AF CAD car pitch (m)
@@ -1212,5 +1212,19 @@ export function initTrainShowcase() {
   updateScrollState(true);
   rafId = requestAnimationFrame(tick);
 
-  return { resize };
+  return {
+    resize,
+    setVisionExplode: (val) => {
+      state.explodeManual = val == null ? null : clamp(Number(val), 0, 1);
+      updateScrollState(false);
+      updatePartButtons();
+    },
+    setVisionYaw: (rad) => {
+      if (state.isDragging) return;
+      state.targetYaw = clamp(Number(rad) || 0, -1.1, 1.1);
+    },
+    toggleRenderMode: () => {
+      applyRenderMode(state.renderMode === "wireframe" ? "tech" : "wireframe");
+    },
+  };
 }

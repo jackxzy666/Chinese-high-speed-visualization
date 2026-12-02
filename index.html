@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <title>CHINA HSR // 中国高速铁路网络时空演化与可达性分析</title>
-  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261202a">
-  <link rel="stylesheet" href="./src/styles/layout.css?v=20261202a">
-  <link rel="stylesheet" href="./src/styles/components.css?v=20261202a">
-  <link rel="stylesheet" href="./src/styles/running.css?v=20261202a">
+  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261202b">
+  <link rel="stylesheet" href="./src/styles/layout.css?v=20261202b">
+  <link rel="stylesheet" href="./src/styles/components.css?v=20261202b">
+  <link rel="stylesheet" href="./src/styles/running.css?v=20261202b">
   <script type="importmap">
     {
       "imports": {
@@ -61,6 +61,10 @@
         <button type="button" class="btn-micro-tool" id="btnSoundToggle" aria-pressed="false" title="开启或关闭五声音阶实时数据声景">
           <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span>
           <span>声景</span>
+        </button>
+        <button type="button" class="btn-micro-tool" id="btnVisionToggle" aria-pressed="false" title="开启 MediaPipe 本地摄像头隔空手势与体态交互（零上传隐私保护）">
+          <span class="vision-lens" aria-hidden="true"></span>
+          <span>体感</span>
         </button>
         <button type="button" class="btn-micro-tool btn-ai-entry" id="btnAiCurator" aria-expanded="false" aria-controls="aiCuratorDrawer" title="打开「智艺共生」AI 策展交互导览">
           <span class="ai-spark" aria-hidden="true"></span>
@@ -1297,6 +1301,10 @@
         <h2>07 / 实况列车运行图与正晚点修正</h2>
         <p>内置 9,315 班 G / D / C 字头车次与 1,777 座车站的 GTFS 时刻表（CC BY 4.0，© wensimehrp &amp; OpenStreetMap 贡献者）用于图定位置推算；联网开启「实况修正」时，直接读取余票公开正晚点接口（全量快照 + 增量轮询），按车次号、始发日期与停站序合并到发偏差并在自有底图上着色呈现，断网或快照过期时自动回退图定推算。</p>
       </section>
+      <section class="method-block">
+        <h2>08 / 端侧视觉传感与隐私保护</h2>
+        <p>体感交互模块内嵌离线版 MediaPipe（HandLandmarker 21 点手部关键点 + PoseLandmarker Lite 33 点上肢体态模型，WASM 与模型权重全部本地打包），开启后仅在浏览器本地显存与内存中实时推理，不录制视频、不向任何外部服务器上传画面；默认以纯黑 OLED 矢量骨骼模式呈现反馈，零人脸曝光。</p>
+      </section>
     </div>
   </dialog>
 
@@ -1450,8 +1458,8 @@
         <p>协同大语言模型与代码智能体（Gemini / Codex）解析 SolidWorks 2020 参数化 CR400AF 工程模型，构建实时 BFS 图论引擎、32 枢纽放射星轮及自动化视觉质检闭环。</p>
       </div>
       <div class="ai-prov-card">
-        <span class="mono ai-prov-k">03 // GENERATIVE MEDIA · 实时视听算法生成</span>
-        <p>以 WebGL / Canvas 2D / Web Audio API 纯算法驱动：地理经纬与设计时速实时转译为东方五声音阶（宫商角徵羽）立体声景，零预渲染、100% 离线实时交互。</p>
+        <span class="mono ai-prov-k">03 // EDGE CV &amp; GENERATIVE MEDIA · 端侧视觉传感与声景</span>
+        <p>内置离线 MediaPipe（HandLandmarker + PoseLandmarker Lite）本地端侧推理，支持隔空挥手翻页、双臂张开拆解复兴号、腕部旋转星轮与捏合点击（画面仅本地处理、零上传）；同步以 Web Audio 实时合成东方五声音阶立体声景。</p>
       </div>
       <div class="ai-prov-card">
         <span class="mono ai-prov-k">04 // AUTHORITATIVE DATA · 权威多源数据底座</span>
@@ -1477,7 +1485,29 @@
     </div>
   </aside>
 
-  <script src="./public/vendor/echarts.min.js?v=20261202a"></script>
-  <script type="module" src="./src/main.js?v=20261202a"></script>
+  <!-- ================= MediaPipe 端侧视觉传感：OLED 骨骼隐私遥测浮窗与隔空光标 ================= -->
+  <aside class="vision-hud-pip" id="visionHudPip" hidden aria-label="MediaPipe 隔空手势与体态传感遥测窗">
+    <div class="vision-pip-head">
+      <span class="mono vision-pip-tag"><i class="vision-dot" aria-hidden="true"></i>VISION // MEDIAPIPE</span>
+      <div class="vision-pip-btns">
+        <button type="button" class="vision-mini-btn mono" id="btnVisionViewMode">轮廓</button>
+        <button type="button" class="vision-mini-btn mono" id="btnVisionClose" aria-label="关闭体感交互">✕</button>
+      </div>
+    </div>
+    <div class="vision-pip-stage">
+      <video id="visionVideo" class="vision-video" playsinline muted></video>
+      <canvas id="visionSkeletonCanvas" class="vision-skel-canvas" width="224" height="126"></canvas>
+      <button type="button" class="vision-demo-btn mono" id="btnVisionDemo" hidden>开启骨骼模拟演示</button>
+    </div>
+    <div class="vision-pip-foot">
+      <span class="mono vision-cmd" id="visionCmdBadge">READY · 挥手翻页 / 张臂拆解</span>
+      <span class="mono vision-status" id="visionStatusText">EDGE AI · 本地推理零上传</span>
+    </div>
+  </aside>
+  <div class="vision-air-cursor" id="visionAirCursor" hidden aria-hidden="true"></div>
+  <div class="vision-edge-flash" id="visionEdgeFlash" aria-hidden="true"></div>
+
+  <script src="./public/vendor/echarts.min.js?v=20261202b"></script>
+  <script type="module" src="./src/main.js?v=20261202b"></script>
 </body>
 </html>

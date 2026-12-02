@@ -4050,12 +4050,290 @@ body.exhibition-mode .chapter-rail {
 }
 
 @media (max-width: 720px) {
-  .btn-micro-tool#btnExhibitionMode {
+  .btn-micro-tool#btnExhibitionMode,
+  .btn-micro-tool#btnVisionToggle {
     display: none;
   }
 
   .exh-caption-bar {
     grid-template-columns: 1fr;
     gap: 8px;
+  }
+}
+
+/* ================= MediaPipe 端侧视觉传感：按钮图标、OLED 骨骼遥测浮窗与隔空光标 ================= */
+.vision-lens {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  flex-shrink: 0;
+}
+
+.vision-lens::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+  transition: opacity 0.2s, background-color 0.2s, box-shadow 0.2s;
+}
+
+.btn-micro-tool.active .vision-lens {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.btn-micro-tool.active .vision-lens::after {
+  opacity: 1;
+  background: var(--mint);
+  box-shadow: 0 0 8px var(--mint);
+  animation: visionPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes visionPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.7); opacity: 0.45; }
+}
+
+.vision-hud-pip {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 165;
+  width: 244px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: rgba(2, 5, 7, 0.92);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(122, 216, 197, 0.34);
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.82), 0 0 24px rgba(122, 216, 197, 0.12);
+}
+
+.vision-hud-pip[hidden] {
+  display: none;
+}
+
+body.exhibition-mode .vision-hud-pip {
+  bottom: 108px;
+}
+
+.vision-pip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-bottom: 1px solid rgba(226, 240, 236, 0.08);
+  background: rgba(6, 11, 13, 0.95);
+}
+
+.vision-pip-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--mint);
+}
+
+.vision-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 8px var(--mint);
+  animation: visionPulse 1.8s ease-in-out infinite;
+}
+
+.vision-pip-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vision-mini-btn {
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 3px;
+  border: 1px solid var(--line-default);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink-secondary);
+  font-size: 9.5px;
+  cursor: pointer;
+  transition: border-color 0.16s, color 0.16s, background-color 0.16s;
+}
+
+.vision-mini-btn:hover {
+  border-color: var(--mint);
+  color: var(--ink-primary);
+  background: rgba(122, 216, 197, 0.12);
+}
+
+.vision-pip-stage {
+  position: relative;
+  width: 244px;
+  height: 136px;
+  background: #010406;
+  overflow: hidden;
+}
+
+.vision-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  opacity: 0;
+  transition: opacity 0.25s var(--ease-expo);
+  pointer-events: none;
+}
+
+.vision-hud-pip.show-contour .vision-video {
+  opacity: 0.26;
+  filter: grayscale(1) contrast(1.25) brightness(0.9);
+}
+
+.vision-skel-canvas {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.vision-demo-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 3;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(244, 174, 96, 0.55);
+  background: rgba(6, 10, 12, 0.88);
+  color: var(--amber-bright);
+  font-size: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s, color 0.16s;
+}
+
+.vision-demo-btn:hover {
+  background: rgba(229, 141, 53, 0.25);
+  color: #ffffff;
+}
+
+.vision-demo-btn[hidden] {
+  display: none;
+}
+
+.vision-pip-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px 8px;
+  border-top: 1px solid rgba(226, 240, 236, 0.08);
+  background: rgba(3, 6, 8, 0.96);
+}
+
+.vision-cmd {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--amber-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vision-status {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Air Cursor Reticle */
+.vision-air-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 220;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--mint);
+  background: rgba(122, 216, 197, 0.10);
+  box-shadow: 0 0 14px rgba(122, 216, 197, 0.55), inset 0 0 6px rgba(122, 216, 197, 0.35);
+  pointer-events: none;
+  will-change: transform;
+  transition: width 0.12s, height 0.12s, border-color 0.12s, background-color 0.12s, box-shadow 0.12s;
+}
+
+.vision-air-cursor::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+
+.vision-air-cursor.pinching {
+  border-color: var(--amber-bright);
+  background: rgba(244, 174, 96, 0.28);
+  box-shadow: 0 0 22px rgba(244, 174, 96, 0.85);
+}
+
+.vision-air-cursor.pinching::after {
+  background: var(--amber-bright);
+}
+
+.vision-air-cursor[hidden] {
+  display: none;
+}
+
+/* Edge Light-Ribbon Feedback on Air Swipe Page Flip */
+.vision-edge-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.vision-edge-flash.flash-next {
+  background: radial-gradient(24% 70% at 100% 50%, rgba(244, 174, 96, 0.36) 0%, transparent 72%);
+  animation: edgeFlashFade 0.45s var(--ease-expo) forwards;
+}
+
+.vision-edge-flash.flash-prev {
+  background: radial-gradient(24% 70% at 0% 50%, rgba(122, 216, 197, 0.36) 0%, transparent 72%);
+  animation: edgeFlashFade 0.45s var(--ease-expo) forwards;
+}
+
+@keyframes edgeFlashFade {
+  0% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-micro-tool.active .vision-lens::after,
+  .vision-dot,
+  .vision-edge-flash.flash-next,
+  .vision-edge-flash.flash-prev {
+    animation: none;
   }
 }

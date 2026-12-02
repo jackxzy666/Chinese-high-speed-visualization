@@ -2,8 +2,8 @@ import {
   ASIA_CONTEXT_POLYGONS,
   HERO_HUBS,
   HERO_MACRO_CORRIDORS,
-} from "../data/corridors.js?v=20261202a";
-import { adaptiveDamp, damp } from "./scrollEngine.js?v=20261202a";
+} from "../data/corridors.js?v=20261202b";
+import { adaptiveDamp, damp } from "./scrollEngine.js?v=20261202b";
 
 const DEG = Math.PI / 180;
 
@@ -762,4 +762,18 @@ export function initHero(data, chinaGeo) {
     data.T.reduce((sum, item) => sum + item.rate, 0) / data.T.length;
   const kpiCompress = document.getElementById("kpiCompress");
   if (kpiCompress) kpiCompress.dataset.count = String(Math.round(avgCompress));
+
+  return {
+    setVisionParallax: (nx, ny = 0) => {
+      if (reducedMotion) return;
+      const cxN = Math.max(-1, Math.min(1, nx || 0));
+      const cyN = Math.max(-1, Math.min(1, ny || 0));
+      tgtLon = BASE_LON + cxN * 9.5;
+      tgtLat = BASE_LAT - cyN * 5.0;
+    },
+    clearVisionParallax: () => {
+      tgtLon = BASE_LON;
+      tgtLat = BASE_LAT;
+    },
+  };
 }

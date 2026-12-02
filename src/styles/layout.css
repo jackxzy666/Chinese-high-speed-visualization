@@ -24,12 +24,12 @@
 }
 
 .topbar-inner {
-  width: min(1520px, 100% - 40px);
+  width: min(1520px, 100% - 36px);
   height: 100%;
   margin-inline: auto;
   display: flex;
   align-items: center;
-  gap: clamp(12px, 1.6vw, 24px);
+  gap: clamp(10px, 1.3vw, 22px);
 }
 
 .brand {
@@ -60,7 +60,7 @@
 .nav {
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.35vw, 20px);
+  gap: clamp(8px, 1.05vw, 18px);
   margin-inline: auto;
 }
 
