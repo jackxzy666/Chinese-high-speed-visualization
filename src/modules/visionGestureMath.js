@@ -102,19 +102,18 @@ export function classifyHandPose(lm) {
   const pinchRatio = dist2D(lm[4], lm[8]) / palmScale;
 
   const indexCurledTight = dist2D(lm[8], wrist) <= dist2D(indexMcp, wrist) * 1.18;
+  const middleCurledTight = dist2D(lm[12], wrist) <= dist2D(middleMcp, wrist) * 1.18;
 
   let pose = "NEUTRAL";
-  if (nonThumbExt === 0 && !thumbExt && indexCurledTight) {
+  if (nonThumbExt === 0 && !thumbExt && indexCurledTight && middleCurledTight) {
     pose = "FIST";
   } else if (pinchRatio < 0.34) {
     pose = "PINCH";
-  } else if (nonThumbExt === 0 && !thumbExt) {
-    pose = "FIST";
   } else if (indexExt && middleExt && !ringExt && !pinkyExt) {
     pose = "VICTORY";
   } else if (indexExt && !middleExt && !ringExt && !pinkyExt) {
     pose = "POINT";
-  } else if (nonThumbExt >= 3 && extendedCount >= 4) {
+  } else if (nonThumbExt >= 3) {
     pose = "OPEN_PALM";
   }
 

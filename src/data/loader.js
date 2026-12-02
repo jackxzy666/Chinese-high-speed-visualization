@@ -78,7 +78,7 @@ export function shortCityName(name) {
   return String(name || "").replace(/(特别行政区|自治州|地区|市)$/, "");
 }
 
-export const DATA_VERSION = "20261202c";
+export const DATA_VERSION = "20261202d";
 
 export async function loadDatasets() {
   if (window.__HSR_OFFLINE_BUNDLE__) {

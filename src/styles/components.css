@@ -4103,7 +4103,7 @@ body.exhibition-mode .chapter-rail {
   right: 18px;
   bottom: 18px;
   z-index: 165;
-  width: 268px;
+  width: 276px;
   border-radius: 7px;
   overflow: hidden;
   background: rgba(2, 5, 7, 0.94);
@@ -4112,6 +4112,11 @@ body.exhibition-mode .chapter-rail {
   border: 1px solid rgba(122, 216, 197, 0.34);
   box-shadow: 0 20px 54px rgba(0, 0, 0, 0.84), 0 0 24px rgba(122, 216, 197, 0.12);
   transition: border-color 0.22s, box-shadow 0.22s;
+}
+
+.vision-hud-pip.dock-left {
+  left: 18px;
+  right: auto;
 }
 
 .vision-hud-pip.is-locked {
@@ -4270,6 +4275,7 @@ body.exhibition-mode .vision-hud-pip {
 }
 
 .vision-coach-item {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -4277,7 +4283,29 @@ body.exhibition-mode .vision-hud-pip {
   border-radius: 5px;
   border: 1px solid rgba(226, 240, 236, 0.08);
   background: rgba(255, 255, 255, 0.02);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
   transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.vision-coach-item:hover {
+  border-color: rgba(122, 216, 197, 0.52);
+  background: rgba(122, 216, 197, 0.09);
+}
+
+.vision-coach-try {
+  display: none;
+  font-size: 8.5px;
+  color: var(--mint);
+}
+
+.vision-coach-item:hover .vision-coach-badge {
+  display: none;
+}
+
+.vision-coach-item:hover .vision-coach-try {
+  display: inline;
 }
 
 .vision-coach-item.is-active {
@@ -4878,5 +4906,187 @@ body.exhibition-mode .vision-hud-pip {
 @media (max-width: 680px) {
   .vision-atlas-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* OLED Radar Loader Overlay inside Vision Stage */
+.vision-loader-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  background: rgba(1, 5, 7, 0.90);
+  text-align: center;
+}
+
+.vision-loader-overlay[hidden] {
+  display: none;
+}
+
+.vision-loader-overlay span.mono {
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  color: var(--mint);
+}
+
+.vision-radar-ring {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(122, 216, 197, 0.2);
+  border-top-color: var(--mint);
+  border-right-color: var(--amber-bright);
+  animation: visionRadarSpin 0.95s linear infinite;
+}
+
+@keyframes visionRadarSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* Air Cursor Live Target Highlight */
+.vision-air-hover {
+  outline: 1.5px solid var(--mint) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 18px rgba(122, 216, 197, 0.38) !important;
+}
+
+/* Hero Subtle Bottom Scroll Cue */
+.hero-scroll-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(3, 8, 10, 0.65);
+  border: 1px solid rgba(226, 240, 236, 0.12);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  pointer-events: none;
+  transition: opacity 0.35s var(--ease-expo), transform 0.35s var(--ease-expo);
+}
+
+.hero-scroll-cue.hidden-cue {
+  opacity: 0;
+  transform: translate(-50%, 8px);
+}
+
+.scroll-chevron {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--mint);
+  border-bottom: 1.5px solid var(--mint);
+  transform: rotate(45deg) translateY(-1px);
+  animation: heroChevronBob 1.7s ease-in-out infinite;
+}
+
+@keyframes heroChevronBob {
+  0%, 100% { transform: rotate(45deg) translate(-1px, -1px); opacity: 0.55; }
+  50% { transform: rotate(45deg) translate(2px, 2px); opacity: 1; }
+}
+
+@media (max-width: 960px) {
+  .hero-scroll-cue {
+    display: none;
+  }
+}
+
+/* Floating Compact Chapter Wayfinder & Back-to-Top Pill */
+.floating-wayfinder {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  z-index: 140;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(3, 7, 9, 0.88);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid rgba(226, 240, 236, 0.16);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+  transition: opacity 0.24s, transform 0.24s, left 0.24s;
+}
+
+.floating-wayfinder[hidden],
+body.exhibition-mode .floating-wayfinder {
+  display: none;
+}
+
+body.vision-dock-left .floating-wayfinder {
+  left: 308px;
+}
+
+.wf-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.16s, border-color 0.16s, background-color 0.16s;
+}
+
+.wf-btn:hover {
+  color: var(--ink-primary);
+  border-color: rgba(122, 216, 197, 0.5);
+  background: rgba(122, 216, 197, 0.14);
+}
+
+.wf-btn.wf-top {
+  font-size: 11px;
+  color: var(--amber-bright);
+}
+
+.wf-label {
+  padding: 0 6px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.wf-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(226, 240, 236, 0.14);
+  margin: 0 2px;
+}
+
+@media (max-width: 640px) {
+  .floating-wayfinder {
+    left: 12px;
+    bottom: 12px;
+  }
+
+  body.vision-dock-left .floating-wayfinder {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vision-radar-ring,
+  .scroll-chevron {
+    animation: none !important;
   }
 }

@@ -1,24 +1,24 @@
-import { loadDatasets } from "./data/loader.js?v=20261202c";
-import { initMotionSystem } from "./modules/motion.js?v=20261202c";
-import { initHero } from "./modules/hero.js?v=20261202c";
-import { initManifestoScene, initConstellationScene } from "./modules/scenes.js?v=20261202c";
-import { initTrainShowcase } from "./modules/trainShowcase.js?v=20261202c";
-import { initBridgeVisual } from "./modules/bridgeVisual.js?v=20261202c";
-import { initCommandMap } from "./modules/commandMap.js?v=20261202c";
-import { initZhongyuanStory } from "./modules/zhongyuanStory.js?v=20261202c";
-import { initLivingCircle } from "./modules/livingCircle.js?v=20261202c";
-import { initFrontiersStory } from "./modules/frontiersStory.js?v=20261202c";
-import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261202c";
-import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js?v=20261202c";
-import { initReachability } from "./modules/reachability.js?v=20261202c";
-import { initAnalytics } from "./modules/analytics.js?v=20261202c";
-import { initLedger } from "./modules/ledger.js?v=20261202c";
-import { initMethodologyDialog } from "./modules/methodology.js?v=20261202c";
-import { initRunningTrains } from "./modules/runningTrains.js?v=20261202c";
-import { sonifier } from "./modules/sonification.js?v=20261202c";
-import { initAiCurator } from "./modules/aiCurator.js?v=20261202c";
-import { initExhibitionMode } from "./modules/exhibitionMode.js?v=20261202c";
-import { initVisionControl } from "./modules/visionControl.js?v=20261202c";
+import { loadDatasets } from "./data/loader.js?v=20261202d";
+import { initMotionSystem } from "./modules/motion.js?v=20261202d";
+import { initHero } from "./modules/hero.js?v=20261202d";
+import { initManifestoScene, initConstellationScene } from "./modules/scenes.js?v=20261202d";
+import { initTrainShowcase } from "./modules/trainShowcase.js?v=20261202d";
+import { initBridgeVisual } from "./modules/bridgeVisual.js?v=20261202d";
+import { initCommandMap } from "./modules/commandMap.js?v=20261202d";
+import { initZhongyuanStory } from "./modules/zhongyuanStory.js?v=20261202d";
+import { initLivingCircle } from "./modules/livingCircle.js?v=20261202d";
+import { initFrontiersStory } from "./modules/frontiersStory.js?v=20261202d";
+import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261202d";
+import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js?v=20261202d";
+import { initReachability } from "./modules/reachability.js?v=20261202d";
+import { initAnalytics } from "./modules/analytics.js?v=20261202d";
+import { initLedger } from "./modules/ledger.js?v=20261202d";
+import { initMethodologyDialog } from "./modules/methodology.js?v=20261202d";
+import { initRunningTrains } from "./modules/runningTrains.js?v=20261202d";
+import { sonifier } from "./modules/sonification.js?v=20261202d";
+import { initAiCurator } from "./modules/aiCurator.js?v=20261202d";
+import { initExhibitionMode } from "./modules/exhibitionMode.js?v=20261202d";
+import { initVisionControl } from "./modules/visionControl.js?v=20261202d";
 
 function initSoundToggleButton() {
   const btn = document.getElementById("btnSoundToggle");
@@ -106,6 +106,13 @@ async function bootstrap() {
     setTrainVisionExplode: (v) => trainCtrl?.setVisionExplode?.(v),
     setTrainVisionYaw: (rad) => trainCtrl?.setVisionYaw?.(rad),
     toggleTrainWireframe: () => trainCtrl?.toggleRenderMode?.(),
+    toggleTrainExplode: () => document.getElementById("btnTrainExplode")?.click(),
+    stepEvolutionBy: (deltaYears) => {
+      const s = document.getElementById("yearSlider");
+      const cur = s ? Number(s.value || 2008) : 2008;
+      const next = Math.min(2026.95, Math.max(2008, cur + deltaYears));
+      commandCtrl?.jumpToYear?.(next);
+    },
     setLivingVisionHour: (h) => livingCtrl?.setVisionHour?.(h),
     rotateWheelBy: (dRad) => reachCtrl?.rotateWheelBy?.(dRad),
     onVisitorPresence: (present) => exhibitionCtrl?.notifyVisitorPresence?.(present),

@@ -5,11 +5,13 @@ import {
   computeDualHandSpan,
   estimateBodyTelemetry,
   selectPrimaryPose,
-} from "./visionGestureMath.js?v=20261202c";
-import { sonifier } from "./sonification.js?v=20261202c";
-import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261202c";
+} from "./visionGestureMath.js?v=20261202d";
+import { sonifier } from "./sonification.js?v=20261202d";
+import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261202d";
 
-const FIST_HOLD_MS = 1050;
+const FIST_HOLD_MS = 1300;
+const STARTUP_LOCK_GRACE_MS = 2200;
+const PALM_UNLOCK_MS = 650;
 
 const NAV_STOPS = [
   "hero",
@@ -107,19 +109,81 @@ export function initVisionControl(hooks = {}) {
   let flashTimer = null;
   let cmdHoldUntil = 0;
   let scrollSyncRaf = 0;
+  let visionReadyMs = 0;
+  let palmUnlockStartMs = 0;
+  let hoveredEl = null;
   let canvasFeedback = { fistProgress: 0, fistCenter: null, swipeProgress: 0 };
+
+  function clearAirHover() {
+    if (hoveredEl) {
+      hoveredEl.classList.remove("vision-air-hover");
+      hoveredEl = null;
+    }
+  }
 
   function unlockManual() {
     if (!locked) return;
     locked = false;
     fistStartMs = 0;
+    palmUnlockStartMs = 0;
     guide.setLocked(false);
     setCommand("UNLOCKED // 恢复体感操控", 1100);
     guide.showToast("swipe", "已恢复体感操控", "可继续挥手翻页或互动", 1500);
     sonifier.playHubLock(10);
   }
 
-  const guide = initVisionGuide({ onUnlock: unlockManual });
+  function handleTryGesture(gestureId) {
+    const actId = getActiveSectionId();
+    if (gestureId === "swipe") {
+      stepChapter(1);
+    } else if (gestureId === "scroll") {
+      window.scrollBy({ top: Math.round(window.innerHeight * 0.65), behavior: "smooth" });
+      guide.showToast("scroll", "已试演 · 张掌缓移滚卷", "对着镜头张掌上下缓移即可控制滚动", 1600);
+    } else if (gestureId === "victory") {
+      if (actId === "train") {
+        hooks.toggleTrainWireframe?.();
+        guide.showToast("victory", "已试演 · 蓝图线框切换 ✌", "钛金实体 ↔ 工程蓝图线框", 1600);
+        sonifier.playHubLock(13);
+      } else {
+        hooks.scrollToSection?.("train", 0.56);
+        guide.showToast("victory", "已定位至复兴号章节", "在此幕比「V」手势可切换蓝图线框", 1800);
+      }
+    } else if (gestureId === "spread") {
+      if (actId === "train") {
+        hooks.toggleTrainExplode?.();
+        guide.showToast("spread", "已试演 · 复兴号分层拆解", "张开双臂或双掌可无级控制拆解幅度", 1800);
+      } else if (actId === "livingCircle") {
+        hooks.setLivingVisionHour?.(3.2);
+        guide.showToast("spread", "已试演 · 生活圈时间推进", "双掌/双臂张合可实时推演 07:00→11:00", 1800);
+      } else {
+        hooks.scrollToSection?.("train", 0.56);
+        guide.showToast("spread", "已定位至复兴号章节", "在此幕张开双掌即可拆解 7 大工程子系统", 1800);
+      }
+    } else if (gestureId === "dial") {
+      if (actId !== "reachability") hooks.scrollToSection?.("reachability", 0);
+      hooks.rotateWheelBy?.(0.55);
+      guide.showToast("dial", "已试演 · 旋转 32 枢纽星轮", "对着镜头顺逆转动手腕即可隔空拨盘", 1800);
+    } else if (gestureId === "scrub") {
+      hooks.stepEvolutionBy?.(3);
+      guide.showToast("scrub", "已试演 · 推演演化年份", "在此幕张开单掌左右平移即可定位年份", 1800);
+    } else if (gestureId === "fist") {
+      locked = !locked;
+      guide.setLocked(locked);
+      guide.showToast(
+        locked ? "fist" : "swipe",
+        locked ? "画面已定格锁定" : "已恢复体感操控",
+        locked ? "张开五指保持 0.6 秒或点「解锁」恢复" : "可继续挥手翻页或隔空互动",
+        1800
+      );
+    } else {
+      guide.openAtlas();
+    }
+  }
+
+  const guide = initVisionGuide({
+    onUnlock: unlockManual,
+    onTryGesture: handleTryGesture,
+  });
 
   function syncChapterGuide() {
     if (!active && pipEl.hidden) return;
@@ -191,6 +255,7 @@ export function initVisionControl(hooks = {}) {
 
   function hideCursor() {
     if (cursorEl) cursorEl.hidden = true;
+    clearAirHover();
   }
 
   function updateAirCursor(normX, normY, isPinch, tSec) {
@@ -201,15 +266,34 @@ export function initVisionControl(hooks = {}) {
     cursorEl.classList.toggle("pinching", isPinch);
     cursorEl.style.transform = `translate3d(${Math.round(sx)}px, ${Math.round(sy)}px, 0)`;
 
+    // Live interactive target highlight beneath air reticle
+    cursorEl.hidden = true;
+    const target = document.elementFromPoint(sx, sy);
+    cursorEl.hidden = false;
+    const interactive = target?.closest?.("button, a, .pill, .hub-btn, [data-open-running]");
+    const validTarget = interactive && !pipEl.contains(interactive) ? interactive : null;
+
+    if (validTarget !== hoveredEl) {
+      clearAirHover();
+      if (validTarget) {
+        hoveredEl = validTarget;
+        hoveredEl.classList.add("vision-air-hover");
+      }
+    }
+
+    if (validTarget && !isPinch) {
+      const label = (validTarget.textContent || validTarget.getAttribute("aria-label") || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 12);
+      if (label) setCommand(`瞄准：${label} · 捏合点击`);
+    }
+
     const now = performance.now();
     if (isPinch && !prevPinched && now - lastPinchClickMs > 550) {
       lastPinchClickMs = now;
-      cursorEl.hidden = true;
-      const target = document.elementFromPoint(sx, sy);
-      cursorEl.hidden = false;
-      const interactive = target?.closest?.("button, a, .pill, .hub-btn, [data-open-running]");
-      if (interactive && !pipEl.contains(interactive)) {
-        interactive.click();
+      if (validTarget) {
+        validTarget.click();
         setCommand("PINCH CLICK ✓", 900);
         guide.showToast("pinch", "隔空捏合点击 ✓", "", 1100);
         sonifier.playHubLock(11);
@@ -418,9 +502,15 @@ export function initVisionControl(hooks = {}) {
 
     const h0 = classifyHandPose(hands[0]);
 
-    // Fist Hold >= FIST_HOLD_MS (1.05s) -> deliberate toggle lock with visible progress ring
+    // Fist Hold >= FIST_HOLD_MS (1.3s, after 2.2s startup grace) -> deliberate toggle lock
     if (h0.pose === "FIST") {
       hideCursor();
+      palmUnlockStartMs = 0;
+      if (!locked && nowMs - visionReadyMs < STARTUP_LOCK_GRACE_MS) {
+        guide.setLivePose("手势预热", true);
+        setCommand("体感已就绪 · 抬起手掌挥动翻页");
+        return;
+      }
       guide.setLivePose(locked ? "握拳解锁中…" : "握拳蓄力…", true);
       guide.setActiveGesture("fist");
       if (!fistStartMs) fistStartMs = nowMs;
@@ -441,7 +531,7 @@ export function initVisionControl(hooks = {}) {
         guide.showToast(
           locked ? "fist" : "swipe",
           locked ? "画面已定格锁定" : "已恢复体感操控",
-          locked ? "再次握拳 1 秒或点右下角「点此解锁」" : "可继续挥手翻页或隔空互动",
+          locked ? "张开五指 0.6 秒、再握拳或点「解锁」恢复" : "可继续挥手翻页或隔空互动",
           2000
         );
         sonifier.playHubLock(locked ? 4 : 10);
@@ -453,28 +543,35 @@ export function initVisionControl(hooks = {}) {
 
     if (locked) {
       hideCursor();
-      guide.setLivePose("已定格", true);
-      guide.setActiveGesture("fist");
-      setCommand("LOCKED · 点击解锁或握拳 1 秒");
+      if (h0.pose === "OPEN_PALM") {
+        if (!palmUnlockStartMs) palmUnlockStartMs = nowMs;
+        const pElapsed = nowMs - palmUnlockStartMs;
+        const prog = clamp(pElapsed / PALM_UNLOCK_MS, 0, 1);
+        canvasFeedback = { fistProgress: prog, fistCenter: h0.palmCenter, swipeProgress: 0 };
+        guide.setLivePose("张掌解锁中…", true);
+        setCommand(`OPEN PALM UNLOCK ${Math.round(prog * 100)}%`);
+        if (pElapsed >= PALM_UNLOCK_MS) {
+          unlockManual();
+        }
+      } else {
+        palmUnlockStartMs = 0;
+        guide.setLivePose("已定格", true);
+        guide.setActiveGesture("fist");
+        setCommand("LOCKED · 张开五指或点「解锁」");
+      }
       return;
     }
 
-    // Victory ("V") -> Toggle CR400AF Titanium <-> Blueprint Wireframe
-    if (h0.pose === "VICTORY" && nowMs - lastVictoryMs > 1100) {
+    // Victory ("V") -> Toggle CR400AF Titanium <-> Blueprint Wireframe (Act 3 #train only)
+    if (h0.pose === "VICTORY" && actId === "train" && nowMs - lastVictoryMs > 1100) {
       lastVictoryMs = nowMs;
       hideCursor();
       guide.setLivePose("比 V 触发", true);
       guide.setActiveGesture("victory");
-      if (actId === "train") {
-        hooks.toggleTrainWireframe?.();
-        setCommand("WIREFRAME TOGGLE ✌", 1000);
-        guide.showToast("victory", "复兴号视图已切换 ✌", "钛金实体 ↔ 工程蓝图线框", 1400);
-        sonifier.playHubLock(13);
-      } else {
-        hooks.toggleExhibition?.();
-        setCommand("EXHIBITION TOGGLE ✌", 1000);
-        guide.showToast("victory", "展厅巡航模式已切换 ✌", "", 1400);
-      }
+      hooks.toggleTrainWireframe?.();
+      setCommand("WIREFRAME TOGGLE ✌", 1000);
+      guide.showToast("victory", "复兴号视图已切换 ✌", "钛金实体 ↔ 工程蓝图线框", 1400);
+      sonifier.playHubLock(13);
       return;
     }
 
@@ -508,10 +605,10 @@ export function initVisionControl(hooks = {}) {
           swipeAnchorTs = nowMs;
         }
         const totalDx = mx - swipeAnchorX;
-        canvasFeedback.swipeProgress = clamp(totalDx / 0.14, -1, 1);
+        canvasFeedback.swipeProgress = clamp(totalDx / 0.11, -1, 1);
 
         // Fast horizontal swipe -> Discrete Chapter Page Flip!
-        if (nowMs - lastSwipeMs > 850 && Math.abs(vx) > 0.62 && Math.abs(totalDx) > 0.14) {
+        if (nowMs - lastSwipeMs > 750 && Math.abs(vx) > 0.46 && Math.abs(totalDx) > 0.11) {
           lastSwipeMs = nowMs;
           swipeAnchorX = null;
           guide.setActiveGesture("swipe");
@@ -571,10 +668,13 @@ export function initVisionControl(hooks = {}) {
 
   async function ensureModelsLoaded() {
     if (handLandmarker && poseLandmarker) return true;
-    setStatus("正在离线加载 MediaPipe 视觉模型…");
+    setStatus("2/3 正在载入离线 WASM 引擎…");
+    guide.setLoadingStep("2/3 载入离线 WASM 引擎…");
     const visionMod = await import(MEDIAPIPE_BUNDLE_URL);
     const { FilesetResolver, HandLandmarker, PoseLandmarker } = visionMod;
     const fileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_DIR);
+    setStatus("3/3 正在加载 21 点手势与 33 点体态模型…");
+    guide.setLoadingStep("3/3 载入 21 点手势与 33 点体态模型…");
 
     const createWithFallback = async (Factory, opts) => {
       try {
@@ -669,7 +769,8 @@ export function initVisionControl(hooks = {}) {
     toggleBtn.setAttribute("aria-pressed", "true");
     if (demoBtn) demoBtn.hidden = true;
     setCommand("INITIALIZING EDGE AI…");
-    setStatus("请求本地摄像头授权…");
+    setStatus("1/3 请求本地摄像头授权…");
+    guide.setLoadingStep("1/3 请求本地摄像头授权…");
 
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -686,19 +787,22 @@ export function initVisionControl(hooks = {}) {
       await ensureModelsLoaded();
       active = true;
       loading = false;
+      visionReadyMs = performance.now();
+      guide.setLoadingStep(null);
       setStatus("EDGE AI · 本地推理零上传");
       setCommand("READY · 挥手翻页 / 张臂拆解");
       guide.setChapter(getActiveSectionId());
       guide.showToast(
         "swipe",
         "体感已就绪 · 试试左右挥手翻页",
-        "右下角实时展示本幕动画指引，点「图鉴」查看全幕 9 组动作",
+        "右下角展示本幕动画指引（可直接点击试演），点「⇄」可换边",
         4800,
         true
       );
       rafId = requestAnimationFrame(visionLoop);
     } catch (err) {
       loading = false;
+      guide.setLoadingStep(null);
       if (stream) {
         stream.getTracks().forEach((t) => t.stop());
         stream = null;
@@ -733,6 +837,7 @@ export function initVisionControl(hooks = {}) {
     demoMode = false;
     loading = false;
     locked = false;
+    palmUnlockStartMs = 0;
     lastScrubYear = -1;
     if (rafId) {
       cancelAnimationFrame(rafId);

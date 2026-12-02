@@ -1,4 +1,4 @@
-import { fmtNum } from "../data/loader.js?v=20261202c";
+import { fmtNum } from "../data/loader.js?v=20261202d";
 
 const GLYPHS = "01/X#·—+:=<>";
 
@@ -182,7 +182,106 @@ export function initMotionSystem() {
   const bridgeBeam = document.getElementById("bridgeBeamFill");
   const navLinks = [...document.querySelectorAll("#mainNav a")];
   const chapterLinks = [...document.querySelectorAll("#chapterRail a")];
+  const popoverLinks = [...document.querySelectorAll("#chapterMenuPopover a")];
   const sections = [...document.querySelectorAll("section[data-sec]")];
+  const heroScrollCue = document.getElementById("heroScrollCue");
+  const chapterMenuBtn = document.getElementById("btnChapterMenu");
+  const chapterMenuPopover = document.getElementById("chapterMenuPopover");
+  const wayfinder = document.getElementById("floatingWayfinder");
+  const wfLabel = document.getElementById("wfCurrentLabel");
+  const wfPrev = document.getElementById("btnWfPrev");
+  const wfNext = document.getElementById("btnWfNext");
+  const wfTop = document.getElementById("btnWfTop");
+
+  const CHAPTER_SHORT = {
+    hero: "00/11 · 序章",
+    manifesto: "01/11 · 态势",
+    train: "02/11 · 复兴号",
+    evolution: "03/11 · 演化",
+    zhongyuan: "04/11 · 中原",
+    livingCircle: "05/11 · 生活圈",
+    frontiers: "06/11 · 疆域",
+    engineering: "07/11 · 工程",
+    cadence: "08/11 · 节律",
+    reachability: "09/11 · 星轮",
+    constellation: "10/11 · 星群",
+    analytics: "10/11 · 运能",
+    ledger: "11/11 · 台账",
+  };
+  const WAYFINDER_STOPS = [
+    "hero",
+    "manifesto",
+    "train",
+    "evolution",
+    "zhongyuan",
+    "livingCircle",
+    "frontiers",
+    "engineering",
+    "cadence",
+    "reachability",
+    "analytics",
+    "ledger",
+  ];
+  let currentActiveId = "hero";
+
+  function jumpToSectionId(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
+    const top = Math.max(0, el.offsetTop - (id === "hero" ? 0 : navH));
+    window.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
+  }
+
+  function stepWayfinder(dir) {
+    const cur = currentActiveId === "constellation" ? "analytics" : currentActiveId;
+    const idx = Math.max(0, WAYFINDER_STOPS.indexOf(cur));
+    const nextIdx = Math.max(0, Math.min(WAYFINDER_STOPS.length - 1, idx + dir));
+    jumpToSectionId(WAYFINDER_STOPS[nextIdx]);
+  }
+
+  // Mid-width chapter menu popover (<= 1120px)
+  function setChapterMenuOpen(open) {
+    if (!chapterMenuBtn || !chapterMenuPopover) return;
+    chapterMenuPopover.hidden = !open;
+    chapterMenuBtn.setAttribute("aria-expanded", String(open));
+  }
+
+  if (chapterMenuBtn && chapterMenuPopover) {
+    chapterMenuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setChapterMenuOpen(chapterMenuPopover.hidden);
+    });
+    chapterMenuPopover.addEventListener("click", (e) => {
+      if (e.target.closest("a")) setChapterMenuOpen(false);
+    });
+    document.addEventListener("click", (e) => {
+      if (!chapterMenuPopover.hidden && !chapterMenuPopover.contains(e.target) && e.target !== chapterMenuBtn) {
+        setChapterMenuOpen(false);
+      }
+    });
+  }
+
+  if (wfPrev) wfPrev.addEventListener("click", () => stepWayfinder(-1));
+  if (wfNext) wfNext.addEventListener("click", () => stepWayfinder(1));
+  if (wfTop) wfTop.addEventListener("click", () => jumpToSectionId("hero"));
+
+  // Non-intrusive keyboard chapter shortcuts ([ / ] or Shift+ArrowLeft/Right)
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && chapterMenuPopover && !chapterMenuPopover.hidden) {
+      setChapterMenuOpen(false);
+      return;
+    }
+    if (document.querySelector("dialog[open]")) return;
+    const tag = e.target?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") return;
+    if (e.key === "]" || (e.shiftKey && e.key === "ArrowRight")) {
+      e.preventDefault();
+      stepWayfinder(1);
+    } else if (e.key === "[" || (e.shiftKey && e.key === "ArrowLeft")) {
+      e.preventDefault();
+      stepWayfinder(-1);
+    }
+  });
   const parallaxNodes = reducedMotion
     ? []
     : [...document.querySelectorAll("[data-parallax]")];
@@ -198,6 +297,7 @@ export function initMotionSystem() {
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
 
     if (topbar) topbar.classList.toggle("scrolled", sy > 24);
+    if (heroScrollCue) heroScrollCue.classList.toggle("hidden-cue", sy > 48);
 
     // Compositor-only scaleX fallback ONLY when native CSS animation-timeline: scroll() is unsupported
     if (progressBar && (!supportsScrollTimeline || reducedMotion)) {
@@ -222,11 +322,19 @@ export function initMotionSystem() {
         activeId = sec.dataset.sec;
       }
     }
+    currentActiveId = activeId;
     for (const link of navLinks) {
       link.classList.toggle("active", link.dataset.sec === activeId);
     }
     for (const link of chapterLinks) {
       link.classList.toggle("active", link.dataset.sec === activeId);
+    }
+    for (const link of popoverLinks) {
+      link.classList.toggle("active", link.dataset.sec === activeId);
+    }
+    if (wayfinder) {
+      wayfinder.hidden = sy < vh * 0.62;
+      if (wfLabel) wfLabel.textContent = CHAPTER_SHORT[activeId] || "01/11 · 态势";
     }
 
     // Multi-layer vertical parallax

@@ -2,8 +2,8 @@ import {
   ASIA_CONTEXT_POLYGONS,
   HERO_HUBS,
   HERO_MACRO_CORRIDORS,
-} from "../data/corridors.js?v=20261202c";
-import { adaptiveDamp, damp } from "./scrollEngine.js?v=20261202c";
+} from "../data/corridors.js?v=20261202d";
+import { adaptiveDamp, damp } from "./scrollEngine.js?v=20261202d";
 
 const DEG = Math.PI / 180;
 

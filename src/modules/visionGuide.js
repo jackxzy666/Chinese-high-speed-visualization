@@ -190,7 +190,7 @@ export function renderGestureSvg(id) {
   return (GESTURE_CATALOG[id] || GESTURE_CATALOG.swipe).svg;
 }
 
-export function initVisionGuide({ onUnlock } = {}) {
+export function initVisionGuide({ onUnlock, onTryGesture, onToggleDock } = {}) {
   const pipEl = document.getElementById("visionHudPip");
   const coachPanel = document.getElementById("visionCoachPanel");
   const coachActEl = document.getElementById("visionCoachAct");
@@ -200,6 +200,9 @@ export function initVisionGuide({ onUnlock } = {}) {
   const unlockBtn = document.getElementById("btnVisionUnlock");
   const guideToggleBtn = document.getElementById("btnVisionGuideToggle");
   const openAtlasBtn = document.getElementById("btnVisionOpenAtlas");
+  const dockSideBtn = document.getElementById("btnVisionDockSide");
+  const loaderOverlay = document.getElementById("visionLoaderOverlay");
+  const loaderText = document.getElementById("visionLoaderText");
 
   const toastEl = document.getElementById("visionActionToast");
   const toastIconEl = document.getElementById("visionToastIcon");
@@ -299,6 +302,33 @@ export function initVisionGuide({ onUnlock } = {}) {
     });
   }
 
+  if (dockSideBtn && pipEl) {
+    dockSideBtn.addEventListener("click", () => {
+      const isLeft = pipEl.classList.toggle("dock-left");
+      document.body.classList.toggle("vision-dock-left", isLeft);
+      dockSideBtn.setAttribute("aria-pressed", String(isLeft));
+      onToggleDock?.(isLeft);
+    });
+  }
+
+  if (coachListEl) {
+    coachListEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-coach-id]");
+      if (!btn) return;
+      onTryGesture?.(btn.dataset.coachId);
+    });
+  }
+
+  function setLoadingStep(stepText) {
+    if (!loaderOverlay) return;
+    if (!stepText) {
+      loaderOverlay.hidden = true;
+      return;
+    }
+    if (loaderText) loaderText.textContent = stepText;
+    loaderOverlay.hidden = false;
+  }
+
   function setChapter(actId) {
     const key = CHAPTER_GUIDES[actId] ? actId : "hero";
     if (key === currentActId && coachListEl?.children.length) return;
@@ -311,16 +341,17 @@ export function initVisionGuide({ onUnlock } = {}) {
           const g = GESTURE_CATALOG[id];
           const isAct = id === activeGestureId ? " is-active" : "";
           return `
-            <div class="vision-coach-item${isAct}" data-coach-id="${g.id}">
+            <button type="button" class="vision-coach-item${isAct}" data-coach-id="${g.id}" title="点击直接体验「${g.title}」效果">
               <div class="vision-coach-icon">${g.svg}</div>
               <div class="vision-coach-copy">
                 <div class="vision-coach-title">
                   <strong>${g.title}</strong>
-                  <span class="mono">${g.badge}</span>
+                  <span class="mono vision-coach-badge">${g.badge}</span>
+                  <span class="mono vision-coach-try">试演 ↗</span>
                 </div>
                 <span class="vision-coach-hint">${g.shortHint}</span>
               </div>
-            </div>
+            </button>
           `;
         })
         .join("");
@@ -385,9 +416,11 @@ export function initVisionGuide({ onUnlock } = {}) {
 
   function reset() {
     hideToast();
+    setLoadingStep(null);
     setActiveGesture(null);
     setLivePose("待机", false);
     setLocked(false);
+    document.body.classList.remove("vision-dock-left");
   }
 
   // Initial render for default hero chapter
@@ -398,6 +431,7 @@ export function initVisionGuide({ onUnlock } = {}) {
     setActiveGesture,
     setLivePose,
     setLocked,
+    setLoadingStep,
     showToast,
     hideToast,
     openAtlas,

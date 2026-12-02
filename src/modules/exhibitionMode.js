@@ -1,4 +1,4 @@
-import { sonifier } from "./sonification.js?v=20261202c";
+import { sonifier } from "./sonification.js?v=20261202d";
 
 const MOVEMENTS = [
   {
