@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <title>CHINA HSR // 中国高速铁路网络时空演化与可达性分析</title>
-  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261202b">
-  <link rel="stylesheet" href="./src/styles/layout.css?v=20261202b">
-  <link rel="stylesheet" href="./src/styles/components.css?v=20261202b">
-  <link rel="stylesheet" href="./src/styles/running.css?v=20261202b">
+  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261202c">
+  <link rel="stylesheet" href="./src/styles/layout.css?v=20261202c">
+  <link rel="stylesheet" href="./src/styles/components.css?v=20261202c">
+  <link rel="stylesheet" href="./src/styles/running.css?v=20261202c">
   <script type="importmap">
     {
       "imports": {
@@ -1485,18 +1485,33 @@
     </div>
   </aside>
 
-  <!-- ================= MediaPipe 端侧视觉传感：OLED 骨骼隐私遥测浮窗与隔空光标 ================= -->
+  <!-- ================= MediaPipe 端侧视觉传感：OLED 骨骼隐私遥测浮窗、动画动作指引与隔空光标 ================= -->
   <aside class="vision-hud-pip" id="visionHudPip" hidden aria-label="MediaPipe 隔空手势与体态传感遥测窗">
     <div class="vision-pip-head">
       <span class="mono vision-pip-tag"><i class="vision-dot" aria-hidden="true"></i>VISION // MEDIAPIPE</span>
       <div class="vision-pip-btns">
-        <button type="button" class="vision-mini-btn mono" id="btnVisionViewMode">轮廓</button>
+        <button type="button" class="vision-mini-btn mono" id="btnVisionOpenAtlas" title="查看全部 9 种隔空动作动画图鉴">图鉴</button>
+        <button type="button" class="vision-mini-btn mono" id="btnVisionGuideToggle" aria-pressed="true" title="展开或收起当前幕动作指引">指引</button>
+        <button type="button" class="vision-mini-btn mono" id="btnVisionViewMode" title="切换纯骨骼隐私模式或低光轮廓">轮廓</button>
         <button type="button" class="vision-mini-btn mono" id="btnVisionClose" aria-label="关闭体感交互">✕</button>
       </div>
     </div>
+
+    <div class="vision-coach-panel" id="visionCoachPanel" aria-label="当前幕体感动作指引动画">
+      <div class="vision-coach-bar">
+        <span class="mono vision-coach-act" id="visionCoachAct">00 序章 · 行星地球</span>
+        <span class="mono vision-live-chip" id="visionLivePoseChip">待机</span>
+      </div>
+      <div class="vision-lock-banner" id="visionLockBanner" hidden>
+        <span class="mono">画面已定格锁定</span>
+        <button type="button" class="vision-unlock-btn mono" id="btnVisionUnlock">点此解锁</button>
+      </div>
+      <div class="vision-coach-list" id="visionCoachList"></div>
+    </div>
+
     <div class="vision-pip-stage">
       <video id="visionVideo" class="vision-video" playsinline muted></video>
-      <canvas id="visionSkeletonCanvas" class="vision-skel-canvas" width="224" height="126"></canvas>
+      <canvas id="visionSkeletonCanvas" class="vision-skel-canvas" width="268" height="128"></canvas>
       <button type="button" class="vision-demo-btn mono" id="btnVisionDemo" hidden>开启骨骼模拟演示</button>
     </div>
     <div class="vision-pip-foot">
@@ -1504,10 +1519,37 @@
       <span class="mono vision-status" id="visionStatusText">EDGE AI · 本地推理零上传</span>
     </div>
   </aside>
+
+  <div class="vision-action-toast" id="visionActionToast" hidden role="status" aria-live="polite">
+    <div class="vision-toast-icon" id="visionToastIcon" aria-hidden="true"></div>
+    <div class="vision-toast-copy">
+      <strong id="visionToastTitle">体感已就绪 · 试试左右挥手翻页</strong>
+      <span id="visionToastSub">查看右下角当前幕动画指引，或点击图鉴查看全幕动作</span>
+    </div>
+    <button type="button" class="vision-toast-btn mono" id="btnToastAtlas" hidden>全部动作</button>
+  </div>
+
   <div class="vision-air-cursor" id="visionAirCursor" hidden aria-hidden="true"></div>
   <div class="vision-edge-flash" id="visionEdgeFlash" aria-hidden="true"></div>
 
-  <script src="./public/vendor/echarts.min.js?v=20261202b"></script>
-  <script type="module" src="./src/main.js?v=20261202b"></script>
+  <!-- ================= 原生模态弹窗：MediaPipe 隔空手势与体态动作动画图鉴 ================= -->
+  <dialog id="visionGuideDialog" class="modal-dialog vision-guide-dialog" closedby="any" aria-labelledby="visionGuideTitle">
+    <div class="modal-head">
+      <div>
+        <span class="mono modal-kicker">GESTURE CHOREOGRAPHY // EDGE COMPUTER VISION</span>
+        <h1 id="visionGuideTitle">隔空手势与体态动作指引</h1>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="modal-close" aria-label="关闭动作指引" autofocus>✕</button>
+      </form>
+    </div>
+    <div class="modal-body">
+      <p class="vision-atlas-lead mono">建议距镜头 0.6–2.5m · 面向镜头自然抬手 · 全程本地浏览器 WASM 推理零上传 · 点击空白或按 ESC 关闭</p>
+      <div class="vision-atlas-grid" id="visionAtlasGrid"></div>
+    </div>
+  </dialog>
+
+  <script src="./public/vendor/echarts.min.js?v=20261202c"></script>
+  <script type="module" src="./src/main.js?v=20261202c"></script>
 </body>
 </html>

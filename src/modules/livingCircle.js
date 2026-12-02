@@ -8,8 +8,8 @@
  * takeover (Auto-Play, Slider, 08:00–11:00 presets, and 6-Hub switching).
  */
 
-import { adaptiveDamp, clamp } from "./scrollEngine.js?v=20261202b";
-import { sonifier } from "./sonification.js?v=20261202b";
+import { adaptiveDamp, clamp } from "./scrollEngine.js?v=20261202c";
+import { sonifier } from "./sonification.js?v=20261202c";
 
 const ORIGINS = [
   { city: "郑州市", station: "郑州东站", tag: "中原枢纽 #1" },

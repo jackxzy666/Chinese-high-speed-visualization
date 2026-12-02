@@ -7,7 +7,7 @@
 ## 1. 被测站点与运行方式
 
 - **线上预览（GitHub Pages）**：<https://jackxzy666.github.io/Chinese-high-speed-visualization/>
-  - ⚠️ 测试线上时**务必执行硬刷新 / 禁用缓存**（DevTools `Disable cache` 或隐身模式），避免旧版 CSS/JS 缓存干扰；当前资源版本后缀为 `?v=20261202b`。
+  - ⚠️ 测试线上时**务必执行硬刷新 / 禁用缓存**（DevTools `Disable cache` 或隐身模式），避免旧版 CSS/JS 缓存干扰；当前资源版本后缀为 `?v=20261202c`。
 - **本地零依赖启动（推荐优先本地实测）**：
   ```bash
   git clone https://github.com/jackxzy666/Chinese-high-speed-visualization.git
@@ -77,8 +77,8 @@
     - [ ] 「图定位置」模式切换、筛选药丸（全部在途 / 仅看晚点 / 实况覆盖）、车次检索（如 `G1`、任意晚点车次与无效车次 `X9999`）、地图点击选车与 `+ / − / ↺` 缩放及 `390×844` 移动端零横向溢出均正常。
 13. **端侧体感交互 `#visionHudPip`（离线 MediaPipe 手势与体态传感）**
     - [ ] `1440×900` 与 `1280×720` 下顶栏 6 枚操作按钮（声景 / 体感 / 智艺导览 / 展陈 / 实时运行图 / 数据口径）保持单行 `56px` 零换行裁切；默认页面加载不自动拉取摄像头或 `.wasm`/`.task` 大文件。
-    - [ ] 点击顶栏「体感」（`#btnVisionToggle`）后弹出右下角纯黑 OLED 骨骼遥测窗 `#visionHudPip`（默认不显示人脸画面，可切「轮廓 / 纯骨骼」）；确认 `/public/vendor/mediapipe/wasm/vision_wasm_internal.wasm` 返回 `200` 且 `Content-Type: application/wasm`。
-    - [ ] 有摄像头环境：验证单掌左右挥手翻页（边缘琥珀/冰薄荷流光）、握拳 0.55s 锁定/解锁、食指隔空光标 + 捏合点击、Act 3 双掌/双臂张开拆解复兴号 & Victory「V」切换线框、Act 4 单掌横移推演年份、Act 9 腕部旋转星轮、身体左右微倾视差及 `?mode=exhibition&vision=1` 走近自动暂停巡航。
+    - [ ] 点击顶栏「体感」（`#btnVisionToggle`）后弹出右下角纯黑 OLED 骨骼遥测窗 `#visionHudPip`（默认不显示人脸画面，可切「轮廓 / 纯骨骼」），其上方实时展示当前幕 3 组循环 SVG 动画动作指引（`#visionCoachPanel`，随滚动至 `#train` / `#reachability` 等章节自动切换），顶部弹出非阻塞动画引导浮条（`#visionActionToast`），点击「图鉴」可打开全幕 9 组动作动画弹窗（`#visionGuideDialog`）；确认 `/public/vendor/mediapipe/wasm/vision_wasm_internal.wasm` 返回 `200` 且 `Content-Type: application/wasm`。
+    - [ ] 有摄像头环境：验证单掌左右挥手翻页（边缘琥珀/冰薄荷流光 + 画布方向箭头）、握拳 1.05s 蓄力光环锁定与「点此解锁」恢复、食指隔空光标 + 捏合点击、Act 3 双掌/双臂张开拆解复兴号 & Victory「V」切换线框、Act 4 单掌横移推演年份、Act 9 腕部旋转星轮、身体左右微倾视差及 `?mode=exhibition&vision=1` 走近自动暂停巡航。
     - [ ] 无摄像头或拒绝授权环境：优雅提示并展示「开启骨骼模拟演示」（`#btnVisionDemo`），点击后流畅渲染纯黑 OLED 骨骼演示动画，零未捕获报错，点击 `✕` 关闭后状态复位。
 
 ---

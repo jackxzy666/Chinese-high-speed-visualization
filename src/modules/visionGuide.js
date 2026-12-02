@@ -1,0 +1,408 @@
+/**
+ * Animated OLED Gesture Choreography Guide & Full Atlas for MediaPipe Edge Vision Sensing.
+ * - Zero external images/GIFs: pure crisp vector SVGs animated via GPU CSS keyframes.
+ * - Dynamically adapts the 3 recommended actions to the visitor's current chapter.
+ * - Provides closed-loop active gesture illumination, non-blocking onboarding/action toast,
+ *   and a native `<dialog>` full 9-gesture atlas.
+ */
+
+export const GESTURE_CATALOG = {
+  swipe: {
+    id: "swipe",
+    title: "左右挥手翻页",
+    shortHint: "张掌左右快挥切换上下幕",
+    detail: "张开五指面向镜头，单掌快速向左挥动进入下一幕，向右挥动返回上一幕（屏幕边缘亮起流光提示）。",
+    scope: "全局 10 幕",
+    badge: "CORE",
+    svg: `
+      <svg class="vg-svg vg-anim-swipe" viewBox="0 0 48 48" aria-hidden="true">
+        <path class="vg-arc" d="M8 29 Q24 17 40 29" fill="none" stroke="rgba(122,216,197,0.34)" stroke-width="1.5" stroke-dasharray="3 2.5"/>
+        <path class="vg-chevron-l" d="M12 24 L7 28 L12 32" fill="none" stroke="#7AD8C5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="vg-chevron-r" d="M36 24 L41 28 L36 32" fill="none" stroke="#F4AE60" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <g class="vg-hand">
+          <path d="M20 34 L20 20 M23 34 L23 16 M26 34 L26 17 M29 34 L29 21 M17 28 L20 31" fill="none" stroke="#F4AE60" stroke-width="2" stroke-linecap="round"/>
+          <rect x="19" y="25" width="11" height="10" rx="3.5" fill="rgba(244,174,96,0.22)" stroke="#F4AE60" stroke-width="1.5"/>
+        </g>
+      </svg>
+    `,
+  },
+  scroll: {
+    id: "scroll",
+    title: "张掌上下滚卷",
+    shortHint: "掌心上下缓移漫游长卷",
+    detail: "张开手掌保持稳定，向上或向下缓慢移动掌心，即可像在空中抚摸时间轴般连续推进长卷滚动。",
+    scope: "全局长卷",
+    badge: "NAV",
+    svg: `
+      <svg class="vg-svg vg-anim-scroll" viewBox="0 0 48 48" aria-hidden="true">
+        <line x1="36" y1="8" x2="36" y2="40" stroke="rgba(122,216,197,0.26)" stroke-width="1.5" stroke-dasharray="2.5 2.5"/>
+        <path d="M33 12 L36 8 L39 12 M33 36 L36 40 L39 36" fill="none" stroke="#7AD8C5" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <g class="vg-hand">
+          <path d="M16 30 L16 17 M19.5 30 L19.5 14 M23 30 L23 15 M26.5 30 L26.5 18 M13 24 L16 27" fill="none" stroke="#7AD8C5" stroke-width="1.9" stroke-linecap="round"/>
+          <rect x="15" y="22" width="12" height="10" rx="3.5" fill="rgba(122,216,197,0.2)" stroke="#7AD8C5" stroke-width="1.5"/>
+        </g>
+      </svg>
+    `,
+  },
+  pinch: {
+    id: "pinch",
+    title: "食指捏合点击",
+    shortHint: "食指瞄准 · 拇食捏合触发",
+    detail: "伸出食指即可唤出冰薄荷隔空瞄准光标，对准任意按钮或城市节点后，拇指与食指轻捏即可完成真实点击。",
+    scope: "全局按钮 / 枢纽",
+    badge: "CLICK",
+    svg: `
+      <svg class="vg-svg vg-anim-pinch" viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="vg-ring-outer" cx="22" cy="18" r="10" fill="none" stroke="rgba(122,216,197,0.45)" stroke-width="1.4"/>
+        <circle class="vg-ring-inner" cx="22" cy="18" r="3.2" fill="#F4AE60"/>
+        <path class="vg-index" d="M28 36 L26 24 L23 19" fill="none" stroke="#E6F2EF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="vg-thumb" d="M14 34 L18 25 L21 20" fill="none" stroke="#7AD8C5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    `,
+  },
+  spread: {
+    id: "spread",
+    title: "双臂 / 双掌张合",
+    shortHint: "双手拉开拆解 · 合拢复原",
+    detail: "双手或双臂置于画面两侧，向外拉开即可无级拆解复兴号 7 大工程子系统，或在生活圈中推进 07:00→11:00 辐射圈。",
+    scope: "复兴号 3D / 生活圈",
+    badge: "3D",
+    svg: `
+      <svg class="vg-svg vg-anim-spread" viewBox="0 0 48 48" aria-hidden="true">
+        <polygon class="vg-core" points="24,14 31,19 31,29 24,34 17,29 17,19" fill="rgba(244,174,96,0.16)" stroke="#F4AE60" stroke-width="1.5"/>
+        <g class="vg-left">
+          <path d="M13 18 L13 30 M10 21 L10 27" fill="none" stroke="#7AD8C5" stroke-width="2" stroke-linecap="round"/>
+          <path d="M8 24 L4 24 M6 21.5 L3.5 24 L6 26.5" fill="none" stroke="#7AD8C5" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <g class="vg-right">
+          <path d="M35 18 L35 30 M38 21 L38 27" fill="none" stroke="#7AD8C5" stroke-width="2" stroke-linecap="round"/>
+          <path d="M40 24 L44 24 M42 21.5 L44.5 24 L42 26.5" fill="none" stroke="#7AD8C5" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+      </svg>
+    `,
+  },
+  dial: {
+    id: "dial",
+    title: "单手转腕星轮",
+    shortHint: "顺逆转腕隔空拨动星盘",
+    detail: "在第九幕 32 省会放射星轮章节，单手张掌顺时针或逆时针旋转手腕，即可隔空拨动东方星盘并高亮沿途直达连线。",
+    scope: "第九幕 · 枢纽星轮",
+    badge: "WHEEL",
+    svg: `
+      <svg class="vg-svg vg-anim-dial" viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="vg-dial-ring" cx="24" cy="24" r="17" fill="none" stroke="rgba(122,216,197,0.45)" stroke-width="1.4" stroke-dasharray="4 3"/>
+        <path d="M36 12 L40 16 L35 18" fill="none" stroke="#F4AE60" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <g class="vg-dial-hand">
+          <line x1="24" y1="28" x2="24" y2="14" stroke="#F4AE60" stroke-width="2" stroke-linecap="round"/>
+          <line x1="24" y1="28" x2="18" y2="18" stroke="#F4AE60" stroke-width="1.8" stroke-linecap="round"/>
+          <line x1="24" y1="28" x2="30" y2="18" stroke="#F4AE60" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="24" cy="29" r="4.2" fill="rgba(244,174,96,0.24)" stroke="#F4AE60" stroke-width="1.5"/>
+        </g>
+      </svg>
+    `,
+  },
+  victory: {
+    id: "victory",
+    title: "比「V」切换线框",
+    shortHint: "双指比 V 切钛金 / 蓝图",
+    detail: "在复兴号三维拆解章节比出食指与中指「V」手势，即可一键切换「钛金实体 ↔ 工程蓝图线框」（其余章节可切展陈模式）。",
+    scope: "第三幕 · 复兴号 3D",
+    badge: "MODE",
+    svg: `
+      <svg class="vg-svg vg-anim-victory" viewBox="0 0 48 48" aria-hidden="true">
+        <rect class="vg-wire" x="28" y="10" width="12" height="12" rx="1.5" fill="none" stroke="#7AD8C5" stroke-width="1.3" stroke-dasharray="2.5 1.8"/>
+        <g class="vg-v-hand">
+          <path d="M18 30 L13 14 M22 30 L26 14" fill="none" stroke="#F4AE60" stroke-width="2.3" stroke-linecap="round"/>
+          <rect x="14" y="27" width="12" height="10" rx="4" fill="rgba(244,174,96,0.22)" stroke="#F4AE60" stroke-width="1.5"/>
+        </g>
+      </svg>
+    `,
+  },
+  scrub: {
+    id: "scrub",
+    title: "单掌横移推演",
+    shortHint: "左右慢滑控制 2008–2026",
+    detail: "在第四幕 19 年时空演化章节，张开单掌在画面中缓慢左右平移，即可直接定位 2008 至 2026 年间任意月份路网。",
+    scope: "第四幕 · 19年演化",
+    badge: "TIME",
+    svg: `
+      <svg class="vg-svg vg-anim-scrub" viewBox="0 0 48 48" aria-hidden="true">
+        <line x1="8" y1="34" x2="40" y2="34" stroke="rgba(122,216,197,0.36)" stroke-width="2" stroke-linecap="round"/>
+        <circle class="vg-scrub-dot" cx="24" cy="34" r="3.4" fill="#F4AE60"/>
+        <g class="vg-scrub-hand">
+          <path d="M21 26 L21 15 M24 26 L24 13 M27 26 L27 16" fill="none" stroke="#7AD8C5" stroke-width="1.9" stroke-linecap="round"/>
+          <rect x="19" y="21" width="10" height="8" rx="3" fill="rgba(122,216,197,0.22)" stroke="#7AD8C5" stroke-width="1.4"/>
+        </g>
+      </svg>
+    `,
+  },
+  parallax: {
+    id: "parallax",
+    title: "身体微倾视差",
+    shortHint: "左右摆动微倾地球与列车",
+    detail: "站在摄像头前自然左右微移重心，系统实时锁定最近前景观众双肩，驱动序章 3D 地球与复兴号车体产生沉浸视差。",
+    scope: "序章地球 / 复兴号",
+    badge: "POSE",
+    svg: `
+      <svg class="vg-svg vg-anim-parallax" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M8 14 Q24 7 40 14" fill="none" stroke="rgba(122,216,197,0.45)" stroke-width="1.5"/>
+        <g class="vg-body">
+          <circle cx="24" cy="21" r="4.2" fill="rgba(244,174,96,0.25)" stroke="#F4AE60" stroke-width="1.6"/>
+          <path d="M14 38 C14 30 18 28 24 28 C30 28 34 30 34 38" fill="rgba(122,216,197,0.16)" stroke="#7AD8C5" stroke-width="1.7" stroke-linecap="round"/>
+        </g>
+      </svg>
+    `,
+  },
+  fist: {
+    id: "fist",
+    title: "握拳 1 秒定格",
+    shortHint: "蓄力 1s 锁帧 · 再握解锁",
+    detail: "单手握拳并保持约 1 秒（骨骼窗出现琥珀蓄力光环），即可定格当前视角防止误触；再次握拳或点击解锁按钮即可恢复。",
+    scope: "全局防误触",
+    badge: "LOCK",
+    svg: `
+      <svg class="vg-svg vg-anim-fist" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="16" fill="none" stroke="rgba(226,240,236,0.14)" stroke-width="1.8"/>
+        <circle class="vg-fist-ring" cx="24" cy="24" r="16" fill="none" stroke="#F4AE60" stroke-width="2" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="100.5" transform="rotate(-90 24 24)"/>
+        <rect x="17" y="18" width="14" height="13" rx="4.5" fill="rgba(244,174,96,0.22)" stroke="#F4AE60" stroke-width="1.6"/>
+        <line x1="20" y1="21" x2="28" y2="21" stroke="#FFF1D6" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+    `,
+  },
+};
+
+export const CHAPTER_GUIDES = {
+  hero: { label: "00 序章 · 行星地球", items: ["swipe", "parallax", "pinch"] },
+  manifesto: { label: "01 宏观态势", items: ["swipe", "scroll", "pinch"] },
+  train: { label: "02 复兴号 · 3D 拆解", items: ["spread", "victory", "swipe"] },
+  evolution: { label: "03 演化 · 19 年轨网", items: ["scrub", "swipe", "pinch"] },
+  zhongyuan: { label: "04 中原 · 米字枢纽", items: ["swipe", "scroll", "pinch"] },
+  livingCircle: { label: "05 生活圈 · 07:00 推演", items: ["spread", "pinch", "swipe"] },
+  frontiers: { label: "06 疆域 · 胡焕庸线", items: ["swipe", "scroll", "pinch"] },
+  engineering: { label: "07 工程 · 极限剖面", items: ["swipe", "pinch", "scroll"] },
+  cadence: { label: "08 节律 · 工程星盘", items: ["swipe", "scroll", "pinch"] },
+  reachability: { label: "09 可达 · 32 枢纽星轮", items: ["dial", "pinch", "swipe"] },
+  analytics: { label: "10 运能 · 宏观对比", items: ["swipe", "scroll", "pinch"] },
+  ledger: { label: "11 台账 · 357 区段", items: ["swipe", "scroll", "pinch"] },
+};
+
+export function renderGestureSvg(id) {
+  return (GESTURE_CATALOG[id] || GESTURE_CATALOG.swipe).svg;
+}
+
+export function initVisionGuide({ onUnlock } = {}) {
+  const pipEl = document.getElementById("visionHudPip");
+  const coachPanel = document.getElementById("visionCoachPanel");
+  const coachActEl = document.getElementById("visionCoachAct");
+  const coachListEl = document.getElementById("visionCoachList");
+  const livePoseChip = document.getElementById("visionLivePoseChip");
+  const lockBanner = document.getElementById("visionLockBanner");
+  const unlockBtn = document.getElementById("btnVisionUnlock");
+  const guideToggleBtn = document.getElementById("btnVisionGuideToggle");
+  const openAtlasBtn = document.getElementById("btnVisionOpenAtlas");
+
+  const toastEl = document.getElementById("visionActionToast");
+  const toastIconEl = document.getElementById("visionToastIcon");
+  const toastTitleEl = document.getElementById("visionToastTitle");
+  const toastSubEl = document.getElementById("visionToastSub");
+  const toastAtlasBtn = document.getElementById("btnToastAtlas");
+
+  const dialogEl = document.getElementById("visionGuideDialog");
+  const atlasGridEl = document.getElementById("visionAtlasGrid");
+
+  let currentActId = null;
+  let activeGestureId = null;
+  let lastPoseLabel = "";
+  let lastLocked = false;
+  let collapsed = false;
+  let toastTimer = null;
+
+  // Populate full 9-gesture animated Atlas modal once
+  if (atlasGridEl) {
+    const orderedIds = [
+      "swipe",
+      "scroll",
+      "pinch",
+      "spread",
+      "dial",
+      "victory",
+      "scrub",
+      "parallax",
+      "fist",
+    ];
+    atlasGridEl.innerHTML = orderedIds
+      .map((id) => {
+        const g = GESTURE_CATALOG[id];
+        return `
+          <article class="vision-atlas-card" data-gesture-id="${g.id}">
+            <div class="vision-atlas-anim">${g.svg}</div>
+            <div class="vision-atlas-info">
+              <div class="vision-atlas-top">
+                <strong>${g.title}</strong>
+                <span class="mono vision-atlas-scope">${g.scope}</span>
+              </div>
+              <p>${g.detail}</p>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function openAtlas() {
+    if (!dialogEl) return;
+    if (typeof dialogEl.showModal === "function") {
+      if (!dialogEl.open) dialogEl.showModal();
+    } else {
+      dialogEl.setAttribute("open", "");
+    }
+  }
+
+  function closeAtlas() {
+    if (!dialogEl) return;
+    if (typeof dialogEl.close === "function" && dialogEl.open) {
+      dialogEl.close();
+    } else {
+      dialogEl.removeAttribute("open");
+    }
+  }
+
+  // Fallback light-dismiss on backdrop click for browsers without closedby="any"
+  if (dialogEl) {
+    dialogEl.addEventListener("click", (e) => {
+      if (e.target === dialogEl) closeAtlas();
+    });
+  }
+
+  if (openAtlasBtn) {
+    openAtlasBtn.addEventListener("click", openAtlas);
+  }
+  if (toastAtlasBtn) {
+    toastAtlasBtn.addEventListener("click", () => {
+      hideToast();
+      openAtlas();
+    });
+  }
+
+  if (guideToggleBtn && pipEl) {
+    guideToggleBtn.addEventListener("click", () => {
+      collapsed = !collapsed;
+      pipEl.classList.toggle("coach-collapsed", collapsed);
+      guideToggleBtn.setAttribute("aria-pressed", String(!collapsed));
+      guideToggleBtn.textContent = collapsed ? "展开" : "指引";
+    });
+  }
+
+  if (unlockBtn) {
+    unlockBtn.addEventListener("click", () => {
+      onUnlock?.();
+    });
+  }
+
+  function setChapter(actId) {
+    const key = CHAPTER_GUIDES[actId] ? actId : "hero";
+    if (key === currentActId && coachListEl?.children.length) return;
+    currentActId = key;
+    const cfg = CHAPTER_GUIDES[key];
+    if (coachActEl) coachActEl.textContent = cfg.label;
+    if (coachListEl) {
+      coachListEl.innerHTML = cfg.items
+        .map((id) => {
+          const g = GESTURE_CATALOG[id];
+          const isAct = id === activeGestureId ? " is-active" : "";
+          return `
+            <div class="vision-coach-item${isAct}" data-coach-id="${g.id}">
+              <div class="vision-coach-icon">${g.svg}</div>
+              <div class="vision-coach-copy">
+                <div class="vision-coach-title">
+                  <strong>${g.title}</strong>
+                  <span class="mono">${g.badge}</span>
+                </div>
+                <span class="vision-coach-hint">${g.shortHint}</span>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  function setActiveGesture(gestureId) {
+    if (gestureId === activeGestureId) return;
+    activeGestureId = gestureId;
+    if (!coachListEl) return;
+    coachListEl.querySelectorAll(".vision-coach-item").forEach((el) => {
+      el.classList.toggle("is-active", el.dataset.coachId === gestureId);
+    });
+  }
+
+  function setLivePose(label, isDetected = false) {
+    if (label === lastPoseLabel) return;
+    lastPoseLabel = label;
+    if (livePoseChip) {
+      livePoseChip.textContent = label;
+      livePoseChip.classList.toggle("detected", isDetected);
+    }
+  }
+
+  function setLocked(isLocked) {
+    if (isLocked === lastLocked) return;
+    lastLocked = isLocked;
+    if (lockBanner) lockBanner.hidden = !isLocked;
+    if (pipEl) pipEl.classList.toggle("is-locked", isLocked);
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+    if (toastEl) {
+      toastEl.classList.remove("visible");
+      toastEl.hidden = true;
+    }
+  }
+
+  function showToast(gestureId, title, sub = "", durationMs = 1800, showAtlasLink = false) {
+    if (!toastEl) return;
+    if (toastIconEl) toastIconEl.innerHTML = renderGestureSvg(gestureId);
+    if (toastTitleEl) toastTitleEl.textContent = title;
+    if (toastSubEl) {
+      toastSubEl.textContent = sub;
+      toastSubEl.hidden = !sub;
+    }
+    if (toastAtlasBtn) toastAtlasBtn.hidden = !showAtlasLink;
+    toastEl.hidden = false;
+    // Trigger CSS entrance transition cleanly
+    void toastEl.offsetWidth;
+    toastEl.classList.add("visible");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove("visible");
+      toastTimer = setTimeout(() => {
+        if (!toastEl.classList.contains("visible")) toastEl.hidden = true;
+      }, 260);
+    }, durationMs);
+  }
+
+  function reset() {
+    hideToast();
+    setActiveGesture(null);
+    setLivePose("待机", false);
+    setLocked(false);
+  }
+
+  // Initial render for default hero chapter
+  setChapter("hero");
+
+  return {
+    setChapter,
+    setActiveGesture,
+    setLivePose,
+    setLocked,
+    showToast,
+    hideToast,
+    openAtlas,
+    closeAtlas,
+    reset,
+    coachPanel,
+  };
+}

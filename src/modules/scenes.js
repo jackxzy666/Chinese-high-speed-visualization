@@ -1,4 +1,4 @@
-import { HSR_CORRIDORS } from "../data/corridors.js?v=20261202b";
+import { HSR_CORRIDORS } from "../data/corridors.js?v=20261202c";
 
 function extractChinaRings(chinaGeo) {
   const rings = [];

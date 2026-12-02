@@ -5,8 +5,11 @@ import {
   computeDualHandSpan,
   estimateBodyTelemetry,
   selectPrimaryPose,
-} from "./visionGestureMath.js?v=20261202b";
-import { sonifier } from "./sonification.js?v=20261202b";
+} from "./visionGestureMath.js?v=20261202c";
+import { sonifier } from "./sonification.js?v=20261202c";
+import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261202c";
+
+const FIST_HOLD_MS = 1050;
 
 const NAV_STOPS = [
   "hero",
@@ -103,6 +106,34 @@ export function initVisionControl(hooks = {}) {
   let lastPoseFrame = null;
   let flashTimer = null;
   let cmdHoldUntil = 0;
+  let scrollSyncRaf = 0;
+  let canvasFeedback = { fistProgress: 0, fistCenter: null, swipeProgress: 0 };
+
+  function unlockManual() {
+    if (!locked) return;
+    locked = false;
+    fistStartMs = 0;
+    guide.setLocked(false);
+    setCommand("UNLOCKED // 恢复体感操控", 1100);
+    guide.showToast("swipe", "已恢复体感操控", "可继续挥手翻页或互动", 1500);
+    sonifier.playHubLock(10);
+  }
+
+  const guide = initVisionGuide({ onUnlock: unlockManual });
+
+  function syncChapterGuide() {
+    if (!active && pipEl.hidden) return;
+    guide.setChapter(getActiveSectionId());
+  }
+
+  function onWindowScroll() {
+    if ((!active && pipEl.hidden) || scrollSyncRaf) return;
+    scrollSyncRaf = requestAnimationFrame(() => {
+      scrollSyncRaf = 0;
+      syncChapterGuide();
+    });
+  }
+  window.addEventListener("scroll", onWindowScroll, { passive: true });
 
   function setStatus(text) {
     if (statusEl) statusEl.textContent = text;
@@ -144,8 +175,16 @@ export function initVisionControl(hooks = {}) {
     const curIdx = Math.max(0, NAV_STOPS.indexOf(curId));
     const nextIdx = clamp(curIdx + dir, 0, NAV_STOPS.length - 1);
     const targetId = NAV_STOPS[nextIdx];
+    const targetLabel = CHAPTER_GUIDES[targetId]?.label || targetId.toUpperCase();
     hooks.scrollToSection?.(targetId, 0);
     triggerEdgeFlash(dir);
+    guide.setChapter(targetId);
+    guide.showToast(
+      "swipe",
+      dir > 0 ? `下一幕 → ${targetLabel}` : `← 上一幕 ${targetLabel}`,
+      "继续左右挥手可快速翻页",
+      1500
+    );
     setCommand(dir > 0 ? `SWIPE NEXT → ${targetId.toUpperCase()}` : `← SWIPE PREV ${targetId.toUpperCase()}`, 1100);
     sonifier.playCorridorPulse({ speed: dir > 0 ? 350 : 250, lon: dir > 0 ? 122 : 96, intensity: 0.78 });
   }
@@ -172,13 +211,14 @@ export function initVisionControl(hooks = {}) {
       if (interactive && !pipEl.contains(interactive)) {
         interactive.click();
         setCommand("PINCH CLICK ✓", 900);
+        guide.showToast("pinch", "隔空捏合点击 ✓", "", 1100);
         sonifier.playHubLock(11);
       }
     }
     prevPinched = isPinch;
   }
 
-  function drawSkeletonOverlay(hands, pose, demoPhase = null) {
+  function drawSkeletonOverlay(hands, pose, demoPhase = null, feedback = null) {
     const w = skelCanvas.width;
     const h = skelCanvas.height;
     sctx.clearRect(0, 0, w, h);
@@ -284,11 +324,39 @@ export function initVisionControl(hooks = {}) {
         sctx.fill();
       }
     }
+
+    // Live Fist Hold radial progress ring (prevents accidental lock surprise)
+    if (feedback && feedback.fistProgress > 0.08 && feedback.fistCenter) {
+      const fx = (1 - feedback.fistCenter[0]) * w;
+      const fy = feedback.fistCenter[1] * h;
+      sctx.strokeStyle = "rgba(244, 174, 96, 0.92)";
+      sctx.lineWidth = 2.4;
+      sctx.beginPath();
+      sctx.arc(fx, fy, 18, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * feedback.fistProgress);
+      sctx.stroke();
+    }
+
+    // Live Horizontal Swipe direction indicator on skeleton stage
+    if (feedback && Math.abs(feedback.swipeProgress) > 0.28) {
+      const dir = feedback.swipeProgress < 0 ? 1 : -1; // mirrored negative dx -> NEXT (right arrow)
+      const alpha = clamp((Math.abs(feedback.swipeProgress) - 0.25) / 0.75, 0.2, 0.92);
+      const ax = dir > 0 ? w - 26 : 26;
+      const ay = h * 0.5;
+      sctx.strokeStyle = dir > 0 ? `rgba(244, 174, 96, ${alpha})` : `rgba(122, 216, 197, ${alpha})`;
+      sctx.lineWidth = 2.2;
+      sctx.beginPath();
+      sctx.moveTo(ax - dir * 7, ay - 9);
+      sctx.lineTo(ax + dir * 4, ay);
+      sctx.lineTo(ax - dir * 7, ay + 9);
+      sctx.stroke();
+    }
   }
 
   function processDetections(hands, primaryPose, nowMs) {
     const tSec = nowMs / 1000;
     const actId = getActiveSectionId();
+    guide.setChapter(actId);
+    canvasFeedback = { fistProgress: 0, fistCenter: null, swipeProgress: 0 };
     const body = estimateBodyTelemetry(primaryPose);
 
     // 1. Visitor Presence Handoff & Body Parallax
@@ -313,9 +381,13 @@ export function initVisionControl(hooks = {}) {
       if (actId === "train") {
         hooks.setTrainVisionExplode?.(smoothSpan);
         setCommand(`DUAL-SPAN EXPLODE ${Math.round(smoothSpan * 100)}%`);
+        guide.setActiveGesture("spread");
+        guide.setLivePose("双臂张合", true);
       } else if (actId === "livingCircle") {
         hooks.setLivingVisionHour?.(smoothSpan * 4.0);
         setCommand(`LIVING CIRCLE ${(7 + smoothSpan * 4).toFixed(1)}H`);
+        guide.setActiveGesture("spread");
+        guide.setLivePose("双臂推演", true);
       }
     }
 
@@ -328,20 +400,50 @@ export function initVisionControl(hooks = {}) {
       prevDialAngle = null;
       prevPinched = false;
       fistStartMs = 0;
-      setCommand(body.presence ? "BODY LOCKED · 抬手隔空操控" : "STANDBY · 挥手翻页 / 张臂拆解");
+      if (locked) {
+        guide.setLivePose("已定格", true);
+        guide.setActiveGesture("fist");
+        setCommand("LOCKED · 点击解锁或握拳 1 秒");
+      } else if (body.presence) {
+        guide.setLivePose("身体锁定", true);
+        guide.setActiveGesture(actId === "hero" ? "parallax" : null);
+        setCommand("BODY LOCKED · 抬起手掌左右挥手翻页");
+      } else {
+        guide.setLivePose("待机", false);
+        guide.setActiveGesture(null);
+        setCommand("STANDBY · 抬手面向镜头即可操控");
+      }
       return;
     }
 
     const h0 = classifyHandPose(hands[0]);
 
-    // Fist Hold >= 550ms -> toggle lock
+    // Fist Hold >= FIST_HOLD_MS (1.05s) -> deliberate toggle lock with visible progress ring
     if (h0.pose === "FIST") {
       hideCursor();
+      guide.setLivePose(locked ? "握拳解锁中…" : "握拳蓄力…", true);
+      guide.setActiveGesture("fist");
       if (!fistStartMs) fistStartMs = nowMs;
-      if (nowMs - fistStartMs >= 550) {
+      const elapsed = nowMs - fistStartMs;
+      if (elapsed >= 0 && elapsed < FIST_HOLD_MS) {
+        const prog = clamp(elapsed / FIST_HOLD_MS, 0, 1);
+        canvasFeedback = { fistProgress: prog, fistCenter: h0.palmCenter, swipeProgress: 0 };
+        setCommand(
+          locked
+            ? `UNLOCKING ${Math.round(prog * 100)}% · 保持握拳`
+            : `HOLD FIST ${Math.round(prog * 100)}% · 蓄力定格`
+        );
+      } else if (elapsed >= FIST_HOLD_MS) {
         fistStartMs = nowMs + 10000; // wait until release
         locked = !locked;
-        setCommand(locked ? "LOCKED // 画面已定格" : "UNLOCKED // 恢复操控", 1000);
+        guide.setLocked(locked);
+        setCommand(locked ? "LOCKED // 画面已定格" : "UNLOCKED // 恢复操控", 1200);
+        guide.showToast(
+          locked ? "fist" : "swipe",
+          locked ? "画面已定格锁定" : "已恢复体感操控",
+          locked ? "再次握拳 1 秒或点右下角「点此解锁」" : "可继续挥手翻页或隔空互动",
+          2000
+        );
         sonifier.playHubLock(locked ? 4 : 10);
       }
       return;
@@ -351,7 +453,9 @@ export function initVisionControl(hooks = {}) {
 
     if (locked) {
       hideCursor();
-      setCommand("LOCKED · 再次握拳解锁");
+      guide.setLivePose("已定格", true);
+      guide.setActiveGesture("fist");
+      setCommand("LOCKED · 点击解锁或握拳 1 秒");
       return;
     }
 
@@ -359,13 +463,17 @@ export function initVisionControl(hooks = {}) {
     if (h0.pose === "VICTORY" && nowMs - lastVictoryMs > 1100) {
       lastVictoryMs = nowMs;
       hideCursor();
+      guide.setLivePose("比 V 触发", true);
+      guide.setActiveGesture("victory");
       if (actId === "train") {
         hooks.toggleTrainWireframe?.();
         setCommand("WIREFRAME TOGGLE ✌", 1000);
+        guide.showToast("victory", "复兴号视图已切换 ✌", "钛金实体 ↔ 工程蓝图线框", 1400);
         sonifier.playHubLock(13);
       } else {
         hooks.toggleExhibition?.();
         setCommand("EXHIBITION TOGGLE ✌", 1000);
+        guide.showToast("victory", "展厅巡航模式已切换 ✌", "", 1400);
       }
       return;
     }
@@ -373,6 +481,8 @@ export function initVisionControl(hooks = {}) {
     // Point / Pinch -> Precision Air Cursor + Pinch Click
     if (h0.pose === "POINT" || h0.pose === "PINCH") {
       updateAirCursor(h0.indexTip[0], h0.indexTip[1], h0.pose === "PINCH", tSec);
+      guide.setLivePose(h0.pose === "PINCH" ? "捏合点击" : "食指瞄准", true);
+      guide.setActiveGesture("pinch");
       setCommand(h0.pose === "PINCH" ? "PINCH // 隔空点击" : "AIR CURSOR // 捏合点击");
       prevPalmX = null;
       prevDialAngle = null;
@@ -386,6 +496,7 @@ export function initVisionControl(hooks = {}) {
     if (h0.pose === "OPEN_PALM") {
       const mx = fPalmX.filter(1 - h0.palmCenter[0], tSec);
       const my = fPalmY.filter(h0.palmCenter[1], tSec);
+      guide.setLivePose("张掌操控", true);
 
       if (prevPalmX != null && prevPalmTs > 0) {
         const dt = Math.max(0.016, (nowMs - prevPalmTs) / 1000);
@@ -397,11 +508,13 @@ export function initVisionControl(hooks = {}) {
           swipeAnchorTs = nowMs;
         }
         const totalDx = mx - swipeAnchorX;
+        canvasFeedback.swipeProgress = clamp(totalDx / 0.14, -1, 1);
 
         // Fast horizontal swipe -> Discrete Chapter Page Flip!
         if (nowMs - lastSwipeMs > 850 && Math.abs(vx) > 0.62 && Math.abs(totalDx) > 0.14) {
           lastSwipeMs = nowMs;
           swipeAnchorX = null;
+          guide.setActiveGesture("swipe");
           // Mirrored coords: swiping hand right-to-left (negative dx) flips to NEXT chapter
           stepChapter(totalDx < 0 ? 1 : -1);
           prevPalmX = mx;
@@ -412,6 +525,7 @@ export function initVisionControl(hooks = {}) {
 
         // Context-specific continuous sculpting
         if (actId === "reachability" && hands.length === 1) {
+          guide.setActiveGesture("dial");
           if (prevDialAngle != null) {
             let dA = h0.wristAngle - prevDialAngle;
             if (dA > Math.PI) dA -= Math.PI * 2;
@@ -423,6 +537,7 @@ export function initVisionControl(hooks = {}) {
           }
           prevDialAngle = h0.wristAngle;
         } else if (actId === "evolution" && hands.length === 1 && Math.abs(vx) < 0.45) {
+          guide.setActiveGesture("scrub");
           const yearF = 2008 + clamp((mx - 0.16) / 0.68, 0, 1) * 18.95;
           if (Math.abs(yearF - lastScrubYear) > 0.08) {
             lastScrubYear = yearF;
@@ -431,16 +546,23 @@ export function initVisionControl(hooks = {}) {
           setCommand(`TIMELINE SCRUB ${Math.floor(yearF)}`);
           prevDialAngle = null;
         } else if (Math.abs(dy) > 0.008 && Math.abs(vx) < 0.4) {
+          guide.setActiveGesture("scroll");
           window.scrollBy({ top: dy * window.innerHeight * 1.15, behavior: "auto" });
           setCommand("PALM GLIDE // 缓移漫游");
           prevDialAngle = null;
+        } else {
+          guide.setActiveGesture("swipe");
         }
+      } else {
+        guide.setActiveGesture("swipe");
       }
 
       prevPalmX = mx;
       prevPalmY = my;
       prevPalmTs = nowMs;
     } else {
+      guide.setLivePose("手势识别中", true);
+      guide.setActiveGesture(null);
       prevPalmX = null;
       prevPalmY = null;
       prevDialAngle = null;
@@ -501,7 +623,13 @@ export function initVisionControl(hooks = {}) {
 
     if (demoMode) {
       const ph = nowMs / 1000;
-      drawSkeletonOverlay(null, null, ph);
+      const actId = getActiveSectionId();
+      guide.setChapter(actId);
+      const actItems = (CHAPTER_GUIDES[actId] || CHAPTER_GUIDES.hero).items;
+      const demoIdx = Math.floor(ph / 2.2) % actItems.length;
+      guide.setActiveGesture(actItems[demoIdx]);
+      guide.setLivePose("模拟演示", true);
+      drawSkeletonOverlay(null, null, ph, null);
       const pct = Math.round((Math.sin(ph * 0.9) * 0.5 + 0.5) * 100);
       setCommand(`DEMO TELEMETRY · SPAN ${pct}%`);
       return;
@@ -526,8 +654,8 @@ export function initVisionControl(hooks = {}) {
       } catch {}
     }
 
-    drawSkeletonOverlay(hands, lastPoseFrame, null);
     processDetections(hands, lastPoseFrame, nowMs);
+    drawSkeletonOverlay(hands, lastPoseFrame, null, canvasFeedback);
   }
 
   async function start() {
@@ -535,6 +663,8 @@ export function initVisionControl(hooks = {}) {
     loading = true;
     demoMode = false;
     pipEl.hidden = false;
+    guide.setChapter(getActiveSectionId());
+    guide.setLivePose("初始化…", false);
     toggleBtn.classList.add("active");
     toggleBtn.setAttribute("aria-pressed", "true");
     if (demoBtn) demoBtn.hidden = true;
@@ -558,6 +688,14 @@ export function initVisionControl(hooks = {}) {
       loading = false;
       setStatus("EDGE AI · 本地推理零上传");
       setCommand("READY · 挥手翻页 / 张臂拆解");
+      guide.setChapter(getActiveSectionId());
+      guide.showToast(
+        "swipe",
+        "体感已就绪 · 试试左右挥手翻页",
+        "右下角实时展示本幕动画指引，点「图鉴」查看全幕 9 组动作",
+        4800,
+        true
+      );
       rafId = requestAnimationFrame(visionLoop);
     } catch (err) {
       loading = false;
@@ -567,8 +705,9 @@ export function initVisionControl(hooks = {}) {
       }
       setStatus("未检测到可用摄像头或未授权");
       setCommand("CAMERA UNAVAILABLE · 可体验骨骼模拟");
+      guide.setLivePose("无摄像头", false);
       if (demoBtn) demoBtn.hidden = false;
-      drawSkeletonOverlay(null, null, 0.4);
+      drawSkeletonOverlay(null, null, 0.4, null);
     }
   }
 
@@ -578,6 +717,14 @@ export function initVisionControl(hooks = {}) {
     if (demoBtn) demoBtn.hidden = true;
     setStatus("模拟传感演示 · 无摄像头预览");
     setCommand("DEMO TELEMETRY · 骨骼传感演示");
+    guide.setChapter(getActiveSectionId());
+    guide.showToast(
+      "swipe",
+      "骨骼模拟演示已开启",
+      "右下角动态高亮本幕推荐动作，点「图鉴」预览全部 9 组动画",
+      4200,
+      true
+    );
     if (!rafId) rafId = requestAnimationFrame(visionLoop);
   }
 
@@ -597,6 +744,7 @@ export function initVisionControl(hooks = {}) {
     }
     if (videoEl) videoEl.srcObject = null;
     pipEl.hidden = true;
+    guide.reset();
     hideCursor();
     fCursorX.reset();
     fCursorY.reset();

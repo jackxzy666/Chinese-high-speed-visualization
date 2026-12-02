@@ -1,4 +1,4 @@
-import { fmtNum } from "../data/loader.js?v=20261202b";
+import { fmtNum } from "../data/loader.js?v=20261202c";
 
 const GLYPHS = "01/X#·—+:=<>";
 

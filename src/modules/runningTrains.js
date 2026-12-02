@@ -1,7 +1,7 @@
-import { beijingClock, formatCall, makeSchedule } from "../data/runningSchedule.js?v=20261202b";
-import { createLiveDelayClient } from "../data/liveDelayClient.js?v=20261202b";
-import { createRunningMap } from "./runningMap.js?v=20261202b";
-import { sonifier } from "./sonification.js?v=20261202b";
+import { beijingClock, formatCall, makeSchedule } from "../data/runningSchedule.js?v=20261202c";
+import { createLiveDelayClient } from "../data/liveDelayClient.js?v=20261202c";
+import { createRunningMap } from "./runningMap.js?v=20261202c";
+import { sonifier } from "./sonification.js?v=20261202c";
 
 const displayDate = (iso) => iso.replaceAll("-", ".");
 const snapshotDate = (version) =>
@@ -65,7 +65,7 @@ export function initRunningTrains(china, cities) {
       loading = (
         embedded
           ? Promise.resolve().then(() => JSON.parse(embedded.textContent))
-          : fetch("./public/data/running-trains.json?v=20261202b").then((response) => {
+          : fetch("./public/data/running-trains.json?v=20261202c").then((response) => {
               if (!response.ok) throw new Error("Timetable unavailable");
               return response.json();
             })

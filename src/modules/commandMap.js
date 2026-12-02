@@ -5,13 +5,13 @@ import {
   matchSpeedTier,
   shortCityName,
   speedWidth,
-} from "../data/loader.js?v=20261202b";
+} from "../data/loader.js?v=20261202c";
 import {
   computeTopologyMetrics,
   getMilestoneTag,
-} from "../algorithms/topology.js?v=20261202b";
-import { scrambleText } from "./motion.js?v=20261202b";
-import { sonifier } from "./sonification.js?v=20261202b";
+} from "../algorithms/topology.js?v=20261202c";
+import { scrambleText } from "./motion.js?v=20261202c";
+import { sonifier } from "./sonification.js?v=20261202c";
 import {
   adaptiveDamp,
   clamp,
@@ -19,7 +19,7 @@ import {
   indexToWeightedScroll,
   lerp,
   weightedScrollToContinuous,
-} from "./scrollEngine.js?v=20261202b";
+} from "./scrollEngine.js?v=20261202c";
 
 const MAJOR_LEVELS = new Set(["直辖市", "省会"]);
 const GAUGE_CIRC = 2 * Math.PI * 40; // 251.327
