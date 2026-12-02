@@ -21,6 +21,8 @@ const MIME = {
   ".wasm": "application/wasm",
   ".task": "application/octet-stream",
   ".bin": "application/octet-stream",
+  ".webm": "video/webm",
+  ".mp4": "video/mp4",
 };
 
 const server = http.createServer((req, res) => {
@@ -35,22 +37,60 @@ const server = http.createServer((req, res) => {
   }
 
   fs.stat(filePath, (statErr, stat) => {
-    if (!statErr && stat.isDirectory()) {
-      filePath = path.join(filePath, "index.html");
+    if (statErr) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Not Found");
+      return;
     }
 
-    fs.readFile(filePath, (err, content) => {
-      if (err) {
+    const targetPath = stat.isDirectory() ? path.join(filePath, "index.html") : filePath;
+    fs.stat(targetPath, (tErr, tStat) => {
+      if (tErr || !tStat.isFile()) {
         res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
         res.end("Not Found");
         return;
       }
-      const ext = path.extname(filePath).toLowerCase();
+
+      const ext = path.extname(targetPath).toLowerCase();
+      const contentType = MIME[ext] || "application/octet-stream";
+      const totalSize = tStat.size;
+      const rangeHeader = req.headers.range;
+
+      if (rangeHeader && /^bytes=\d*-\d*$/.test(rangeHeader)) {
+        const [startStr, endStr] = rangeHeader.replace(/^bytes=/, "").split("-");
+        const start = startStr ? parseInt(startStr, 10) : 0;
+        const end = endStr ? Math.min(totalSize - 1, parseInt(endStr, 10)) : totalSize - 1;
+        if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= totalSize) {
+          res.writeHead(416, { "Content-Range": `bytes */${totalSize}` });
+          res.end();
+          return;
+        }
+        res.writeHead(206, {
+          "Content-Range": `bytes ${start}-${end}/${totalSize}`,
+          "Accept-Ranges": "bytes",
+          "Content-Length": end - start + 1,
+          "Content-Type": contentType,
+          "Cache-Control": "no-cache",
+        });
+        if (req.method === "HEAD") {
+          res.end();
+          return;
+        }
+        fs.createReadStream(targetPath, { start, end }).pipe(res);
+        return;
+      }
+
       res.writeHead(200, {
-        "Content-Type": MIME[ext] || "application/octet-stream",
+        "Content-Type": contentType,
+        "Content-Length": totalSize,
+        "Accept-Ranges": "bytes",
         "Cache-Control": "no-cache",
       });
-      res.end(content);
+      if (req.method === "HEAD") {
+        res.end();
+        return;
+      }
+      fs.createReadStream(targetPath).pipe(res);
     });
   });
 });

@@ -254,7 +254,7 @@ export function detectHorizontalSwipe(history, nowMs, lastSwipeMs = 0, lastSwipe
     const s = history[i];
     const age = cur.t - s.t;
     if (age < 80) continue;
-    if (age > 320) break;
+    if (age > 260) break;
     const absDx = Math.abs(cur.x - s.x);
     if (absDx > bestAbsDx) {
       bestAbsDx = absDx;
@@ -272,10 +272,11 @@ export function detectHorizontalSwipe(history, nowMs, lastSwipeMs = 0, lastSwipe
   const avgVx = spanDx / spanDt;
 
   const isHorizLikely = Math.abs(spanDx) >= Math.abs(spanDy) * 1.1;
-  const progress = isHorizLikely ? clamp(spanDx / 0.12, -1, 1) : 0;
+  const progress = isHorizLikely ? clamp(spanDx / 0.14, -1, 1) : 0;
 
-  const horizontalDominant = Math.abs(spanDx) >= Math.abs(spanDy) * 1.25;
-  if (!horizontalDominant || Math.abs(spanDx) < 0.12 || Math.abs(avgVx) < 0.38) {
+  const horizontalDominant = Math.abs(spanDx) >= Math.abs(spanDy) * 1.3;
+  // Require deliberate flick speed (>= 0.82/s) so relaxed hand-return strokes (~0.5-0.75/s) never rebound
+  if (!horizontalDominant || Math.abs(spanDx) < 0.14 || Math.abs(avgVx) < 0.82) {
     return { triggered: false, dir: 0, progress, avgVx };
   }
 
@@ -288,8 +289,8 @@ export function detectHorizontalSwipe(history, nowMs, lastSwipeMs = 0, lastSwipe
     allowed = elapsed >= 520;
   } else {
     allowed =
-      elapsed >= 950 ||
-      (elapsed >= 520 && Math.abs(avgVx) >= 0.95 && Math.abs(spanDx) >= 0.18);
+      elapsed >= 1250 ||
+      (elapsed >= 520 && Math.abs(avgVx) >= 1.35 && Math.abs(spanDx) >= 0.20);
   }
 
   return {

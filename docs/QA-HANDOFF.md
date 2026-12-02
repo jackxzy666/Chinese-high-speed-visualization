@@ -7,7 +7,8 @@
 ## 1. 被测站点与运行方式
 
 - **线上预览（GitHub Pages）**：<https://jackxzy666.github.io/Chinese-high-speed-visualization/>
-  - ⚠️ 测试线上时**务必执行硬刷新 / 禁用缓存**（DevTools `Disable cache` 或隐身模式），避免旧版 CSS/JS 缓存干扰；当前资源版本后缀为 `?v=20261202f`。
+  - ⚠️ 测试线上时**务必执行硬刷新 / 禁用缓存**（DevTools `Disable cache` 或隐身模式），避免旧版 CSS/JS 缓存干扰；当前资源版本后缀为 `?v=20261202g`。
+  - 🎥 **MediaPipe 体感交互与真实视频专项回归**：请直接查阅专项交接文档 [`docs/VISION-QA-HANDOFF.md`](./VISION-QA-HANDOFF.md)（内置 7 份真实视频/人手测试素材、`?visionVideo=` / `?visionFixture=` 无摄像头回放模式与机读遥测验收基线）。
 - **本地零依赖启动（推荐优先本地实测）**：
   ```bash
   git clone https://github.com/jackxzy666/Chinese-high-speed-visualization.git

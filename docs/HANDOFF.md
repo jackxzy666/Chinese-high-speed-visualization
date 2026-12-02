@@ -5,8 +5,8 @@
 status: IDLE
 owner: muamu925c
 started_at: 2026-12-02T01:13:00+08:00
-updated_at: 2026-12-02T16:29:00+08:00
-finished_at: 2026-12-02T16:29:00+08:00
+updated_at: 2026-12-02T16:50:00+08:00
+finished_at: 2026-12-02T16:50:00+08:00
 locked_paths: []
 current_task: ""
 ```
@@ -70,6 +70,17 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-12-02 16:50 (+08:00) · by muamu925c
+- **状态**：已完成 MediaPipe 真实视频与官方人手素材回放测试体系搭建（`?v=20261202g`），实机运行 5 组真实媒体神经网络回归测试并顺带捕获修复了「回手归位误触发反向翻页」真实缺陷，产出可供外部 Agent 直接接手测试与优化的专项交接文档 `docs/VISION-QA-HANDOFF.md`，推送 `origin/main`，锁已释放（`IDLE`）。
+- **变更摘要（`?v=20261202g`）**：
+  1. **入库 7 份真实人手/体态测试素材（`tests/fixtures/gestures/` + `ATTRIBUTION.md`，总计 1.13 MB）**：Wikimedia Commons 真实 1080p 挥手视频 `hand_wave_real.webm`、真实上肢手语视频 `sign_hello_real.webm`，以及 Google MediaPipe 官方 `open_palm.jpg`（含真实下垂手掌与正立张掌）、`fist.jpg`、`victory.jpg`、`pointing_up.jpg`、`pose.jpg`。
+  2. **本地服务视频流支持与端侧回放遥测（`server.mjs`、`visionControl.js`）**：`server.mjs` 补充 `.webm`/`.mp4` MIME 与 HTTP `206 Range` 断点流；`visionControl.js` 新增安全受控的 `?visionVideo=` 真实视频回放、`?visionFixture=` 真图轨迹回放（`scroll_down_up / multi_swipe / victory_wireframe / fist_lock`）、`window.__CRH_VISION__` API 与 `<html data-vision-telemetry>` 机读实时遥测（含 `scrollReversalsInHold` 抖动反转计数）。
+  3. **真实素材测试捕获并修复回手误反弹（`visionGestureMath.js`）**：首次 `multi_swipe` 真实推理中捕获 `0.69/s` 自然回手速度超过旧阈值 `0.38/s` 导致 `[1,-1,1,-1]` 乒乓翻页，遂将有效挥手速度门槛调优至 `0.82/s`（窗口 `80..260ms`、反向防反弹窗 `1250ms`），复测直接输出 `[1,1,1,1]` 零反弹直达 `#zhongyuan`。
+  4. **新增专项交接测试文档（`docs/VISION-QA-HANDOFF.md` & `docs/QA-HANDOFF.md`）**：包含一键开工提示词、5 组回放 URL、机读遥测规范与实测基线、全量可调参数地图、优化 Backlog 与报告模板。
+- **验证情况**：
+  - 35/35 JS/MJS 通过 `node --check`，0 旧版本戳残留，7/7 素材魔数校验合法；
+  - 实机浏览器 5 组真实 MediaPipe 推理全通过（`0` 控制台错误、`0` 失败请求）：`hand_wave_real.webm` 手部检测 `94.3%` / 体态 `99.4%`；`sign_hello_real.webm` 手部 `100%` / 体态 `99.5%` 平滑滚动 `0→5090px` 零反转；`scroll_down_up` 真实下垂手掌 `100% OPEN_PALM` 下滚 `1040px` 再上滚回 `142px` 且 `scrollReversalsInHold=0`；`multi_swipe` 输出 `swipeDirs=[1,1,1,1]` 零反弹推进至 `#zhongyuan`；`fist_lock` 精确完成 `lockCount=1 / unlockCount=1`。
 
 ### 2026-12-02 16:29 (+08:00) · by muamu925c
 - **状态**：已根除手掌持续下垂/上抬滚动时的画面高频抖动问题（`?v=20261202f`），将体感滚动升级为 60/120fps 显示刷新率同步阻尼推进，经 Node 60fps 单调平滑测试与实机浏览器复检通过，一并推送至 `origin/main`，锁已释放（`IDLE`）。

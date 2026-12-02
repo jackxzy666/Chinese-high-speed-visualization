@@ -8,9 +8,9 @@ import {
   evaluateVerticalScrollRate,
   selectPrimaryPose,
   stepSmoothScrollVelocity,
-} from "./visionGestureMath.js?v=20261202f";
-import { sonifier } from "./sonification.js?v=20261202f";
-import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261202f";
+} from "./visionGestureMath.js?v=20261202g";
+import { sonifier } from "./sonification.js?v=20261202g";
+import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261202g";
 
 const FIST_HOLD_MS = 1300;
 const STARTUP_LOCK_GRACE_MS = 2200;
@@ -124,6 +124,136 @@ export function initVisionControl(hooks = {}) {
   let scrollVelCurrent = 0;
   let scrollSubPx = 0;
   let lastRafMs = 0;
+  let inputMode = "camera"; // "camera" | "video" | "fixture" | "demo"
+  let activeSource = "";
+  let fixtureScenario = null;
+  let fixtureStartMs = 0;
+  let fixtureCanvas = null;
+  let fixtureCtx = null;
+  let fixtureImgs = {};
+  let lastFixtureInferMs = 0;
+  let lastTelemetrySyncMs = 0;
+  let lastMonitoredScrollY = 0;
+
+  function createEmptyTelemetry() {
+    return {
+      inputMode: "idle",
+      source: "",
+      framesProcessed: 0,
+      handDetectedFrames: 0,
+      poseDetectedFrames: 0,
+      poseCounts: {},
+      scrollZoneCounts: { UP: 0, DOWN: 0, NEUTRAL: 0 },
+      swipeCount: 0,
+      swipeDirs: [],
+      lockCount: 0,
+      unlockCount: 0,
+      scrollReversalsInHold: 0,
+      minScrollY: 0,
+      maxScrollY: 0,
+      scrollY: 0,
+      lastPose: "NONE",
+      lastScrollZone: "NEUTRAL",
+      lastCommand: "",
+      currentChapter: "hero",
+    };
+  }
+  let telemetry = createEmptyTelemetry();
+
+  function syncTelemetryDom(nowMs, force = false) {
+    if (!force && nowMs - lastTelemetrySyncMs < 240) return;
+    lastTelemetrySyncMs = nowMs;
+    const sy = Math.round(window.scrollY || 0);
+    telemetry.scrollY = sy;
+    if (sy < telemetry.minScrollY) telemetry.minScrollY = sy;
+    if (sy > telemetry.maxScrollY) telemetry.maxScrollY = sy;
+    telemetry.currentChapter = getActiveSectionId();
+    telemetry.lastCommand = cmdEl ? cmdEl.textContent : "";
+    try {
+      document.documentElement.dataset.visionTelemetry = JSON.stringify(telemetry);
+    } catch {}
+  }
+
+  function loadFixtureImage(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(`Failed to load fixture image: ${url}`));
+      img.src = url;
+    });
+  }
+
+  function renderFixtureFrame(nowMs) {
+    if (!fixtureCtx || !fixtureCanvas) return;
+    const w = fixtureCanvas.width;
+    const h = fixtureCanvas.height;
+    const elapsedSec = (nowMs - fixtureStartMs) / 1000;
+
+    // Clean light-neutral studio backdrop matching official MediaPipe hand sample photos
+    fixtureCtx.fillStyle = "#f2f4f5";
+    fixtureCtx.fillRect(0, 0, w, h);
+
+    const drawCropped = (img, sxFrac, swFrac, cxFrac, cyFrac, targetH) => {
+      if (!img) return;
+      const sx = img.naturalWidth * sxFrac;
+      const sw = img.naturalWidth * swFrac;
+      const sh = img.naturalHeight;
+      const aspect = sw / Math.max(1, sh);
+      const dh = targetH;
+      const dw = dh * aspect;
+      const dx = cxFrac * w - dw * 0.5;
+      const dy = cyFrac * h - dh * 0.5;
+      fixtureCtx.drawImage(img, sx, 0, sw, sh, dx, dy, dw, dh);
+    };
+
+    if (fixtureScenario === "scroll_down_up") {
+      // 7.0s cycle: 0..0.6 neutral -> 0.6..3.2 lowered hanging palm (▼ 下滚区) -> 3.2..4.4 center -> 4.4..7.0 raised palm (▲ 上滚区)
+      const t = elapsedSec % 7.0;
+      if (t < 0.6) {
+        drawCropped(fixtureImgs.openPalm, 0.50, 0.50, 0.50, 0.50, 175);
+      } else if (t < 3.2) {
+        // Use left half of open_palm.jpg = real downward-hanging open palm (手掌下垂)!
+        drawCropped(fixtureImgs.openPalm, 0.0, 0.48, 0.50, 0.80, 175);
+      } else if (t < 4.4) {
+        drawCropped(fixtureImgs.openPalm, 0.50, 0.50, 0.50, 0.50, 175);
+      } else {
+        drawCropped(fixtureImgs.openPalm, 0.50, 0.50, 0.50, 0.20, 175);
+      }
+    } else if (fixtureScenario === "multi_swipe") {
+      // 5.4s cycle: 3 crisp right-to-left swipes (camera X 0.24->0.74 => mirrored screen mx 0.76->0.26) with gentle returns
+      const t = elapsedSec % 5.4;
+      const seg = t % 1.8;
+      let camX = 0.24;
+      if (seg < 0.40) {
+        camX = 0.24;
+      } else if (seg < 0.68) {
+        // Fast swipe right-to-left in mirrored screen coords
+        const p = (seg - 0.40) / 0.28;
+        camX = 0.24 + p * 0.52;
+      } else if (seg < 0.90) {
+        camX = 0.76;
+      } else if (seg < 1.65) {
+        // Gentle slow return stroke (must NOT rebound!)
+        const p = (seg - 0.90) / 0.75;
+        camX = 0.76 - p * 0.52;
+      } else {
+        camX = 0.24;
+      }
+      drawCropped(fixtureImgs.openPalm, 0.50, 0.50, camX, 0.50, 180);
+    } else if (fixtureScenario === "victory_wireframe") {
+      drawCropped(fixtureImgs.victory, 0, 1, 0.50, 0.50, 210);
+    } else if (fixtureScenario === "fist_lock") {
+      const t = elapsedSec % 6.0;
+      if (t < 2.4) {
+        drawCropped(fixtureImgs.openPalm, 0.50, 0.50, 0.50, 0.50, 180);
+      } else if (t < 4.2) {
+        drawCropped(fixtureImgs.fist, 0, 1, 0.50, 0.50, 210);
+      } else {
+        drawCropped(fixtureImgs.openPalm, 0.50, 0.50, 0.50, 0.50, 180);
+      }
+    }
+  }
   let canvasFeedback = {
     fistProgress: 0,
     fistCenter: null,
@@ -159,6 +289,7 @@ export function initVisionControl(hooks = {}) {
   function unlockManual() {
     if (!locked) return;
     locked = false;
+    telemetry.unlockCount++;
     fistStartMs = 0;
     palmUnlockStartMs = 0;
     guide.setLocked(false);
@@ -348,6 +479,16 @@ export function initVisionControl(hooks = {}) {
     const w = skelCanvas.width;
     const h = skelCanvas.height;
     sctx.clearRect(0, 0, w, h);
+
+    // When running a real-photo fixture in contour mode, show subtle mirrored studio backdrop
+    if (inputMode === "fixture" && fixtureCanvas && viewMode === "contour") {
+      sctx.save();
+      sctx.globalAlpha = 0.28;
+      sctx.translate(w, 0);
+      sctx.scale(-1, 1);
+      sctx.drawImage(fixtureCanvas, 0, 0, w, h);
+      sctx.restore();
+    }
 
     // Subtle OLED aerospace telemetry grid
     sctx.strokeStyle = "rgba(122, 216, 197, 0.08)";
@@ -591,6 +732,8 @@ export function initVisionControl(hooks = {}) {
     }
 
     const h0 = classifyHandPose(hands[0]);
+    telemetry.lastPose = h0.pose;
+    telemetry.poseCounts[h0.pose] = (telemetry.poseCounts[h0.pose] || 0) + 1;
 
     // Fist Hold >= FIST_HOLD_MS (1.3s, after 2.2s startup grace) -> deliberate toggle lock
     if (h0.pose === "FIST") {
@@ -616,6 +759,8 @@ export function initVisionControl(hooks = {}) {
       } else if (elapsed >= FIST_HOLD_MS) {
         fistStartMs = nowMs + 10000; // wait until release
         locked = !locked;
+        if (locked) telemetry.lockCount++;
+        else telemetry.unlockCount++;
         guide.setLocked(locked);
         setCommand(locked ? "LOCKED // 画面已定格" : "UNLOCKED // 恢复操控", 1200);
         guide.showToast(
@@ -705,6 +850,9 @@ export function initVisionControl(hooks = {}) {
         lastSwipeMs = nowMs;
         lastSwipeDir = swipeRes.dir;
         palmHistory = [];
+        telemetry.swipeCount++;
+        telemetry.swipeDirs.push(swipeRes.dir);
+        if (telemetry.swipeDirs.length > 20) telemetry.swipeDirs.shift();
         guide.setActiveGesture("swipe");
         stepChapter(swipeRes.dir);
         prevPalmX = mx;
@@ -715,6 +863,8 @@ export function initVisionControl(hooks = {}) {
 
       // B. Smooth 60/120fps continuous vertical palm scroll (velocity fed into rAF loop)
       const scrollRes = evaluateVerticalScrollRate(my);
+      telemetry.lastScrollZone = scrollRes.zone;
+      telemetry.scrollZoneCounts[scrollRes.zone] = (telemetry.scrollZoneCounts[scrollRes.zone] || 0) + 1;
       canvasFeedback.scrollZone = scrollRes.zone;
       canvasFeedback.scrollIntensity = scrollRes.intensity;
 
@@ -838,7 +988,14 @@ export function initVisionControl(hooks = {}) {
         const wholePx = Math.trunc(scrollSubPx);
         if (wholePx !== 0) {
           scrollSubPx -= wholePx;
+          const prevY = window.scrollY || 0;
           window.scrollBy({ top: wholePx, behavior: "instant" });
+          const nextY = window.scrollY || 0;
+          const actualDelta = nextY - prevY;
+          if (scrollVelTarget !== 0 && actualDelta !== 0 && Math.sign(actualDelta) !== Math.sign(scrollVelTarget)) {
+            telemetry.scrollReversalsInHold++;
+          }
+          lastMonitoredScrollY = nextY;
         }
       } else {
         scrollSubPx = 0;
@@ -858,36 +1015,61 @@ export function initVisionControl(hooks = {}) {
       drawSkeletonOverlay(null, null, ph, null);
       const pct = Math.round((Math.sin(ph * 0.9) * 0.5 + 0.5) * 100);
       setCommand(`DEMO TELEMETRY · SPAN ${pct}%`);
+      syncTelemetryDom(nowMs);
       return;
     }
 
-    if (!videoEl || videoEl.readyState < 2 || !handLandmarker) return;
-    if (videoEl.currentTime === lastVideoTime) return;
-    lastVideoTime = videoEl.currentTime;
+    if (!handLandmarker) return;
+
+    let mediaSource = null;
+    if (inputMode === "fixture") {
+      if (!fixtureCanvas || nowMs - lastFixtureInferMs < 33) return;
+      lastFixtureInferMs = nowMs;
+      renderFixtureFrame(nowMs);
+      mediaSource = fixtureCanvas;
+    } else {
+      if (!videoEl || videoEl.readyState < 2) return;
+      if (videoEl.currentTime === lastVideoTime) return;
+      lastVideoTime = videoEl.currentTime;
+      mediaSource = videoEl;
+    }
     frameCount++;
+    telemetry.framesProcessed++;
 
     let hands = [];
     try {
-      const hRes = handLandmarker.detectForVideo(videoEl, nowMs);
+      const hRes = handLandmarker.detectForVideo(mediaSource, nowMs);
       hands = hRes?.landmarks || [];
     } catch {}
+    if (hands.length > 0) telemetry.handDetectedFrames++;
 
     // Run lightweight pose inference every 2nd frame to preserve 60fps main-thread budget
-    if (poseLandmarker && frameCount % 2 === 0) {
+    if (poseLandmarker && inputMode !== "fixture" && frameCount % 2 === 0) {
       try {
-        const pRes = poseLandmarker.detectForVideo(videoEl, nowMs);
+        const pRes = poseLandmarker.detectForVideo(mediaSource, nowMs);
         lastPoseFrame = selectPrimaryPose(pRes?.landmarks || []);
       } catch {}
+    } else if (inputMode === "fixture") {
+      lastPoseFrame = null;
     }
+    if (lastPoseFrame) telemetry.poseDetectedFrames++;
 
     processDetections(hands, lastPoseFrame, nowMs);
     drawSkeletonOverlay(hands, lastPoseFrame, null, canvasFeedback);
+    syncTelemetryDom(nowMs);
   }
 
   async function start() {
     if (active || loading) return;
     loading = true;
     demoMode = false;
+    inputMode = "camera";
+    activeSource = "webcam";
+    telemetry = createEmptyTelemetry();
+    telemetry.inputMode = "camera";
+    telemetry.source = "webcam";
+    telemetry.minScrollY = Math.round(window.scrollY || 0);
+    telemetry.maxScrollY = telemetry.minScrollY;
     pipEl.hidden = false;
     guide.setChapter(getActiveSectionId());
     guide.setLivePose("初始化…", false);
@@ -907,6 +1089,7 @@ export function initVisionControl(hooks = {}) {
         audio: false,
       });
       if (videoEl) {
+        videoEl.removeAttribute("src");
         videoEl.srcObject = stream;
         await videoEl.play();
       }
@@ -925,6 +1108,7 @@ export function initVisionControl(hooks = {}) {
         4800,
         true
       );
+      syncTelemetryDom(performance.now(), true);
       rafId = requestAnimationFrame(visionLoop);
     } catch (err) {
       loading = false;
@@ -938,6 +1122,137 @@ export function initVisionControl(hooks = {}) {
       guide.setLivePose("无摄像头", false);
       if (demoBtn) demoBtn.hidden = false;
       drawSkeletonOverlay(null, null, 0.4, null);
+    }
+  }
+
+  /**
+   * Opt-in Real Video Replay QA Mode (?visionVideo=./tests/fixtures/gestures/hand_wave_real.webm).
+   * Feeds genuine video frames straight through production MediaPipe HandLandmarker + PoseLandmarker.
+   */
+  async function startWithVideoUrl(url) {
+    if (!url || (!url.startsWith("./") && !url.startsWith("/"))) {
+      throw new Error("Only local relative video URLs (./ or /) are allowed for QA replay");
+    }
+    if (active || loading) stop();
+    loading = true;
+    demoMode = false;
+    inputMode = "video";
+    activeSource = url;
+    telemetry = createEmptyTelemetry();
+    telemetry.inputMode = "video";
+    telemetry.source = url;
+    telemetry.minScrollY = Math.round(window.scrollY || 0);
+    telemetry.maxScrollY = telemetry.minScrollY;
+
+    pipEl.hidden = false;
+    viewMode = "contour";
+    pipEl.classList.add("show-contour");
+    if (modeBtn) modeBtn.textContent = "纯骨骼";
+    toggleBtn.classList.add("active");
+    toggleBtn.setAttribute("aria-pressed", "true");
+    if (demoBtn) demoBtn.hidden = true;
+    guide.setChapter(getActiveSectionId());
+    guide.setLivePose("视频回放…", false);
+    guide.setLoadingStep("1/3 载入真实测试视频…");
+    setStatus(`QA VIDEO // ${url.split("/").pop()}`);
+
+    try {
+      if (!videoEl) throw new Error("Missing video element");
+      videoEl.srcObject = null;
+      videoEl.muted = true;
+      videoEl.loop = true;
+      videoEl.playsInline = true;
+      videoEl.crossOrigin = "anonymous";
+      videoEl.src = url;
+      await new Promise((resolve, reject) => {
+        const onReady = () => { cleanup(); resolve(); };
+        const onErr = () => { cleanup(); reject(new Error(`Video load failed: ${url}`)); };
+        const cleanup = () => {
+          videoEl.removeEventListener("loadeddata", onReady);
+          videoEl.removeEventListener("error", onErr);
+        };
+        if (videoEl.readyState >= 2) { resolve(); return; }
+        videoEl.addEventListener("loadeddata", onReady, { once: true });
+        videoEl.addEventListener("error", onErr, { once: true });
+      });
+      await videoEl.play();
+      await ensureModelsLoaded();
+      active = true;
+      loading = false;
+      lastVideoTime = -1;
+      visionReadyMs = performance.now();
+      guide.setLoadingStep(null);
+      setStatus(`QA VIDEO // ${url.split("/").pop()}`);
+      setCommand("REPLAY ACTIVE · 真实视频端侧推理中");
+      syncTelemetryDom(performance.now(), true);
+      rafId = requestAnimationFrame(visionLoop);
+    } catch (err) {
+      loading = false;
+      guide.setLoadingStep(null);
+      setStatus(`视频回放失败: ${err.message}`);
+      setCommand("VIDEO REPLAY ERROR");
+    }
+  }
+
+  /**
+   * Opt-in Ground-Truth Real-Photo Trajectory QA Mode (?visionFixture=scroll_down_up|multi_swipe|victory_wireframe|fist_lock).
+   * Composites real Google MediaPipe human hand photos along deterministic trajectories and feeds them into real HandLandmarker.
+   */
+  async function startWithFixture(scenarioName = "scroll_down_up") {
+    if (active || loading) stop();
+    loading = true;
+    demoMode = false;
+    inputMode = "fixture";
+    fixtureScenario = scenarioName;
+    activeSource = scenarioName;
+    telemetry = createEmptyTelemetry();
+    telemetry.inputMode = "fixture";
+    telemetry.source = scenarioName;
+    telemetry.minScrollY = Math.round(window.scrollY || 0);
+    telemetry.maxScrollY = telemetry.minScrollY;
+
+    pipEl.hidden = false;
+    viewMode = "contour";
+    pipEl.classList.add("show-contour");
+    if (modeBtn) modeBtn.textContent = "纯骨骼";
+    toggleBtn.classList.add("active");
+    toggleBtn.setAttribute("aria-pressed", "true");
+    if (demoBtn) demoBtn.hidden = true;
+    guide.setChapter(getActiveSectionId());
+    guide.setLivePose("素材轨迹…", false);
+    guide.setLoadingStep("1/3 载入官方人手素材…");
+    setStatus(`QA FIXTURE // ${scenarioName}`);
+
+    try {
+      const base = "./tests/fixtures/gestures";
+      const [openPalm, fist, victory] = await Promise.all([
+        loadFixtureImage(`${base}/open_palm.jpg`),
+        loadFixtureImage(`${base}/fist.jpg`),
+        loadFixtureImage(`${base}/victory.jpg`),
+      ]);
+      fixtureImgs = { openPalm, fist, victory };
+      if (!fixtureCanvas) {
+        fixtureCanvas = document.createElement("canvas");
+        fixtureCanvas.width = 640;
+        fixtureCanvas.height = 360;
+        fixtureCtx = fixtureCanvas.getContext("2d");
+      }
+      await ensureModelsLoaded();
+      active = true;
+      loading = false;
+      fixtureStartMs = performance.now();
+      lastFixtureInferMs = 0;
+      visionReadyMs = performance.now();
+      guide.setLoadingStep(null);
+      setStatus(`QA FIXTURE // ${scenarioName}`);
+      setCommand(`FIXTURE ACTIVE · ${scenarioName}`);
+      syncTelemetryDom(performance.now(), true);
+      rafId = requestAnimationFrame(visionLoop);
+    } catch (err) {
+      loading = false;
+      guide.setLoadingStep(null);
+      setStatus(`素材回放失败: ${err.message}`);
+      setCommand("FIXTURE ERROR");
     }
   }
 
@@ -980,8 +1295,15 @@ export function initVisionControl(hooks = {}) {
       stream.getTracks().forEach((t) => t.stop());
       stream = null;
     }
-    if (videoEl) videoEl.srcObject = null;
+    if (videoEl) {
+      videoEl.pause();
+      videoEl.srcObject = null;
+      videoEl.removeAttribute("src");
+    }
+    inputMode = "camera";
+    fixtureScenario = null;
     pipEl.hidden = true;
+    delete document.documentElement.dataset.visionTelemetry;
     guide.reset();
     hideCursor();
     fCursorX.reset();
@@ -1014,17 +1336,31 @@ export function initVisionControl(hooks = {}) {
     demoBtn.addEventListener("click", startDemoPreview);
   }
 
-  // Auto-enable when opened in gallery kiosk URL ?vision=1
-  const params = new URLSearchParams(window.location.search);
-  if (params.get("vision") === "1") {
-    setTimeout(() => start(), 900);
-  }
-
-  return {
+  const api = {
     start,
     stop,
     startDemoPreview,
+    startWithVideoUrl,
+    startWithFixture,
     stepChapter,
+    getTelemetry: () => ({ ...telemetry, scrollY: Math.round(window.scrollY || 0), currentChapter: getActiveSectionId() }),
     isActive: () => active,
   };
+
+  // Expose opt-in QA telemetry & replay controller for automated test harnesses
+  window.__CRH_VISION__ = api;
+
+  // Auto-enable when opened in gallery kiosk URL (?vision=1) or QA replay URLs (?visionVideo= / ?visionFixture=)
+  const params = new URLSearchParams(window.location.search);
+  const qVideo = params.get("visionVideo");
+  const qFixture = params.get("visionFixture");
+  if (qVideo) {
+    setTimeout(() => startWithVideoUrl(qVideo), 650);
+  } else if (qFixture) {
+    setTimeout(() => startWithFixture(qFixture), 650);
+  } else if (params.get("vision") === "1") {
+    setTimeout(() => start(), 900);
+  }
+
+  return api;
 }
