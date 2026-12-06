@@ -9,7 +9,8 @@
  * Beat 2 (0.69–1.00): 十二民族自治州入网 — Pulses all 12 autonomous prefectures in real opening order (2013-2025).
  */
 
-import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261203a";
+import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261206b";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
 
 const HU_NORTH = [127.5, 50.2]; // 黑河 Heihe
 const HU_SOUTH = [98.5, 25.0];  // 腾冲 Tengchong
@@ -569,7 +570,7 @@ export function initFrontiersStory(data, chinaGeo) {
   }
 
   function tick(now) {
-    if (!inView) {
+    if (!inView || isPageHidden()) {
       rafId = 0;
       return;
     }
@@ -600,7 +601,7 @@ export function initFrontiersStory(data, chinaGeo) {
   const io = new IntersectionObserver(
     (entries) => {
       inView = entries[0].isIntersecting;
-      if (inView && !rafId) {
+      if (inView && !isPageHidden() && !rafId) {
         lastTs = performance.now();
         updateScroll();
         rafId = requestAnimationFrame(tick);
@@ -613,6 +614,18 @@ export function initFrontiersStory(data, chinaGeo) {
     { threshold: 0.01 }
   );
   io.observe(section);
+
+  onPageVisibilityChange((hidden) => {
+    if (hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    } else if (inView && !rafId) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+  });
 
   resize();
   updateScroll();

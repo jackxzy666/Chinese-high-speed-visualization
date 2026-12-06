@@ -2,8 +2,9 @@ import {
   ASIA_CONTEXT_POLYGONS,
   HERO_HUBS,
   HERO_MACRO_CORRIDORS,
-} from "../data/corridors.js?v=20261203a";
-import { adaptiveDamp, damp } from "./scrollEngine.js?v=20261203a";
+} from "../data/corridors.js?v=20261206b";
+import { adaptiveDamp, damp } from "./scrollEngine.js?v=20261206b";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
 
 const DEG = Math.PI / 180;
 
@@ -725,7 +726,10 @@ export function initHero(data, chinaGeo) {
   }
 
   function loop(now) {
-    if (!visible) return;
+    if (!visible || isPageHidden()) {
+      rafId = null;
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     draw(true, dt);
@@ -735,7 +739,7 @@ export function initHero(data, chinaGeo) {
   const obs = new IntersectionObserver(
     (entries) => {
       visible = entries[0].isIntersecting;
-      if (visible && !reducedMotion && !rafId) {
+      if (visible && !reducedMotion && !isPageHidden() && !rafId) {
         updateHeroScroll();
         lastTs = performance.now();
         rafId = requestAnimationFrame(loop);
@@ -753,9 +757,21 @@ export function initHero(data, chinaGeo) {
   );
   obs.observe(heroSection || canvas);
 
+  onPageVisibilityChange((hidden) => {
+    if (hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else if (visible && !reducedMotion && !rafId) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+  });
+
   window.addEventListener("resize", resize);
   resize();
-  if (!reducedMotion) rafId = requestAnimationFrame(loop);
+  if (!reducedMotion && !isPageHidden()) rafId = requestAnimationFrame(loop);
 
   // Sync exact compression KPI data-count attribute
   const avgCompress =

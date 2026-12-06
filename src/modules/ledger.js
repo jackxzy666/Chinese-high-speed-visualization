@@ -2,8 +2,9 @@ import {
   FONT_SANS,
   fmtNum,
   matchSpeedTier,
-} from "../data/loader.js?v=20261203a";
-import { scrambleText } from "./motion.js?v=20261203a";
+} from "../data/loader.js?v=20261206b";
+import { scrambleText } from "./motion.js?v=20261206b";
+import { escapeHtml } from "../utils/safeDom.js?v=20261206b";
 
 const TYPE_DOT = {
   干线: "#7AD8C5",
@@ -105,7 +106,7 @@ export function initLedger(data) {
       { k: "数据置信度", v: d.cf || "—" },
       { k: "直线弦长", v: d.chord ? `${d.chord} km` : "—" },
     ]
-      .map((item) => `<div><dt>${item.k}</dt><dd>${item.v}</dd></div>`)
+      .map((item) => `<div><dt>${escapeHtml(item.k)}</dt><dd>${escapeHtml(item.v)}</dd></div>`)
       .join("");
 
     setTimeout(() => {
@@ -176,14 +177,14 @@ export function initLedger(data) {
     const openSort = d.y * 100 + (d.m || 0);
 
     tr.innerHTML =
-      `<td>${d.n}</td>` +
-      `<td class="td-muted">${d.s || "—"}</td>` +
-      `<td>${stations}</td>` +
-      `<td class="td-muted">${d.pv || "—"}</td>` +
-      `<td class="td-num" data-value="${d.km || 0}">${d.km ? d.km.toFixed(1) : "—"}</td>` +
-      `<td class="td-num" data-value="${d.sp || 0}">${d.sp}</td>` +
-      `<td class="td-num" data-value="${openSort}">${openDate}</td>` +
-      `<td><span class="type-tag"><i style="background:${TYPE_DOT[d.t] || "#5D706D"}"></i>${d.t}</span></td>` +
+      `<td>${escapeHtml(d.n)}</td>` +
+      `<td class="td-muted">${escapeHtml(d.s || "—")}</td>` +
+      `<td>${escapeHtml(stations)}</td>` +
+      `<td class="td-muted">${escapeHtml(d.pv || "—")}</td>` +
+      `<td class="td-num" data-value="${Number(d.km) || 0}">${d.km ? d.km.toFixed(1) : "—"}</td>` +
+      `<td class="td-num" data-value="${Number(d.sp) || 0}">${escapeHtml(d.sp)}</td>` +
+      `<td class="td-num" data-value="${openSort}">${escapeHtml(openDate)}</td>` +
+      `<td><span class="type-tag"><i style="background:${TYPE_DOT[d.t] || "#5D706D"}"></i>${escapeHtml(d.t)}</span></td>` +
       `<td style="text-align:center"><span class="locate-pill">LOCATE</span></td>`;
 
     tr.addEventListener("click", () => openSegmentDrawer(idx, tr));

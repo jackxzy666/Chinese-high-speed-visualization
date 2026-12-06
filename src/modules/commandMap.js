@@ -5,13 +5,13 @@ import {
   matchSpeedTier,
   shortCityName,
   speedWidth,
-} from "../data/loader.js?v=20261203a";
+} from "../data/loader.js?v=20261206b";
 import {
   computeTopologyMetrics,
   getMilestoneTag,
-} from "../algorithms/topology.js?v=20261203a";
-import { scrambleText } from "./motion.js?v=20261203a";
-import { sonifier } from "./sonification.js?v=20261203a";
+} from "../algorithms/topology.js?v=20261206b";
+import { scrambleText } from "./motion.js?v=20261206b";
+import { sonifier } from "./sonification.js?v=20261206b";
 import {
   adaptiveDamp,
   clamp,
@@ -19,7 +19,9 @@ import {
   indexToWeightedScroll,
   lerp,
   weightedScrollToContinuous,
-} from "./scrollEngine.js?v=20261203a";
+} from "./scrollEngine.js?v=20261206b";
+import { escapeHtml } from "../utils/safeDom.js?v=20261206b";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
 
 const MAJOR_LEVELS = new Set(["直辖市", "省会"]);
 const GAUGE_CIRC = 2 * Math.PI * 40; // 251.327
@@ -795,13 +797,28 @@ export function initCommandMap(data) {
   }
 
   function ensureLoop() {
-    if (!rafId && (inView || playing)) {
+    if (!rafId && !isPageHidden() && (inView || playing)) {
       lastTs = performance.now();
       rafId = requestAnimationFrame(tick);
     }
   }
 
+  onPageVisibilityChange((hidden) => {
+    if (hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    } else if (inView || playing) {
+      ensureLoop();
+    }
+  });
+
   function tick(now) {
+    if (isPageHidden()) {
+      rafId = 0;
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
 
@@ -850,24 +867,24 @@ export function initCommandMap(data) {
     if (hit.type === "city") {
       const c = hit.item.raw;
       return (
-        `<b>${c.n}</b><br>` +
-        `<span style="color:${THEME.muted}">${c.p}</span><br>` +
-        `首通年份 <b style="color:${THEME.amberBright}">${c.y0}</b>　高铁站 <b>${c.st}</b> 座`
+        `<b>${escapeHtml(c.n)}</b><br>` +
+        `<span style="color:${THEME.muted}">${escapeHtml(c.p)}</span><br>` +
+        `首通年份 <b style="color:${THEME.amberBright}">${escapeHtml(c.y0)}</b>　高铁站 <b>${escapeHtml(c.st)}</b> 座`
       );
     }
     const d = hit.item.raw;
     if (hit.item.isSC) {
-      return `<b>${d.n}</b><br><span style="color:${THEME.muted}">跨省衔接段 · 约 ${d.km} km</span>`;
+      return `<b>${escapeHtml(d.n)}</b><br><span style="color:${THEME.muted}">跨省衔接段 · 约 ${escapeHtml(d.km)} km</span>`;
     }
     const via = d.sa && d.sb ? `${d.sa} → ${d.sb}` : `${d.st} → ${d.sd}`;
     const dateStr = d.y + (d.m ? "-" + String(d.m).padStart(2, "0") : "");
     return (
-      `<b>${d.n}</b><br>` +
-      `<span style="color:${THEME.sub}">${d.s || via}</span><br>` +
-      `<span style="color:${THEME.muted}">起讫</span> ${via}<br>` +
-      `<span style="color:${THEME.muted}">开通</span> <b style="color:${THEME.amberBright}">${dateStr}</b>　` +
-      `<span style="color:${THEME.muted}">时速</span> <b style="color:${THEME.mint}">${d.sp} km/h</b><br>` +
-      `<span style="color:${THEME.muted}">里程</span> <b>${d.km ? d.km + " km" : "—"}</b>　${d.t}`
+      `<b>${escapeHtml(d.n)}</b><br>` +
+      `<span style="color:${THEME.sub}">${escapeHtml(d.s || via)}</span><br>` +
+      `<span style="color:${THEME.muted}">起讫</span> ${escapeHtml(via)}<br>` +
+      `<span style="color:${THEME.muted}">开通</span> <b style="color:${THEME.amberBright}">${escapeHtml(dateStr)}</b>　` +
+      `<span style="color:${THEME.muted}">时速</span> <b style="color:${THEME.mint}">${escapeHtml(d.sp)} km/h</b><br>` +
+      `<span style="color:${THEME.muted}">里程</span> <b>${d.km ? escapeHtml(d.km) + " km" : "—"}</b>　${escapeHtml(d.t)}`
     );
   }
 

@@ -3644,6 +3644,32 @@ dialog::backdrop {
   background: var(--amber-soft);
 }
 
+.btn-lang-toggle {
+  gap: 2px;
+  padding: 0 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  border-color: rgba(122, 216, 197, 0.28);
+}
+
+.btn-lang-toggle .lang-code-active {
+  color: var(--mint);
+  font-weight: 700;
+}
+
+.btn-lang-toggle .lang-sep,
+.btn-lang-toggle .lang-hint {
+  color: var(--ink-muted);
+  font-size: 9.5px;
+}
+
+@media (max-width: 1460px) {
+  .btn-lang-toggle .lang-sep,
+  .btn-lang-toggle .lang-hint {
+    display: none;
+  }
+}
+
 .btn-ai-entry {
   border-color: rgba(229, 141, 53, 0.34);
   color: var(--amber-bright);

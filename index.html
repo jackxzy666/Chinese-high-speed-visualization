@@ -4,11 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
-  <title>CHINA HSR // 中国高速铁路网络时空演化与可达性分析</title>
-  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261203a">
-  <link rel="stylesheet" href="./src/styles/layout.css?v=20261203a">
-  <link rel="stylesheet" href="./src/styles/components.css?v=20261203a">
-  <link rel="stylesheet" href="./src/styles/running.css?v=20261203a">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>脉动·轨纪 // 中国高速铁路时空演化实时生成交互系统</title>
+  <link rel="preload" href="./public/fonts/Orbitron-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./public/fonts/JetBrainsMono-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./public/data/china.json?v=20261206b" as="fetch" crossorigin>
+  <link rel="preload" href="./public/data/hsr-data.json?v=20261206b" as="fetch" crossorigin>
+  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261206b">
+  <link rel="stylesheet" href="./src/styles/layout.css?v=20261206b">
+  <link rel="stylesheet" href="./src/styles/components.css?v=20261206b">
+  <link rel="stylesheet" href="./src/styles/running.css?v=20261206b">
   <script type="importmap">
     {
       "imports": {
@@ -46,60 +51,63 @@
         <span class="brand-code">CRH // ATLAS</span>
       </a>
       <nav class="nav" id="mainNav" aria-label="主导航">
-        <a href="#manifesto" data-sec="manifesto">态势</a>
-        <a href="#train" data-sec="train">复兴号</a>
-        <a href="#evolution" data-sec="evolution">演化</a>
-        <a href="#zhongyuan" data-sec="zhongyuan">中原</a>
-        <a href="#livingCircle" data-sec="livingCircle">生活圈</a>
-        <a href="#frontiers" data-sec="frontiers">疆域</a>
-        <a href="#engineering" data-sec="engineering">工程</a>
-        <a href="#cadence" data-sec="cadence">节律</a>
-        <a href="#reachability" data-sec="reachability">可达</a>
-        <a href="#ledger" data-sec="ledger">台账</a>
+        <a href="#manifesto" data-sec="manifesto" data-i18n="nav.manifesto">态势</a>
+        <a href="#train" data-sec="train" data-i18n="nav.train">复兴号</a>
+        <a href="#evolution" data-sec="evolution" data-i18n="nav.evolution">演化</a>
+        <a href="#zhongyuan" data-sec="zhongyuan" data-i18n="nav.zhongyuan">中原</a>
+        <a href="#livingCircle" data-sec="livingCircle" data-i18n="nav.livingCircle">生活圈</a>
+        <a href="#frontiers" data-sec="frontiers" data-i18n="nav.frontiers">疆域</a>
+        <a href="#engineering" data-sec="engineering" data-i18n="nav.engineering">工程</a>
+        <a href="#cadence" data-sec="cadence" data-i18n="nav.cadence">节律</a>
+        <a href="#reachability" data-sec="reachability" data-i18n="nav.reachability">可达</a>
+        <a href="#ledger" data-sec="ledger" data-i18n="nav.ledger">台账</a>
       </nav>
       <div class="topbar-actions">
+        <button type="button" class="btn-micro-tool btn-lang-toggle mono" id="btnLangToggle" data-lang="zh" title="切换界面语言：中文 / English / Français">
+          <span class="lang-code-active">中</span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-hint">EN·FR</span>
+        </button>
         <button type="button" class="btn-micro-tool btn-chapter-menu" id="btnChapterMenu" aria-expanded="false" aria-controls="chapterMenuPopover" title="打开章节快捷目录">
-          <span>章节</span>
+          <span data-i18n="btn.chapters">章节</span>
           <span class="chapter-caret" aria-hidden="true">▾</span>
         </button>
         <button type="button" class="btn-micro-tool" id="btnSoundToggle" aria-pressed="false" title="开启或关闭五声音阶实时数据声景">
           <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span>声景</span>
+          <span data-i18n="btn.sound">声景</span>
         </button>
         <button type="button" class="btn-micro-tool" id="btnVisionToggle" aria-pressed="false" title="开启 MediaPipe 本地摄像头隔空手势与体态交互（零上传隐私保护）">
           <span class="vision-lens" aria-hidden="true"></span>
-          <span>体感</span>
+          <span data-i18n="btn.vision">体感</span>
         </button>
         <button type="button" class="btn-micro-tool btn-ai-entry" id="btnAiCurator" aria-expanded="false" aria-controls="aiCuratorDrawer" title="打开「智艺共生」AI 策展交互导览">
           <span class="ai-spark" aria-hidden="true"></span>
-          <span>智艺导览</span>
+          <span data-i18n="btn.ai">智艺导览</span>
         </button>
-        <button type="button" class="btn-micro-tool" id="btnExhibitionMode" aria-pressed="false" title="展厅双语自动巡航模式（快捷键 Shift+E）">
-          <span>展陈</span>
+        <button type="button" class="btn-micro-tool" id="btnExhibitionMode" aria-pressed="false" title="展厅多语自动巡航模式（快捷键 Shift+E）">
+          <span data-i18n="btn.exhibition">展陈</span>
         </button>
         <button type="button" class="btn-live-entry" data-open-running="live">
           <span class="live-dot" aria-hidden="true"></span>
-          <span>实时运行图</span>
+          <span data-i18n="btn.liveMap">实时运行图</span>
         </button>
-        <button type="button" class="btn-ghost" id="btnMethodology" command="show-modal" commandfor="methodologyDialog">
+        <button type="button" class="btn-ghost" id="btnMethodology" command="show-modal" commandfor="methodologyDialog" data-i18n="btn.methodology">
           数据口径
         </button>
       </div>
     </div>
     <div class="scroll-progress" aria-hidden="true"><i id="scrollProgressBar"></i></div>
     <nav class="chapter-menu-popover" id="chapterMenuPopover" hidden aria-label="章节快捷目录">
-      <a href="#hero" data-sec="hero"><span class="mono">00</span>序章 · 行星地球</a>
-      <a href="#manifesto" data-sec="manifesto"><span class="mono">01</span>宏观态势</a>
-      <a href="#train" data-sec="train"><span class="mono">02</span>复兴号 3D 拆解</a>
-      <a href="#evolution" data-sec="evolution"><span class="mono">03</span>19 年时空演化</a>
-      <a href="#zhongyuan" data-sec="zhongyuan"><span class="mono">04</span>中原米字枢纽</a>
-      <a href="#livingCircle" data-sec="livingCircle"><span class="mono">05</span>07:00 四小时生活圈</a>
-      <a href="#frontiers" data-sec="frontiers"><span class="mono">06</span>胡焕庸线与东盟陆桥</a>
-      <a href="#engineering" data-sec="engineering"><span class="mono">07</span>极限工程与低碳</a>
-      <a href="#cadence" data-sec="cadence"><span class="mono">08</span>工程节律与扩散</a>
-      <a href="#reachability" data-sec="reachability"><span class="mono">09</span>32 枢纽放射星轮</a>
-      <a href="#analytics" data-sec="analytics"><span class="mono">10</span>宏观运能结构</a>
-      <a href="#ledger" data-sec="ledger"><span class="mono">11</span>357 区段台账</a>
+      <a href="#hero" data-sec="hero"><span class="mono">00</span><span data-i18n="pop.hero">序章 · 行星地球</span></a>
+      <a href="#manifesto" data-sec="manifesto"><span class="mono">01</span><span data-i18n="pop.manifesto">宏观态势</span></a>
+      <a href="#train" data-sec="train"><span class="mono">02</span><span data-i18n="pop.train">复兴号 3D 拆解</span></a>
+      <a href="#evolution" data-sec="evolution"><span class="mono">03</span><span data-i18n="pop.evolution">19 年时空演化</span></a>
+      <a href="#zhongyuan" data-sec="zhongyuan"><span class="mono">04</span><span data-i18n="pop.zhongyuan">中原米字枢纽</span></a>
+      <a href="#livingCircle" data-sec="livingCircle"><span class="mono">05</span><span data-i18n="pop.livingCircle">07:00 四小时生活圈</span></a>
+      <a href="#frontiers" data-sec="frontiers"><span class="mono">06</span><span data-i18n="pop.frontiers">胡焕庸线与东盟陆桥</span></a>
+      <a href="#engineering" data-sec="engineering"><span class="mono">07</span><span data-i18n="pop.engineering">极限工程与低碳</span></a>
+      <a href="#cadence" data-sec="cadence"><span class="mono">08</span><span data-i18n="pop.cadence">工程节律与扩散</span></a>
+      <a href="#reachability" data-sec="reachability"><span class="mono">09</span><span data-i18n="pop.reachability">32 枢纽放射星轮</span></a>
+      <a href="#analytics" data-sec="analytics"><span class="mono">10</span><span data-i18n="pop.analytics">宏观运能结构</span></a>
+      <a href="#ledger" data-sec="ledger"><span class="mono">11</span><span data-i18n="pop.ledger">357 区段台账</span></a>
     </nav>
   </header>
 
@@ -131,25 +139,25 @@
               <span data-scramble="NATIONAL HIGH-SPEED RAIL NETWORK">NATIONAL HIGH-SPEED RAIL NETWORK</span>
             </div>
             <h1>
-              <span class="line-mask"><span style="--ld:0">中国高速铁路网络</span></span>
-              <span class="line-mask"><span style="--ld:1">时空演化与可达性分析</span></span>
+              <span class="line-mask"><span style="--ld:0" data-i18n="hero.h1a">脉动·轨纪</span></span>
+              <span class="line-mask"><span style="--ld:1" data-i18n="hero.h1b">中国高速铁路时空演化实时生成系统</span></span>
             </h1>
           </div>
 
           <div class="hero-cta-group rv" style="--d:2">
             <a href="#train" class="btn-orbital">
-              <span>进入复兴号三维叙事</span>
+              <span data-i18n="hero.ctaTrain">进入复兴号三维叙事</span>
               <span class="btn-arrow" aria-hidden="true">→</span>
             </a>
             <button type="button" class="btn-orbital btn-orbital-live" data-open-running="live">
               <span class="live-dot" aria-hidden="true"></span>
-              <span>全国实时运行图</span>
+              <span data-i18n="hero.ctaLive">全国实时运行图</span>
             </button>
           </div>
         </div>
 
         <div class="hero-scroll-cue mono" id="heroScrollCue" aria-hidden="true">
-          <span>向下滑动探索 · 或点顶栏「体感」隔空挥手</span>
+          <span data-i18n="hero.scrollCue">向下滑动探索 · 或点顶栏「体感」隔空挥手</span>
           <i class="scroll-chevron"></i>
         </div>
       </div>
@@ -272,7 +280,7 @@
         <div class="hud-island train-hud-tl">
           <div class="hud-eyebrow mono rv" style="--d:1" data-scramble="02 // CR400AF-8 ROLLING STOCK">02 // CR400AF-8 ROLLING STOCK</div>
           <div class="train-title-row rv" style="--d:1">
-            <h2>复兴号标准动车组</h2>
+            <h2 data-i18n="sec.trainTitle">复兴号标准动车组</h2>
             <span class="hud-phase-tag mono" id="trainPhaseTag">01 // 高速进站</span>
           </div>
           <figure class="train-documentary photo-inset rv">
@@ -545,7 +553,7 @@
             <div class="story-panel-stack">
               <!-- Beat 0: Time-Space Folding -->
               <div class="zy-panel active" data-zy-panel="0" aria-hidden="false">
-                <h2>速度重绘地理尺度</h2>
+                <h2 data-i18n="sec.zyBeat0">速度重绘地理尺度</h2>
                 <div class="story-hero-stat">
                   <span class="hero-num num amber">−59%</span>
                   <span class="hero-desc">12 对核心城市平均耗时压缩，秦岭与西南山地率先突破八成降幅。</span>
@@ -556,7 +564,7 @@
               <!-- Beat 1: Zhengzhou Central Plains "中 / 米" Hub -->
               <div class="zy-panel" data-zy-panel="1" aria-hidden="true">
                 <div class="zy-hub-badge mono">CENTRAL PLAINS // 34.75°N · 113.62°E</div>
-                <h2>居中而辐：郑州「米」字枢纽</h2>
+                <h2 data-i18n="sec.zyBeat1">居中而辐：郑州「米」字枢纽</h2>
                 <p class="zy-lead">京广南北与徐兰东西在中原交汇成「中」，叠加郑太、郑济、郑渝、郑阜合八向放射成「米」。因铁路而兴的郑州，以 4 小时直达 <b class="amber">15 座省会</b>、8 小时通达 <b class="mint">28 座省会</b> 位居全国枢纽首位。</p>
                 <div class="zy-hub-kpis">
                   <div><span class="k">4 小时覆盖</span><span class="v num amber">15 <small>省会 · #1</small></span></div>
@@ -568,7 +576,7 @@
 
               <!-- Beat 2: Western & National Regional Balance -->
               <div class="zy-panel" data-zy-panel="2" aria-hidden="true">
-                <h2>跨越山河 · 区域均衡覆盖</h2>
+                <h2 data-i18n="sec.zyBeat2">跨越山河 · 区域均衡覆盖</h2>
                 <p class="zy-lead">高速轨网跨过胡焕庸线向西部纵深延伸，西南喀斯特与西北陆桥通道重塑省际可达格局。</p>
                 <div class="zy-west-grid">
                   <div class="zy-west-cell">
@@ -615,7 +623,7 @@
           <div class="sec-header rv">
             <div>
               <div class="mono sec-kicker" data-scramble="05 // 07:00 LIVING CIRCLE SIMULATOR">05 // 07:00 LIVING CIRCLE SIMULATOR</div>
-              <h2>早发午至：07:00 四小时生活圈实时推演</h2>
+              <h2 data-i18n="sec.livingTitle">早发午至：07:00 四小时生活圈实时推演</h2>
             </div>
             <div class="pill-group" id="lcOriginSwitch" role="group" aria-label="选择始发核心枢纽"></div>
           </div>
@@ -689,7 +697,7 @@
             <div class="story-panel-stack">
               <!-- Beat 0: Geographic Extremes -->
               <div class="zy-panel active" data-fr-panel="0" aria-hidden="false">
-                <h2>跨越 29.5° 纬度与 49.1° 经度</h2>
+                <h2 data-i18n="sec.frBeat0">跨越 29.5° 纬度与 49.1° 经度</h2>
                 <p class="zy-lead">从东北高寒林海到热带海南环岛，从新疆戈壁大风区到三江平原极东端，高速轨网勾勒出完整陆疆经纬。</p>
                 <div class="fr-ext-grid">
                   <div class="fr-ext-cell">
@@ -717,7 +725,7 @@
 
               <!-- Beat 1: Hu Huanyong Line -->
               <div class="zy-panel" data-fr-panel="1" aria-hidden="true">
-                <h2>历史性跨越胡焕庸线</h2>
+                <h2 data-i18n="sec.frBeat1">历史性跨越胡焕庸线</h2>
                 <div class="story-hero-stat">
                   <span class="hero-num num"><span class="mint">238</span><small style="font-size:0.55em;color:var(--ink-muted)"> / </small><span class="amber">46</span></span>
                   <span class="hero-desc">黑河—腾冲线东 83.8% 稳定加密，线西从 0 城跃升至 46 城（16.2%）。</span>
@@ -734,7 +742,7 @@
 
               <!-- Beat 2: 12 Autonomous Prefectures & China-ASEAN Overland Bridge -->
               <div class="zy-panel" data-fr-panel="2" aria-hidden="true">
-                <h2>十二自治州入网与东盟陆桥</h2>
+                <h2 data-i18n="sec.frBeat2">十二自治州入网与东盟陆桥</h2>
                 <p class="zy-lead">2013—2025 年间，云贵、川西、湘鄂、延边与新疆共 <b class="mint">12 座自治州</b>先后入网，西南高速走廊更沿中老铁路与西部陆海新通道延伸至东盟陆疆。</p>
                 <div class="fr-auto-grid" id="frAutoList"></div>
                 <div class="fr-asean-card">
@@ -760,12 +768,12 @@
     </section>
 
     <!-- ================= ACT 7: 穿山越海 · 四大极限地貌工程剖面与低碳革命 ================= -->
-    <section class="act-section" id="engineering" data-sec="engineering" aria-label="四大极限地貌工程剖面与绿色低碳对比">
+    <section class="act-section act-deferred-render" id="engineering" data-sec="engineering" aria-label="四大极限地貌工程剖面与绿色低碳对比">
       <div class="container">
         <div class="sec-header rv">
           <div>
             <div class="mono sec-kicker" data-scramble="07 // EXTREME TERRAIN & LOW-CARBON BENCHMARK">07 // EXTREME TERRAIN &amp; LOW-CARBON BENCHMARK</div>
-            <h2>穿山越海：极限地貌工程与低碳革命</h2>
+            <h2 data-i18n="sec.engTitle">穿山越海：极限地貌工程与低碳革命</h2>
           </div>
           <div class="pill-group" role="tablist" aria-label="极限工程走廊切换">
             <button type="button" class="pill active" role="tab" id="engTabXicheng" aria-controls="engProfile" aria-selected="true" data-eng-id="xicheng">西成 · 秦岭</button>
@@ -817,12 +825,12 @@
     </section>
 
     <!-- ================= ACT 8: 工程节律罗盘与城市扩散动力学 ================= -->
-    <section class="act-section" id="cadence" data-sec="cadence" aria-label="工程节律罗盘与城市扩散动力学">
+    <section class="act-section act-deferred-render" id="cadence" data-sec="cadence" aria-label="工程节律罗盘与城市扩散动力学">
       <div class="container">
         <div class="sec-header rv">
           <div>
             <div class="mono sec-kicker" data-scramble="08 // ENGINEERING CADENCE & URBAN DIFFUSION">08 // ENGINEERING CADENCE &amp; URBAN DIFFUSION</div>
-            <h2>工程投产节律与城市扩散波次</h2>
+            <h2 data-i18n="sec.cadenceTitle">工程投产节律与城市扩散波次</h2>
           </div>
           <span class="mono cad-badge">12 月集中开通 · <b id="cadenceDecShare">187 条（52.4%）</b></span>
         </div>
@@ -869,12 +877,12 @@
     </section>
 
     <!-- ================= ACT 9: 省会可达性轨道雷达与矩阵联查 ================= -->
-    <section class="act-section" id="reachability" data-sec="reachability">
+    <section class="act-section act-deferred-render" id="reachability" data-sec="reachability">
       <div class="container">
         <div class="sec-header rv">
           <div>
             <div class="mono sec-kicker" data-scramble="09 // ISOCHRONE RADAR & MATRIX">09 // ISOCHRONE RADAR &amp; MATRIX</div>
-            <h2>省会可达性与四小时交通圈</h2>
+            <h2 data-i18n="sec.reachTitle">省会可达性与四小时交通圈</h2>
           </div>
           <div class="pill-group" id="reachViewSwitch" role="tablist" aria-label="可达性视图切换">
             <button type="button" class="pill active" role="tab" aria-selected="true" data-view="wheel">枢纽星轮</button>
@@ -1087,12 +1095,12 @@
     </section>
 
     <!-- ================= ACT 6B: 多维运能对比舱 (紧凑非对称构图) ================= -->
-    <section class="act-section" id="analytics" data-sec="analytics">
+    <section class="act-section act-deferred-render" id="analytics" data-sec="analytics">
       <div class="container">
         <div class="sec-header rv">
           <div>
             <div class="mono sec-kicker" data-scramble="11 // SCALE & CAPACITY ANALYTICS">11 // SCALE &amp; CAPACITY ANALYTICS</div>
-            <h2>规模演进与运能结构</h2>
+            <h2 data-i18n="sec.analyticsTitle">规模演进与运能结构</h2>
           </div>
           <span class="mono sec-range">2008 — 2024 NATIONAL SERIES</span>
         </div>
@@ -1178,12 +1186,12 @@
     </section>
 
     <!-- ================= ACT 6B: 全宽精密台账 + 滑出区段空间抽屉 ================= -->
-    <section class="act-section ledger-section" id="ledger" data-sec="ledger">
+    <section class="act-section ledger-section act-deferred-render" id="ledger" data-sec="ledger">
       <div class="container">
         <div class="sec-header rv">
           <div>
             <div class="mono sec-kicker" data-scramble="12 // FULL SEGMENT REGISTRY">12 // FULL SEGMENT REGISTRY</div>
-            <h2>全量线路区段台账</h2>
+            <h2 data-i18n="sec.ledgerTitle">全量线路区段台账</h2>
           </div>
           <div class="mono ledger-summary" id="ledgerCount">—</div>
         </div>
@@ -1270,16 +1278,16 @@
   <footer class="footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <span class="footer-logo">CHINA HSR</span>
+        <span class="footer-logo" data-i18n="footer.brand">脉动·轨纪</span>
         <span class="footer-sep">/</span>
-        <span>中国高速铁路网络时空演化可视化平台</span>
+        <span data-i18n="footer.sub">中国高速铁路时空演化实时生成交互系统</span>
       </div>
       <div class="footer-meta">
-        <span>国铁集团 · 国家铁路局 · 交通运输部统计公报</span>
+        <span data-i18n="footer.authors">双作者：杨远航（四川大学）· 徐子越（武汉大学）</span>
         <span class="footer-sep">/</span>
-        <span>自然资源部标准行政区划底图</span>
+        <span data-i18n="footer.dataSrc">国铁集团 · 国家铁路局 · 自然资源部标准底图</span>
         <span class="footer-sep">/</span>
-        <button type="button" class="link-btn" command="show-modal" commandfor="methodologyDialog">数据口径</button>
+        <button type="button" class="link-btn" command="show-modal" commandfor="methodologyDialog" data-i18n="btn.methodology">数据口径</button>
       </div>
     </div>
   </footer>
@@ -1450,15 +1458,15 @@
     <div class="drawer-head">
       <div>
         <span class="mono drawer-kicker">SYMBIOSIS // AI CURATORIAL NARRATOR</span>
-        <h3>智艺共生 · 交互导览</h3>
-        <div class="drawer-sub">实时检索 357 区段 · 32×32 矩阵 · 镜头自动调度</div>
+        <h3 data-i18n="ai.title">智艺共生 · 交互导览</h3>
+        <div class="drawer-sub" data-i18n="ai.sub">实时检索 284 城最短路径 · 357 区段 · 镜头自动调度</div>
       </div>
       <button type="button" class="drawer-close" id="btnCloseAiCurator" aria-label="关闭智艺导览">✕</button>
     </div>
 
     <div class="ai-tab-bar" role="tablist" aria-label="智艺导览视图">
-      <button type="button" class="pill active" role="tab" aria-selected="true" data-ai-tab="narrator">智艺问答 · 镜头调度</button>
-      <button type="button" class="pill" role="tab" aria-selected="false" data-ai-tab="provenance">智艺谱系 · AI 共创</button>
+      <button type="button" class="pill active" role="tab" aria-selected="true" data-ai-tab="narrator" data-i18n="ai.tabNarrator">智艺问答 · 路径规划</button>
+      <button type="button" class="pill" role="tab" aria-selected="false" data-ai-tab="provenance" data-i18n="ai.tabProvenance">智艺谱系 · 双作者共创</button>
     </div>
 
     <div class="ai-tab-body" id="aiTabNarrator">
@@ -1466,27 +1474,27 @@
       <div class="ai-chat-feed" id="aiChatFeed" aria-live="polite"></div>
       <form class="ai-input-bar" id="aiCuratorForm">
         <label for="aiCuratorInput" class="sr-only">输入城市名或问题</label>
-        <input type="text" id="aiCuratorInput" class="ctrl-input" placeholder="输入城市/问题，如：成都到北京、中老铁路…" autocomplete="off" maxlength="60">
-        <button type="submit" class="ai-send-btn mono">提问</button>
+        <input type="text" id="aiCuratorInput" class="ctrl-input" data-i18n-placeholder="ai.placeholder" placeholder="输入任意两城规划路径或提问，如：成都到苏州、中老铁路…" autocomplete="off" maxlength="60">
+        <button type="submit" class="ai-send-btn mono" data-i18n="ai.send">提问</button>
       </form>
     </div>
 
     <div class="ai-tab-body ai-provenance-body" id="aiTabProvenance" hidden>
       <div class="ai-prov-card">
-        <span class="mono ai-prov-k">01 // HUMAN CURATION · 人类策展主导</span>
-        <p>确立纯黑 OLED 航天遥测美学、11 幕沉浸式长卷节奏、中原「中 / 米」文化母题与西南—东盟陆桥国际对话视域。</p>
+        <span class="mono ai-prov-k" data-i18n="ai.prov1K">01 // DUAL-AUTHOR CURATION · 双作者策展主导</span>
+        <p data-i18n="ai.prov1P">由杨远航（四川大学）与徐子越（武汉大学）跨校联合创作：确立纯黑 OLED 航天遥测视觉体系、11 幕长卷叙事、中英法三语跨文化传播、程序安全架构与数据清洗分析。</p>
       </div>
       <div class="ai-prov-card">
-        <span class="mono ai-prov-k">02 // MULTI-AGENT AI · 多智能体协同工程</span>
-        <p>协同大语言模型与代码智能体（Gemini / Codex）解析 SolidWorks 2020 参数化 CR400AF 工程模型，构建实时 BFS 图论引擎、32 枢纽放射星轮及自动化视觉质检闭环。</p>
+        <span class="mono ai-prov-k" data-i18n="ai.prov2K">02 // MULTI-AGENT AI · 多智能体协同工程</span>
+        <p data-i18n="ai.prov2P">协同大语言模型与代码智能体（Gemini / Codex）解析 SolidWorks 2020 参数化 CR400AF 工程模型，构建 284 城最短路径与 BFS 图论引擎、32 枢纽放射星轮及自动化质检闭环。</p>
       </div>
       <div class="ai-prov-card">
-        <span class="mono ai-prov-k">03 // EDGE CV &amp; GENERATIVE MEDIA · 端侧视觉传感与声景</span>
-        <p>内置离线 MediaPipe（HandLandmarker + PoseLandmarker Lite）本地端侧推理，支持隔空挥手翻页、双臂张开拆解复兴号、腕部旋转星轮与捏合点击（画面仅本地处理、零上传）；同步以 Web Audio 实时合成东方五声音阶立体声景。</p>
+        <span class="mono ai-prov-k" data-i18n="ai.prov3K">03 // EDGE CV &amp; GENERATIVE AUDIO · 端侧体感与东方声景</span>
+        <p data-i18n="ai.prov3P">内置离线 MediaPipe（21 点手势 + 33 点体态）零上传端侧推理；同步以 Web Audio 实时合成东方五声音阶（宫商角徵羽）物理拨弦与空间混响声景（展映演示视频配乐由 Suno 辅助生成）。</p>
       </div>
       <div class="ai-prov-card">
-        <span class="mono ai-prov-k">04 // AUTHORITATIVE DATA · 权威多源数据底座</span>
-        <p>国铁集团统计公报、自然资源部标准行政区划底图、357 条区段与 32×32 最短旅行时间矩阵、9,315 班 GTFS 时刻表与正晚点实况接口。</p>
+        <span class="mono ai-prov-k" data-i18n="ai.prov4K">04 // AUTHORITATIVE DATA · 权威多源数据底座</span>
+        <p data-i18n="ai.prov4P">国铁集团统计公报、自然资源部标准行政区划底图、357 条区段与 32×32 最短旅行时间矩阵、9,315 班 GTFS 时刻表与正晚点实况接口。</p>
       </div>
     </div>
   </aside>
@@ -1589,7 +1597,7 @@
     </div>
   </dialog>
 
-  <script src="./public/vendor/echarts.min.js?v=20261203a"></script>
-  <script type="module" src="./src/main.js?v=20261203a"></script>
+  <script src="./public/vendor/echarts.min.js?v=20261206b" defer></script>
+  <script type="module" src="./src/main.js?v=20261206b"></script>
 </body>
 </html>

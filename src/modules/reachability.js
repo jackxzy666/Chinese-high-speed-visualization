@@ -7,11 +7,12 @@ import {
   FONT_SANS,
   THEME,
   shortCityName,
-} from "../data/loader.js?v=20261203a";
-import { buildReachabilityIndex } from "../algorithms/topology.js?v=20261203a";
-import { scrambleText } from "./motion.js?v=20261203a";
-import { observeOnce } from "./scrollEngine.js?v=20261203a";
-import { createHubWheel } from "./hubWheel.js?v=20261203a";
+} from "../data/loader.js?v=20261206b";
+import { buildReachabilityIndex } from "../algorithms/topology.js?v=20261206b";
+import { scrambleText } from "./motion.js?v=20261206b";
+import { observeOnce } from "./scrollEngine.js?v=20261206b";
+import { createHubWheel } from "./hubWheel.js?v=20261206b";
+import { escapeHtml } from "../utils/safeDom.js?v=20261206b";
 
 const BUCKET_COLOR = {
   b2: "#E6F4F1",
@@ -85,17 +86,17 @@ export function initReachability(data) {
         formatter: (p) => {
           if (p.seriesType === "lines" && p.data._info) {
             const info = p.data._info;
-            return `<b>${info.from} → ${info.to}</b><br>最短旅行时间 <b style="color:${info.color}">${info.hours} 小时</b>`;
+            return `<b>${escapeHtml(info.from)} → ${escapeHtml(info.to)}</b><br>最短旅行时间 <b style="color:${info.color}">${escapeHtml(info.hours)} 小时</b>`;
           }
           if (p.data && p.data._dest) {
             const d = p.data._dest;
-            return `<b>${d.name}</b><br>最短旅行时间 <b style="color:${BUCKET_COLOR[d.bucket]}">${d.hours} 小时</b>`;
+            return `<b>${escapeHtml(d.name)}</b><br>最短旅行时间 <b style="color:${BUCKET_COLOR[d.bucket]}">${escapeHtml(d.hours)} 小时</b>`;
           }
           if (p.data && p.data._origin) {
             const o = p.data._origin;
-            return `<b>${o.name}</b><br>4 小时可达 <b style="color:${THEME.amberBright}">${o.c4} 座省会</b>`;
+            return `<b>${escapeHtml(o.name)}</b><br>4 小时可达 <b style="color:${THEME.amberBright}">${escapeHtml(o.c4)} 座省会</b>`;
           }
-          return p.name;
+          return escapeHtml(p.name);
         },
       },
       geo: {
@@ -392,7 +393,7 @@ export function initReachability(data) {
           .map(
             (d) =>
               `<li data-idx="${d.idx}">` +
-              `<span class="dest-city"><i class="dest-dot" style="background:${BUCKET_COLOR[d.bucket]}"></i>${d.shortName}</span>` +
+              `<span class="dest-city"><i class="dest-dot" style="background:${BUCKET_COLOR[d.bucket]}"></i>${escapeHtml(d.shortName)}</span>` +
               `<span class="dest-time">${d.hours.toFixed(1)}h</span>` +
               `</li>`
           )

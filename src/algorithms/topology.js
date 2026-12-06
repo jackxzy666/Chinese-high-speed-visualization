@@ -1,4 +1,4 @@
-import { matchSpeedTier, shortCityName } from "../data/loader.js?v=20261203a";
+import { matchSpeedTier, shortCityName } from "../data/loader.js?v=20261206b";
 
 export const MILESTONE_LABELS = [
   { y: 2008, tag: "城际起步" },
@@ -241,4 +241,202 @@ export function buildReachabilityIndex(data) {
   });
 
   return { labels, matrix, summaries, ranked, coordMap };
+}
+
+/**
+ * Build a weighted 284-city undirected high-speed rail graph from data.C, data.L & data.SC
+ * for real-time shortest-route pathfinding across ANY pair of China's 284 HSR cities.
+ */
+export function buildRailGraph(data) {
+  const cityByName = new Map();
+  const adj = new Map();
+
+  for (const c of data.C || []) {
+    cityByName.set(c.n, c);
+    adj.set(c.n, []);
+  }
+
+  const nearestCity = (pt) => {
+    if (!pt || pt.length < 2) return null;
+    const cosLat = Math.cos((pt[1] * Math.PI) / 180);
+    let best = null;
+    let bestDist = 0.85;
+    for (const c of data.C || []) {
+      const dx = (c.x - pt[0]) * cosLat;
+      const dy = c.yy - pt[1];
+      const dist = dx * dx + dy * dy;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = c.n;
+      }
+    }
+    return best;
+  };
+
+  const haversineKm = (a, b) => {
+    if (!a || !b) return 120;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(b.yy - a.yy);
+    const dLon = toRad(b.x - a.x);
+    const lat1 = toRad(a.yy);
+    const lat2 = toRad(b.yy);
+    const s =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(s)));
+  };
+
+  const addEdge = (u, v, meta) => {
+    if (!u || !v || u === v) return;
+    if (!adj.has(u)) adj.set(u, []);
+    if (!adj.has(v)) adj.set(v, []);
+    adj.get(u).push({ to: v, ...meta });
+    adj.get(v).push({ to: u, ...meta });
+  };
+
+  for (const seg of data.L || []) {
+    if (seg.y <= 0) continue;
+    const sp = Math.max(160, Number(seg.sp) || 250);
+    const rawKm = Number(seg.km) || 0;
+    const cSt = cityByName.get(seg.st);
+    const cSd = cityByName.get(seg.sd);
+    const km = rawKm > 0 ? rawKm : haversineKm(cSt, cSd) * 1.15;
+    const weight = km / (sp * 0.8) + 0.08;
+    const edgeMeta = {
+      weight,
+      km,
+      sp,
+      line: seg.n || "",
+      seg: seg.s || "",
+      year: seg.y || 0,
+      isConnector: false,
+    };
+    addEdge(seg.st, seg.sd, edgeMeta);
+
+    if (seg.a && seg.b) {
+      const ua = nearestCity(seg.a);
+      const ub = nearestCity(seg.b);
+      if (ua && ua !== seg.st) {
+        const dKm = haversineKm(cityByName.get(seg.st), cityByName.get(ua));
+        addEdge(seg.st, ua, { weight: dKm / 260 + 0.04, km: dKm, sp, line: seg.n || "", seg: "", year: seg.y || 0, isConnector: true });
+      }
+      if (ub && ub !== seg.sd) {
+        const dKm = haversineKm(cityByName.get(seg.sd), cityByName.get(ub));
+        addEdge(seg.sd, ub, { weight: dKm / 260 + 0.04, km: dKm, sp, line: seg.n || "", seg: "", year: seg.y || 0, isConnector: true });
+      }
+    }
+  }
+
+  for (const sc of data.SC || []) {
+    if (sc.y <= 0 || !sc.a || !sc.b) continue;
+    const ua = nearestCity(sc.a);
+    const ub = nearestCity(sc.b);
+    if (ua && ub && ua !== ub) {
+      const sp = Math.max(180, Number(sc.sp) || 250);
+      const km = Number(sc.km) > 0 ? Number(sc.km) : haversineKm(cityByName.get(ua), cityByName.get(ub)) * 1.1;
+      addEdge(ua, ub, {
+        weight: km / (sp * 0.82) + 0.05,
+        km,
+        sp,
+        line: sc.n || "",
+        seg: "",
+        year: sc.y || 0,
+        isConnector: true,
+      });
+    }
+  }
+
+  return { adj, cityByName };
+}
+
+/**
+ * Dijkstra shortest travel-time route finder between any two cities in the 284-city HSR graph.
+ */
+export function findShortestRailRoute(graph, originName, destName) {
+  if (!graph || !graph.adj.has(originName) || !graph.adj.has(destName)) {
+    return { found: false, origin: originName, dest: destName };
+  }
+  if (originName === destName) {
+    return {
+      found: true,
+      origin: originName,
+      dest: destName,
+      cities: [originName],
+      corridors: [],
+      hops: 0,
+      totalKm: 0,
+      estHours: 0,
+      maxSpeed: 0,
+    };
+  }
+
+  const dist = new Map([[originName, 0]]);
+  const prev = new Map();
+  const visited = new Set();
+
+  while (true) {
+    let bestNode = null;
+    let bestDist = Infinity;
+    for (const [node, d] of dist.entries()) {
+      if (!visited.has(node) && d < bestDist) {
+        bestDist = d;
+        bestNode = node;
+      }
+    }
+    if (!bestNode || bestNode === destName) break;
+    visited.add(bestNode);
+
+    const neighbors = graph.adj.get(bestNode) || [];
+    for (const edge of neighbors) {
+      if (visited.has(edge.to)) continue;
+      const alt = bestDist + edge.weight;
+      if (alt < (dist.get(edge.to) ?? Infinity)) {
+        dist.set(edge.to, alt);
+        prev.set(edge.to, { from: bestNode, edge });
+      }
+    }
+  }
+
+  if (!prev.has(destName)) {
+    return { found: false, origin: originName, dest: destName };
+  }
+
+  const cities = [];
+  const rawEdges = [];
+  let cur = destName;
+  while (cur && cur !== originName) {
+    cities.push(cur);
+    const step = prev.get(cur);
+    if (!step) break;
+    rawEdges.push(step.edge);
+    cur = step.from;
+  }
+  cities.push(originName);
+  cities.reverse();
+  rawEdges.reverse();
+
+  const corridors = [];
+  const seenCorridors = new Set();
+  let totalKm = 0;
+  let maxSpeed = 0;
+  for (const e of rawEdges) {
+    totalKm += e.km || 0;
+    if ((e.sp || 0) > maxSpeed) maxSpeed = e.sp;
+    if (e.line && !seenCorridors.has(e.line)) {
+      seenCorridors.add(e.line);
+      corridors.push(e.line);
+    }
+  }
+
+  return {
+    found: true,
+    origin: originName,
+    dest: destName,
+    cities,
+    corridors,
+    hops: rawEdges.length,
+    totalKm: Math.round(totalKm),
+    estHours: Number(dist.get(destName).toFixed(1)),
+    maxSpeed,
+  };
 }

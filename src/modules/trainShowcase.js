@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { adaptiveDamp } from "./scrollEngine.js?v=20261203a";
+import { adaptiveDamp } from "./scrollEngine.js?v=20261206b";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
 
 const MODEL_URL = "./public/models/cr400af.glb";
+const MODEL_CACHE_NAME = "crh-models-20261206b";
 const CAR_PITCH = 26.256; // Exact CR400AF CAD car pitch (m)
 
 const SUBSYSTEMS = {
@@ -505,79 +507,147 @@ export function initTrainShowcase() {
   }
 
   let modelReady = false;
+  let modelLoadStarted = false;
+  let contextLost = false;
   const loader = new GLTFLoader();
-  loader.load(
-    MODEL_URL,
-    (gltf) => {
-      const root = gltf.scene;
-      const carHead = root.getObjectByName("car_head");
-      const carMid = root.getObjectByName("car_mid");
-      const carPanto = root.getObjectByName("car_panto");
 
-      if (!carHead || !carMid || !carPanto) {
-        if (ui.loading) ui.loading.textContent = "模型结构异常";
-        return;
-      }
+  function onModelLoaded(gltf) {
+    const root = gltf.scene;
+    const carHead = root.getObjectByName("car_head");
+    const carMid = root.getObjectByName("car_mid");
+    const carPanto = root.getObjectByName("car_panto");
 
-      // 0) Clone Car 8 Tail Head BEFORE stylizing Car 1 Hero
-      const tailPivot = new THREE.Group();
-      const tailBody = carHead.getObjectByName("head_body").clone(true);
-      const tailRoof = carHead.getObjectByName("head_roof").clone(true);
-      const tailBogie = carHead.getObjectByName("head_bogie").clone(true);
-      const tailWheels = carHead.getObjectByName("head_wheels").clone(true);
-      tailPivot.add(tailBody, tailRoof, tailBogie, tailWheels);
-      tailPivot.rotation.y = Math.PI;
-      tailPivot.position.set(-185.04, 0, 0);
-
-      // 1) Hero Car 1 (Real SolidWorks Head Car)
-      heroGroup.add(carHead);
-      const headBody = carHead.getObjectByName("head_body");
-      if (headBody) {
-        stylizeHeroSubsystem(headBody, "body");
-        headBody.add(createHeadlightGlow());
-      }
-      stylizeHeroSubsystem(carHead.getObjectByName("head_roof"), "roof");
-      stylizeHeroSubsystem(carHead.getObjectByName("head_seats_biz"), "seats_biz");
-      stylizeHeroSubsystem(carHead.getObjectByName("head_seats_2nd"), "seats_2nd");
-      stylizeHeroSubsystem(carHead.getObjectByName("head_bogie"), "bogie");
-      stylizeHeroSubsystem(carHead.getObjectByName("head_wheels"), "wheels");
-
-      // 2) Hero Car 2 (Real SolidWorks Pantograph Car coupled flush behind Car 1)
-      const car2Pivot = new THREE.Group();
-      const carPantoOffset = new THREE.Group();
-      carPantoOffset.position.set(53.04, 0, 0);
-      carPantoOffset.add(carPanto);
-      car2Pivot.add(carPantoOffset);
-      car2Pivot.rotation.y = Math.PI;
-      car2Pivot.position.set(-26.78, 0, 0);
-      heroGroup.add(car2Pivot);
-
-      stylizeHeroSubsystem(carPanto.getObjectByName("panto_body"), "body");
-      stylizeHeroSubsystem(carPanto.getObjectByName("panto_roof"), "roof");
-      stylizeHeroSubsystem(carPanto.getObjectByName("panto_unit"), "panto");
-      stylizeHeroSubsystem(carPanto.getObjectByName("panto_bogie"), "bogie");
-      stylizeHeroSubsystem(carPanto.getObjectByName("panto_wheels"), "wheels");
-
-      // 3) Trailing Cars 3–8 (Authentic 8-car formation)
-      for (let idx = 2; idx <= 6; idx++) {
-        const cloneCar = carMid.clone(true);
-        cloneCar.position.set(-(idx - 1) * CAR_PITCH, 0, 0);
-        trailingGroup.add(cloneCar);
-      }
-      trailingGroup.add(tailPivot);
-      stylizeTrailingGroup(trailingGroup);
-
-      modelReady = true;
-      if (ui.loading) ui.loading.hidden = true;
-      applyRenderMode(state.renderMode);
-      updateScrollState(true);
-    },
-    undefined,
-    (err) => {
-      console.error("[CRH Atlas] Failed to load CR400AF GLB:", err);
-      if (ui.loading) ui.loading.textContent = "CR400AF 三维模型加载失败";
+    if (!carHead || !carMid || !carPanto) {
+      if (ui.loading) ui.loading.textContent = "模型结构异常";
+      return;
     }
-  );
+
+    // 0) Clone Car 8 Tail Head BEFORE stylizing Car 1 Hero
+    const tailPivot = new THREE.Group();
+    const tailBody = carHead.getObjectByName("head_body").clone(true);
+    const tailRoof = carHead.getObjectByName("head_roof").clone(true);
+    const tailBogie = carHead.getObjectByName("head_bogie").clone(true);
+    const tailWheels = carHead.getObjectByName("head_wheels").clone(true);
+    tailPivot.add(tailBody, tailRoof, tailBogie, tailWheels);
+    tailPivot.rotation.y = Math.PI;
+    tailPivot.position.set(-185.04, 0, 0);
+
+    // 1) Hero Car 1 (Real SolidWorks Head Car)
+    heroGroup.add(carHead);
+    const headBody = carHead.getObjectByName("head_body");
+    if (headBody) {
+      stylizeHeroSubsystem(headBody, "body");
+      headBody.add(createHeadlightGlow());
+    }
+    stylizeHeroSubsystem(carHead.getObjectByName("head_roof"), "roof");
+    stylizeHeroSubsystem(carHead.getObjectByName("head_seats_biz"), "seats_biz");
+    stylizeHeroSubsystem(carHead.getObjectByName("head_seats_2nd"), "seats_2nd");
+    stylizeHeroSubsystem(carHead.getObjectByName("head_bogie"), "bogie");
+    stylizeHeroSubsystem(carHead.getObjectByName("head_wheels"), "wheels");
+
+    // 2) Hero Car 2 (Real SolidWorks Pantograph Car coupled flush behind Car 1)
+    const car2Pivot = new THREE.Group();
+    const carPantoOffset = new THREE.Group();
+    carPantoOffset.position.set(53.04, 0, 0);
+    carPantoOffset.add(carPanto);
+    car2Pivot.add(carPantoOffset);
+    car2Pivot.rotation.y = Math.PI;
+    car2Pivot.position.set(-26.78, 0, 0);
+    heroGroup.add(car2Pivot);
+
+    stylizeHeroSubsystem(carPanto.getObjectByName("panto_body"), "body");
+    stylizeHeroSubsystem(carPanto.getObjectByName("panto_roof"), "roof");
+    stylizeHeroSubsystem(carPanto.getObjectByName("panto_unit"), "panto");
+    stylizeHeroSubsystem(carPanto.getObjectByName("panto_bogie"), "bogie");
+    stylizeHeroSubsystem(carPanto.getObjectByName("panto_wheels"), "wheels");
+
+    // 3) Trailing Cars 3–8 (Authentic 8-car formation)
+    for (let idx = 2; idx <= 6; idx++) {
+      const cloneCar = carMid.clone(true);
+      cloneCar.position.set(-(idx - 1) * CAR_PITCH, 0, 0);
+      trailingGroup.add(cloneCar);
+    }
+    trailingGroup.add(tailPivot);
+    stylizeTrailingGroup(trailingGroup);
+
+    modelReady = true;
+    if (ui.loading) ui.loading.hidden = true;
+    applyRenderMode(state.renderMode);
+    updateScrollState(true);
+    applyPoseAndRender(0.016, true);
+  }
+
+  function onModelError(err) {
+    console.error("[CRH Atlas] Failed to load CR400AF GLB:", err);
+    if (ui.loading) {
+      ui.loading.hidden = false;
+      ui.loading.textContent = "CR400AF 三维模型加载失败 · 请刷新重试";
+    }
+  }
+
+  async function fetchGlbWithCache(url) {
+    let response = null;
+    if (typeof caches !== "undefined") {
+      try {
+        const cache = await caches.open(MODEL_CACHE_NAME);
+        const cached = await cache.match(url);
+        if (cached && cached.ok) {
+          return await cached.arrayBuffer();
+        }
+        response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        cache.put(url, response.clone()).catch(() => {});
+      } catch {
+        response = null;
+      }
+    }
+    if (!response) {
+      response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    }
+
+    const totalBytes = Number(response.headers.get("Content-Length") || 0);
+    if (response.body && typeof response.body.getReader === "function" && totalBytes > 0) {
+      const reader = response.body.getReader();
+      const chunks = [];
+      let received = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          received += value.byteLength;
+          if (ui.loading) {
+            const pct = Math.min(99, Math.round((received / totalBytes) * 100));
+            ui.loading.textContent = `正在载入 CR400AF 三维装配体 · ${pct}%`;
+          }
+        }
+      }
+      const merged = new Uint8Array(received);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return merged.buffer;
+    }
+
+    if (ui.loading) ui.loading.textContent = "正在解析 CR400AF 三维装配体…";
+    return await response.arrayBuffer();
+  }
+
+  function startModelLoad() {
+    if (modelLoadStarted) return;
+    modelLoadStarted = true;
+    fetchGlbWithCache(MODEL_URL)
+      .then((buf) => {
+        if (ui.loading) ui.loading.textContent = "正在构建 CR400AF 八节编组几何…";
+        loader.parse(buf, "", onModelLoaded, onModelError);
+      })
+      .catch(() => {
+        loader.load(MODEL_URL, onModelLoaded, undefined, onModelError);
+      });
+  }
 
   // Interactive State
   const state = {
@@ -594,7 +664,7 @@ export function initTrainShowcase() {
     dragPitch: 0,
     targetYaw: 0,
     targetPitch: 0,
-    inView: true,
+    inView: false,
     pointerX: 0,
     pointerY: 0,
     pointerActive: false,
@@ -604,6 +674,29 @@ export function initTrainShowcase() {
     dragStartY: 0,
     dragMoved: false,
   };
+
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    contextLost = true;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    if (ui.loading) {
+      ui.loading.hidden = false;
+      ui.loading.textContent = "WebGL 渲染上下文暂离 · 正在自动恢复…";
+    }
+  });
+
+  canvas.addEventListener("webglcontextrestored", () => {
+    contextLost = false;
+    if (ui.loading && modelReady) ui.loading.hidden = true;
+    resize();
+    if (state.inView && !isPageHidden() && !rafId) {
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+  });
 
   function applyRenderMode(mode) {
     state.renderMode = mode;
@@ -1180,24 +1273,64 @@ export function initTrainShowcase() {
     updateCallouts(overallExplode);
   }
 
+  // Defer 6.7MB GLB download until approaching Act 2 or browser idle after Hero first paint
+  if (typeof IntersectionObserver !== "undefined") {
+    const preloadIo = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          preloadIo.disconnect();
+          startModelLoad();
+        }
+      },
+      { rootMargin: "1200px 0px", threshold: 0.001 }
+    );
+    preloadIo.observe(section);
+  } else {
+    startModelLoad();
+  }
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(() => startModelLoad(), { timeout: 2200 });
+  } else {
+    setTimeout(() => startModelLoad(), 1400);
+  }
+
   const io = new IntersectionObserver(
     (entries) => {
       state.inView = entries[0].isIntersecting;
-      if (state.inView && !rafId) {
-        lastTime = performance.now();
+      if (state.inView) {
+        startModelLoad();
+        if (!rafId && !contextLost && !isPageHidden()) {
+          lastTime = performance.now();
+          updateScrollState(false);
+          rafId = requestAnimationFrame(tick);
+        }
+      } else {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
         updateScrollState(false);
-        rafId = requestAnimationFrame(tick);
-      } else if (!state.inView) {
-        updateScrollState(false);
-        applyPoseAndRender(0.016, true);
+        if (!contextLost) applyPoseAndRender(0.016, true);
       }
     },
     { threshold: 0.01 }
   );
   io.observe(section);
 
+  onPageVisibilityChange((hidden) => {
+    if (hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    } else if (state.inView && !contextLost && !rafId) {
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+  });
+
   function tick(now) {
-    if (!state.inView) {
+    if (!state.inView || contextLost || isPageHidden()) {
       rafId = 0;
       return;
     }
@@ -1210,11 +1343,12 @@ export function initTrainShowcase() {
   resize();
   updatePartButtons();
   updateScrollState(true);
-  rafId = requestAnimationFrame(tick);
 
   return {
     resize,
+    ensureModel: startModelLoad,
     setVisionExplode: (val) => {
+      startModelLoad();
       state.explodeManual = val == null ? null : clamp(Number(val), 0, 1);
       updateScrollState(false);
       updatePartButtons();
@@ -1224,6 +1358,7 @@ export function initTrainShowcase() {
       state.targetYaw = clamp(Number(rad) || 0, -1.1, 1.1);
     },
     toggleRenderMode: () => {
+      startModelLoad();
       applyRenderMode(state.renderMode === "wireframe" ? "tech" : "wireframe");
     },
   };

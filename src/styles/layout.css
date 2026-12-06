@@ -733,11 +733,11 @@
   max-width: 360px;
 }
 
-/* Footer */
+/* Footer (generous bottom clearance above fixed bottom-left wayfinder capsule) */
 .footer {
   border-top: 1px solid var(--line-default);
   background: var(--bg-void);
-  padding: 34px 0;
+  padding: 32px 0 76px;
 }
 
 .footer-inner {
@@ -831,6 +831,18 @@
 }
 
 /* ================= Responsive Breakpoints ================= */
+@media (max-width: 1380px) {
+  html[data-lang="en"] .nav,
+  html[data-lang="fr"] .nav {
+    display: none;
+  }
+
+  html[data-lang="en"] .topbar-actions,
+  html[data-lang="fr"] .topbar-actions {
+    margin-inline-start: auto;
+  }
+}
+
 @media (max-width: 1120px) {
   .nav {
     display: none;
@@ -932,4 +944,48 @@
   .phase-stack {
     grid-template-columns: 1fr;
   }
+}
+
+/* ================= Below-the-fold Deferred Rendering (Non-sticky Heavy Acts Only) ================= */
+.act-deferred-render {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 920px;
+}
+
+#ledger.act-deferred-render {
+  contain-intrinsic-size: auto none auto 1120px;
+}
+
+/* ================= Graceful Bootstrap Error Banner ================= */
+.bootstrap-error-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: 6px;
+  background: rgba(8, 12, 14, 0.96);
+  border: 1px solid rgba(229, 141, 53, 0.55);
+  color: var(--ink);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(14px);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.bootstrap-error-banner button {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1px solid rgba(122, 216, 197, 0.55);
+  background: rgba(122, 216, 197, 0.12);
+  color: #7ad8c5;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 11px;
 }

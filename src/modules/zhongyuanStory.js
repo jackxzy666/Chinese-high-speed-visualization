@@ -10,7 +10,8 @@
  *                     (西成 −81.2%, 贵广 −81.0%, 兰新 1,776 km, 广西/贵州 100% 市市通), handing directly into #reachability.
  */
 
-import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261203a";
+import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261206b";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
 
 const ZHENGZHOU = [113.62, 34.75];
 
@@ -478,7 +479,7 @@ export function initZhongyuanStory(data, chinaGeo) {
   }
 
   function tick(now) {
-    if (!inView) {
+    if (!inView || isPageHidden()) {
       rafId = 0;
       return;
     }
@@ -510,7 +511,7 @@ export function initZhongyuanStory(data, chinaGeo) {
   const io = new IntersectionObserver(
     (entries) => {
       inView = entries[0].isIntersecting;
-      if (inView && !rafId) {
+      if (inView && !isPageHidden() && !rafId) {
         lastTs = performance.now();
         updateScroll();
         rafId = requestAnimationFrame(tick);
@@ -523,6 +524,18 @@ export function initZhongyuanStory(data, chinaGeo) {
     { threshold: 0.01 }
   );
   io.observe(section);
+
+  onPageVisibilityChange((hidden) => {
+    if (hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    } else if (inView && !rafId) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+  });
 
   resize();
   updateScroll();

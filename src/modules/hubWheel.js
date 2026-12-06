@@ -1,6 +1,8 @@
-import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261203a";
-import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261203a";
-import { sonifier } from "./sonification.js?v=20261203a";
+import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261206b";
+import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261206b";
+import { sonifier } from "./sonification.js?v=20261206b";
+import { escapeHtml } from "../utils/safeDom.js?v=20261206b";
+import { isPageHidden, observeRenderActivity } from "../utils/lifecycle.js?v=20261206b";
 
 const TAU = Math.PI * 2;
 const FOCUS_ANGLE = (-28 * Math.PI) / 180; // Top-right golden reading angle
@@ -205,7 +207,7 @@ export function createHubWheel(data, index, onSelect) {
               const dotColor = d.hours <= 2 ? "#E6F4F1" : "#7AD8C5";
               return (
                 `<li data-wheel-idx="${d.idx}">` +
-                `<span class="dest-city"><i class="dest-dot" style="background:${dotColor}"></i>${d.shortName}</span>` +
+                `<span class="dest-city"><i class="dest-dot" style="background:${dotColor}"></i>${escapeHtml(d.shortName)}</span>` +
                 `<span class="dest-time">${d.hours.toFixed(1)}h</span>` +
                 `</li>`
               );
@@ -703,6 +705,11 @@ export function createHubWheel(data, index, onSelect) {
       chordDone &&
       Math.abs(targetAngle - currentAngle) < 0.0006;
 
+    if (!renderActive || isPageHidden()) {
+      rafId = 0;
+      return;
+    }
+
     if (settled) {
       currentAngle = targetAngle;
       draw();
@@ -712,8 +719,21 @@ export function createHubWheel(data, index, onSelect) {
     }
   }
 
+  let renderActive = true;
+  observeRenderActivity(canvas, (active) => {
+    renderActive = active;
+    if (!active) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    } else if (autoSpin || (introStarted && introElapsed < INTRO_DUR) || chordElapsed < CHORD_DUR || Math.abs(targetAngle - currentAngle) >= 0.0006) {
+      ensureAnim();
+    }
+  });
+
   function ensureAnim() {
-    if (!rafId) {
+    if (!rafId && renderActive && !isPageHidden()) {
       lastTs = performance.now();
       rafId = requestAnimationFrame(tick);
     }

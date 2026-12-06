@@ -6,8 +6,8 @@ import {
   FONT_MONO,
   FONT_SANS,
   THEME,
-} from "../data/loader.js?v=20261203a";
-import { observeOnce } from "./scrollEngine.js?v=20261203a";
+} from "../data/loader.js?v=20261206b";
+import { observeOnce } from "./scrollEngine.js?v=20261206b";
 
 /**
  * Act 8: Engineering Cadence & Urban Diffusion Dynamics (100% live from hsr-data.json)

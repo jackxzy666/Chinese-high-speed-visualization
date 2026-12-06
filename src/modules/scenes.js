@@ -1,4 +1,5 @@
-import { HSR_CORRIDORS } from "../data/corridors.js?v=20261203a";
+import { HSR_CORRIDORS } from "../data/corridors.js?v=20261206b";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
 
 function extractChinaRings(chinaGeo) {
   const rings = [];
@@ -164,7 +165,10 @@ export function initManifestoScene(data, chinaGeo) {
   }
 
   function loop() {
-    if (!visible) return;
+    if (!visible || isPageHidden()) {
+      rafId = null;
+      return;
+    }
     draw(true);
     rafId = requestAnimationFrame(loop);
   }
@@ -172,7 +176,7 @@ export function initManifestoScene(data, chinaGeo) {
   const obs = new IntersectionObserver(
     (entries) => {
       visible = entries[0].isIntersecting;
-      if (visible && !reducedMotion && !rafId) rafId = requestAnimationFrame(loop);
+      if (visible && !reducedMotion && !isPageHidden() && !rafId) rafId = requestAnimationFrame(loop);
       else if (!visible && rafId) {
         cancelAnimationFrame(rafId);
         rafId = null;
@@ -181,6 +185,17 @@ export function initManifestoScene(data, chinaGeo) {
     { threshold: 0.05 }
   );
   obs.observe(canvas);
+
+  onPageVisibilityChange((hidden) => {
+    if (hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else if (visible && !reducedMotion && !rafId) {
+      rafId = requestAnimationFrame(loop);
+    }
+  });
 
   window.addEventListener("resize", resize);
   resize();

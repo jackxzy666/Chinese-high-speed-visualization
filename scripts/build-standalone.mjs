@@ -18,7 +18,7 @@ const css = [
 ].join("\n\n");
 
 html = html.replace(
-  /<link rel="stylesheet" href="\.\/src\/styles\/tokens\.css">\s*<link rel="stylesheet" href="\.\/src\/styles\/layout\.css">\s*<link rel="stylesheet" href="\.\/src\/styles\/components\.css">/,
+  /<link rel="stylesheet" href="\.\/src\/styles\/tokens\.css(?:\?v=[^"]+)?">\s*<link rel="stylesheet" href="\.\/src\/styles\/layout\.css(?:\?v=[^"]+)?">\s*<link rel="stylesheet" href="\.\/src\/styles\/components\.css(?:\?v=[^"]+)?">/,
   `<style>\n${css}\n</style>`
 );
 
@@ -27,6 +27,9 @@ const chinaJson = read("public/data/china.json");
 const hsrDataJson = read("public/data/hsr-data.json");
 
 const moduleFiles = [
+  "src/utils/safeDom.js",
+  "src/utils/lifecycle.js",
+  "src/utils/i18n.js",
   "src/data/loader.js",
   "src/algorithms/topology.js",
   "src/modules/motion.js",
@@ -65,7 +68,7 @@ ${bundledApp}
 `;
 
 html = html.replace(
-  /<script src="\.\/public\/vendor\/echarts\.min\.js"><\/script>\s*<script type="module" src="\.\/src\/main\.js"><\/script>/,
+  /<script src="\.\/public\/vendor\/echarts\.min\.js(?:\?v=[^"]+)?"(?:\s+defer)?><\/script>\s*<script type="module" src="\.\/src\/main\.js(?:\?v=[^"]+)?"><\/script>/,
   inlineScripts
 );
 

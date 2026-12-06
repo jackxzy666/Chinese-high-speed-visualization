@@ -1,4 +1,5 @@
-import { sonifier } from "./sonification.js?v=20261203a";
+import { sonifier } from "./sonification.js?v=20261206b";
+import { getLang, onLanguageChange, t } from "../utils/i18n.js?v=20261206b";
 
 const MOVEMENTS = [
   {
@@ -6,6 +7,7 @@ const MOVEMENTS = [
     code: "01 / 07",
     zh: "序章 · 行星轨纪与八纵八横",
     en: "Prologue · Planetary Rail Horizon & National Backbone",
+    fr: "Prologue · Terre Orbitale & Dorsale Nationale",
     durationMs: 9000,
     enter: (hooks) => {
       hooks.scrollToSection?.("hero", 0);
@@ -16,6 +18,7 @@ const MOVEMENTS = [
     code: "02 / 07",
     zh: "第一章 · 复兴号 CR400AF 三维工程解构",
     en: "Act I · CR400AF Kinetic Arrival & 7-Subsystem CAD Disassembly",
+    fr: "Acte I · Rame CR400AF & Vue Éclatée CAO 7 Sous-systèmes",
     durationMs: 15000,
     enter: (hooks) => {
       hooks.scrollToSection?.("train", 0.08);
@@ -30,6 +33,7 @@ const MOVEMENTS = [
     code: "03 / 07",
     zh: "第二章 · 十九年时空脉动（2008—2026）",
     en: "Act II · 19-Year Continuous Spatiotemporal Network Genesis",
+    fr: "Acte II · Genèse Spatio-Temporelle Continue (2008–2026)",
     durationMs: 19500,
     enter: (hooks) => {
       hooks.scrollToSection?.("evolution", 0.04);
@@ -44,6 +48,7 @@ const MOVEMENTS = [
     code: "04 / 07",
     zh: "第三章 · 居中而辐：郑州「中 / 米」字枢纽",
     en: "Act III · Time-Space Folding & Central Plains Eight-Ray Hub",
+    fr: "Acte III · Pliage Spatio-Temporel & Étoile de Zhengzhou",
     durationMs: 13500,
     enter: (hooks) => {
       hooks.scrollToSection?.("zhongyuan", 0.12);
@@ -58,6 +63,7 @@ const MOVEMENTS = [
     code: "05 / 07",
     zh: "第四章 · 早发午至：07:00 四小时中国生活圈",
     en: "Act IV · 07:00–11:00 Four-Hour Living Circle (Zhengzhou & Chengdu)",
+    fr: "Acte IV · Cercle de Vie de 4 Heures (07h00–11h00)",
     durationMs: 15000,
     enter: (hooks) => {
       hooks.scrollToSection?.("livingCircle", 0.15);
@@ -75,6 +81,7 @@ const MOVEMENTS = [
     code: "06 / 07",
     zh: "第五章 · 跨越胡焕庸线与中老—东盟陆桥",
     en: "Act V · Beyond the Hu Line, 12 Prefectures & China–ASEAN Overland Bridge",
+    fr: "Acte V · Au-delà de la Ligne Hu & Corridor Chine–ASEAN",
     durationMs: 14500,
     enter: (hooks) => {
       hooks.scrollToSection?.("frontiers", 0.14);
@@ -89,6 +96,7 @@ const MOVEMENTS = [
     code: "07 / 07",
     zh: "第六章 · 32 省会枢纽放射星轮",
     en: "Act VI · Interactive 32-Hub Radial Star-Wheel Astrolabe",
+    fr: "Acte VI · Astrolabe Radial Interactif des 32 Capitales",
     durationMs: 15500,
     enter: (hooks) => {
       hooks.scrollToSection?.("reachability", 0);
@@ -154,16 +162,30 @@ export function initExhibitionMode(hooks = {}) {
     midTimers = [];
   }
 
+  function renderMovementLabels(mv) {
+    if (!mv) return;
+    const lang = getLang();
+    if (codeEl) codeEl.textContent = mv.code;
+    if (zhEl) zhEl.textContent = lang === "fr" ? mv.fr : lang === "en" ? mv.en : mv.zh;
+    if (enEl) enEl.textContent = lang === "fr" ? mv.en : lang === "en" ? mv.fr : mv.en;
+  }
+
   function syncPauseUI() {
     if (pauseBtn) {
-      pauseBtn.textContent = paused ? "继续巡航" : "暂停巡航";
+      pauseBtn.textContent = paused ? t("exh.resume") : t("exh.pause");
+    }
+    if (exitBtn) {
+      exitBtn.textContent = t("exh.exit");
     }
     if (statusEl) {
-      statusEl.textContent = paused
-        ? "观众自主交互中 · 20 秒无操作自动恢复巡航"
-        : "EXHIBITION AUTO-CURATOR // 展厅自动巡航";
+      statusEl.textContent = paused ? t("exh.statusPaused") : t("exh.statusAuto");
     }
   }
+
+  onLanguageChange(() => {
+    syncPauseUI();
+    renderMovementLabels(MOVEMENTS[currentIdx]);
+  });
 
   function runMovement(idx) {
     clearTimers();
@@ -174,9 +196,7 @@ export function initExhibitionMode(hooks = {}) {
     currentIdx = ((idx % MOVEMENTS.length) + MOVEMENTS.length) % MOVEMENTS.length;
     const mv = MOVEMENTS[currentIdx];
 
-    if (codeEl) codeEl.textContent = mv.code;
-    if (zhEl) zhEl.textContent = mv.zh;
-    if (enEl) enEl.textContent = mv.en;
+    renderMovementLabels(mv);
     if (dotsHost) {
       dotsHost.querySelectorAll(".exh-dot").forEach((d, i) => {
         d.classList.toggle("active", i === currentIdx);
@@ -294,7 +314,7 @@ export function initExhibitionMode(hooks = {}) {
       clearTimers();
       syncPauseUI();
       if (statusEl) {
-        statusEl.textContent = "体感侦测到观众靠近 · 已移交隔空交互控制权";
+        statusEl.textContent = t("exh.statusVisitor");
       }
     } else if (!present && paused) {
       clearTimeout(idleTimer);

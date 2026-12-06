@@ -6,8 +6,9 @@ import {
   FONT_MONO,
   FONT_SANS,
   THEME,
-} from "../data/loader.js?v=20261203a";
-import { observeOnce } from "./scrollEngine.js?v=20261203a";
+} from "../data/loader.js?v=20261206b";
+import { observeOnce } from "./scrollEngine.js?v=20261206b";
+import { isPageHidden, observeRenderActivity } from "../utils/lifecycle.js?v=20261206b";
 
 /**
  * Act 7: Extreme Terrain Engineering Profiles & Low-Carbon Comparison Lab
@@ -533,7 +534,7 @@ export function initEngineeringLab() {
   });
 
   function tick(now) {
-    if (!inView) {
+    if (!inView || isPageHidden()) {
       rafId = 0;
       return;
     }
@@ -546,17 +547,20 @@ export function initEngineeringLab() {
     }
   }
 
-  const io = new IntersectionObserver(
-    (entries) => {
-      inView = entries[0].isIntersecting;
-      if (inView && !reducedMotion && !rafId) {
+  observeRenderActivity(
+    canvas,
+    (active) => {
+      inView = active;
+      if (active && !reducedMotion && !rafId) {
         lastTs = performance.now();
         rafId = requestAnimationFrame(tick);
+      } else if (!active && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
       }
     },
     { threshold: 0.05 }
   );
-  io.observe(canvas);
 
   updateCopy();
   resizeCanvas();

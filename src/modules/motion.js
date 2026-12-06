@@ -1,4 +1,4 @@
-import { fmtNum } from "../data/loader.js?v=20261203a";
+import { fmtNum } from "../data/loader.js?v=20261206b";
 
 const GLYPHS = "01/X#·—+:=<>";
 
@@ -322,7 +322,10 @@ export function initMotionSystem() {
         activeId = sec.dataset.sec;
       }
     }
-    currentActiveId = activeId;
+    if (activeId !== currentActiveId) {
+      currentActiveId = activeId;
+      window.dispatchEvent(new CustomEvent("crh:section-change", { detail: { sectionId: activeId } }));
+    }
     for (const link of navLinks) {
       link.classList.toggle("active", link.dataset.sec === activeId);
     }

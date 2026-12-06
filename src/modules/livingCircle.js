@@ -8,8 +8,9 @@
  * takeover (Auto-Play, Slider, 08:00–11:00 presets, and 6-Hub switching).
  */
 
-import { adaptiveDamp, clamp } from "./scrollEngine.js?v=20261203a";
-import { sonifier } from "./sonification.js?v=20261203a";
+import { adaptiveDamp, clamp } from "./scrollEngine.js?v=20261206b";
+import { sonifier } from "./sonification.js?v=20261206b";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
 
 const ORIGINS = [
   { city: "郑州市", station: "郑州东站", tag: "中原枢纽 #1" },
@@ -416,11 +417,22 @@ export function initLivingCircle(data, chinaGeo) {
   }
 
   function ensureLoop() {
-    if (!rafId && (inView || playing)) {
+    if (!rafId && !isPageHidden() && (inView || playing)) {
       lastTs = performance.now();
       rafId = requestAnimationFrame(tick);
     }
   }
+
+  onPageVisibilityChange((hidden) => {
+    if (hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    } else if (inView || playing) {
+      ensureLoop();
+    }
+  });
 
   function stopPlay() {
     playing = false;
@@ -435,6 +447,10 @@ export function initLivingCircle(data, chinaGeo) {
   }
 
   function tick(now) {
+    if (isPageHidden()) {
+      rafId = 0;
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
 

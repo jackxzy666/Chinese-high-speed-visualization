@@ -8,9 +8,9 @@ import {
   evaluateVerticalScrollRate,
   selectPrimaryPose,
   stepSmoothScrollVelocity,
-} from "./visionGestureMath.js?v=20261203a";
-import { sonifier } from "./sonification.js?v=20261203a";
-import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261203a";
+} from "./visionGestureMath.js?v=20261206b";
+import { sonifier } from "./sonification.js?v=20261206b";
+import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261206b";
 
 const FIST_HOLD_MS = 1300;
 const STARTUP_LOCK_GRACE_MS = 2200;

@@ -1,24 +1,26 @@
-import { loadDatasets } from "./data/loader.js?v=20261203a";
-import { initMotionSystem } from "./modules/motion.js?v=20261203a";
-import { initHero } from "./modules/hero.js?v=20261203a";
-import { initManifestoScene, initConstellationScene } from "./modules/scenes.js?v=20261203a";
-import { initTrainShowcase } from "./modules/trainShowcase.js?v=20261203a";
-import { initBridgeVisual } from "./modules/bridgeVisual.js?v=20261203a";
-import { initCommandMap } from "./modules/commandMap.js?v=20261203a";
-import { initZhongyuanStory } from "./modules/zhongyuanStory.js?v=20261203a";
-import { initLivingCircle } from "./modules/livingCircle.js?v=20261203a";
-import { initFrontiersStory } from "./modules/frontiersStory.js?v=20261203a";
-import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261203a";
-import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js?v=20261203a";
-import { initReachability } from "./modules/reachability.js?v=20261203a";
-import { initAnalytics } from "./modules/analytics.js?v=20261203a";
-import { initLedger } from "./modules/ledger.js?v=20261203a";
-import { initMethodologyDialog } from "./modules/methodology.js?v=20261203a";
-import { initRunningTrains } from "./modules/runningTrains.js?v=20261203a";
-import { sonifier } from "./modules/sonification.js?v=20261203a";
-import { initAiCurator } from "./modules/aiCurator.js?v=20261203a";
-import { initExhibitionMode } from "./modules/exhibitionMode.js?v=20261203a";
-import { initVisionControl } from "./modules/visionControl.js?v=20261203a";
+import { loadDatasets } from "./data/loader.js?v=20261206b";
+import { initMotionSystem } from "./modules/motion.js?v=20261206b";
+import { initHero } from "./modules/hero.js?v=20261206b";
+import { initManifestoScene, initConstellationScene } from "./modules/scenes.js?v=20261206b";
+import { initTrainShowcase } from "./modules/trainShowcase.js?v=20261206b";
+import { initBridgeVisual } from "./modules/bridgeVisual.js?v=20261206b";
+import { initCommandMap } from "./modules/commandMap.js?v=20261206b";
+import { initZhongyuanStory } from "./modules/zhongyuanStory.js?v=20261206b";
+import { initLivingCircle } from "./modules/livingCircle.js?v=20261206b";
+import { initFrontiersStory } from "./modules/frontiersStory.js?v=20261206b";
+import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261206b";
+import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js?v=20261206b";
+import { initReachability } from "./modules/reachability.js?v=20261206b";
+import { initAnalytics } from "./modules/analytics.js?v=20261206b";
+import { initLedger } from "./modules/ledger.js?v=20261206b";
+import { initMethodologyDialog } from "./modules/methodology.js?v=20261206b";
+import { initRunningTrains } from "./modules/runningTrains.js?v=20261206b";
+import { sonifier } from "./modules/sonification.js?v=20261206b";
+import { initAiCurator } from "./modules/aiCurator.js?v=20261206b";
+import { initExhibitionMode } from "./modules/exhibitionMode.js?v=20261206b";
+import { initVisionControl } from "./modules/visionControl.js?v=20261206b";
+import { createLazySection } from "./utils/lifecycle.js?v=20261206b";
+import { initI18n } from "./utils/i18n.js?v=20261206b";
 
 function initSoundToggleButton() {
   const btn = document.getElementById("btnSoundToggle");
@@ -33,7 +35,28 @@ function initSoundToggleButton() {
   });
 }
 
-function scrollToSectionFraction(sectionId, frac = 0) {
+function showBootstrapError(err) {
+  const existing = document.getElementById("crhBootstrapError");
+  if (existing) existing.remove();
+  const banner = document.createElement("div");
+  banner.id = "crhBootstrapError";
+  banner.className = "bootstrap-error-banner";
+  banner.setAttribute("role", "alert");
+
+  const msg = document.createElement("span");
+  msg.textContent = `数据或渲染引擎初始化受阻：${err?.message || "请检查本地服务与网络连接"}`;
+
+  const retryBtn = document.createElement("button");
+  retryBtn.type = "button";
+  retryBtn.textContent = "重新载入";
+  retryBtn.addEventListener("click", () => window.location.reload());
+
+  banner.append(msg, retryBtn);
+  document.body.appendChild(banner);
+}
+
+function scrollToSectionFraction(sectionId, frac = 0, ensureById = null) {
+  if (typeof ensureById === "function") ensureById(sectionId);
   const sec = document.getElementById(sectionId);
   if (!sec) return;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -48,52 +71,93 @@ function scrollToSectionFraction(sectionId, frac = 0) {
 }
 
 async function bootstrap() {
+  initI18n();
   initMotionSystem();
   initMethodologyDialog();
   initSoundToggleButton();
 
-  // Act 3 real SolidWorks CR400AF 3D arrival & disassembly stage (starts loading GLB in parallel)
-  const trainCtrl = initTrainShowcase();
-
   const { china, data } = await loadDatasets();
 
-  // Bespoke canvas hero & editorial backdrops (with MNR China GeoJSON + verified corridors)
+  // Above-the-fold Hero & immediate Act 1 backdrop mount synchronously for instant LCP
   const heroCtrl = initHero(data, china);
   initManifestoScene(data, china);
-  initConstellationScene(data, china);
 
-  // Native live-delay & scheduled running trains radar modal
+  // Act 2 CR400AF 3D stage initializes shell immediately while deferring 6.7MB GLB + WebGL rAF until near/idle
+  const trainCtrl = initTrainShowcase();
+  const bridgeCtrl = initBridgeVisual();
+
+  // Native live-delay & scheduled running trains radar modal (already lazy-loads 3.4MB GTFS on open)
   const openRunningMap = initRunningTrains(china, data.C);
 
-  // Interactive WebGL, Scrollytelling Canvases, ECharts & Table controllers
-  const bridgeCtrl = initBridgeVisual();
-  const commandCtrl = initCommandMap(data);
-  const zhongyuanCtrl = initZhongyuanStory(data, china);
-  const livingCtrl = initLivingCircle(data, china);
-  const frontiersCtrl = initFrontiersStory(data, china);
-  const engCtrl = initEngineeringLab();
-  const cadenceCtrl = initCadenceDiffusion(data);
-  const reachCtrl = initReachability(data);
-  const analyticsCtrl = initAnalytics(data);
-  const ledgerCtrl = initLedger(data);
+  // Below-the-fold heavy sections mount lazily when scrolling near OR synchronously on demand
+  const commandHandle = createLazySection("evolution", () => initCommandMap(data), { rootMargin: "1100px 0px" });
+  const zhongyuanHandle = createLazySection("zhongyuan", () => initZhongyuanStory(data, china), { rootMargin: "950px 0px" });
+  const livingHandle = createLazySection("livingCircle", () => initLivingCircle(data, china), { rootMargin: "950px 0px" });
+  const frontiersHandle = createLazySection("frontiers", () => initFrontiersStory(data, china), { rootMargin: "950px 0px" });
+  const engHandle = createLazySection("engineering", () => initEngineeringLab(), { rootMargin: "900px 0px" });
+  const cadenceHandle = createLazySection("cadence", () => initCadenceDiffusion(data), { rootMargin: "900px 0px" });
+  const reachHandle = createLazySection("reachability", () => initReachability(data), { rootMargin: "950px 0px" });
+  const constellationHandle = createLazySection("constellation", () => {
+    initConstellationScene(data, china);
+    return null;
+  }, { rootMargin: "900px 0px" });
+  const analyticsHandle = createLazySection("analytics", () => initAnalytics(data), { rootMargin: "900px 0px" });
+  const ledgerHandle = createLazySection("ledger", () => initLedger(data), { rootMargin: "900px 0px" });
+
+  const lazyMap = new Map([
+    ["evolution", commandHandle],
+    ["zhongyuan", zhongyuanHandle],
+    ["livingCircle", livingHandle],
+    ["frontiers", frontiersHandle],
+    ["engineering", engHandle],
+    ["cadence", cadenceHandle],
+    ["reachability", reachHandle],
+    ["constellation", constellationHandle],
+    ["analytics", analyticsHandle],
+    ["ledger", ledgerHandle],
+  ]);
+
+  function ensureSectionById(sectionId) {
+    if (sectionId === "train") {
+      trainCtrl?.ensureModel?.();
+      return trainCtrl;
+    }
+    const handle = lazyMap.get(sectionId);
+    return handle ? handle.ensure() : null;
+  }
+
+  // Ensure target act mounts before any anchor-link click jump (nav, chapter rail, popover, hero CTA)
+  document.addEventListener("click", (e) => {
+    const link = e.target?.closest?.('a[href^="#"]');
+    if (!link) return;
+    const targetId = link.getAttribute("href")?.slice(1);
+    if (targetId) ensureSectionById(targetId);
+  });
+
+  if (window.location.hash.length > 1) {
+    ensureSectionById(window.location.hash.slice(1));
+  }
 
   const curatorialHooks = {
-    scrollToSection: (id, frac = 0) => scrollToSectionFraction(id, frac),
+    scrollToSection: (id, frac = 0) => scrollToSectionFraction(id, frac, ensureSectionById),
     jumpEvolutionYear: (yFloat) => {
-      scrollToSectionFraction("evolution", 0.04);
-      setTimeout(() => commandCtrl?.jumpToYear?.(yFloat), 380);
+      const ctrl = commandHandle.ensure();
+      scrollToSectionFraction("evolution", 0.04, ensureSectionById);
+      setTimeout(() => ctrl?.jumpToYear?.(yFloat), 380);
     },
-    scrubEvolutionYear: (yFloat) => commandCtrl?.jumpToYear?.(yFloat),
-    startEvolutionTimelapse: () => commandCtrl?.startTimelapse?.(),
-    stopEvolutionTimelapse: () => commandCtrl?.stopTimelapse?.(),
+    scrubEvolutionYear: (yFloat) => commandHandle.ensure()?.jumpToYear?.(yFloat),
+    startEvolutionTimelapse: () => commandHandle.ensure()?.startTimelapse?.(),
+    stopEvolutionTimelapse: () => commandHandle.get()?.stopTimelapse?.(),
     focusLivingOrigin: (cityName, hour = 4.0, autoplay = false) => {
-      scrollToSectionFraction("livingCircle", 0.15);
-      setTimeout(() => livingCtrl?.focusOriginAndHour?.(cityName, hour, autoplay), 360);
+      const ctrl = livingHandle.ensure();
+      scrollToSectionFraction("livingCircle", 0.15, ensureSectionById);
+      setTimeout(() => ctrl?.focusOriginAndHour?.(cityName, hour, autoplay), 360);
     },
-    focusFrontiersBeat: (beatIdx) => frontiersCtrl?.jumpToBeat?.(beatIdx),
+    focusFrontiersBeat: (beatIdx) => frontiersHandle.ensure()?.jumpToBeat?.(beatIdx),
     focusReachHub: (cityName, viewKey = "wheel", replayIntro = false, autoSpin = false) => {
-      scrollToSectionFraction("reachability", 0);
-      setTimeout(() => reachCtrl?.focusHubAndView?.(cityName, viewKey, replayIntro, autoSpin), 360);
+      const ctrl = reachHandle.ensure();
+      scrollToSectionFraction("reachability", 0, ensureSectionById);
+      setTimeout(() => ctrl?.focusHubAndView?.(cityName, viewKey, replayIntro, autoSpin), 360);
     },
     openRunningMap: () => openRunningMap?.("live"),
     startExhibition: () => exhibitionCtrl?.start?.(),
@@ -106,15 +170,19 @@ async function bootstrap() {
     setTrainVisionExplode: (v) => trainCtrl?.setVisionExplode?.(v),
     setTrainVisionYaw: (rad) => trainCtrl?.setVisionYaw?.(rad),
     toggleTrainWireframe: () => trainCtrl?.toggleRenderMode?.(),
-    toggleTrainExplode: () => document.getElementById("btnTrainExplode")?.click(),
+    toggleTrainExplode: () => {
+      trainCtrl?.ensureModel?.();
+      document.getElementById("btnTrainExplode")?.click();
+    },
     stepEvolutionBy: (deltaYears) => {
+      const ctrl = commandHandle.ensure();
       const s = document.getElementById("yearSlider");
       const cur = s ? Number(s.value || 2008) : 2008;
       const next = Math.min(2026.95, Math.max(2008, cur + deltaYears));
-      commandCtrl?.jumpToYear?.(next);
+      ctrl?.jumpToYear?.(next);
     },
-    setLivingVisionHour: (h) => livingCtrl?.setVisionHour?.(h),
-    rotateWheelBy: (dRad) => reachCtrl?.rotateWheelBy?.(dRad),
+    setLivingVisionHour: (h) => livingHandle.ensure()?.setVisionHour?.(h),
+    rotateWheelBy: (dRad) => reachHandle.ensure()?.rotateWheelBy?.(dRad),
     onVisitorPresence: (present) => exhibitionCtrl?.notifyVisitorPresence?.(present),
   };
 
@@ -122,25 +190,17 @@ async function bootstrap() {
   initAiCurator(data, curatorialHooks);
   initVisionControl(curatorialHooks);
 
-  const controllers = [
+  const resizableControllers = [
     trainCtrl,
     bridgeCtrl,
-    commandCtrl,
-    zhongyuanCtrl,
-    livingCtrl,
-    frontiersCtrl,
-    engCtrl,
-    cadenceCtrl,
-    reachCtrl,
-    analyticsCtrl,
-    ledgerCtrl,
+    ...lazyMap.values(),
   ].filter(Boolean);
 
   let resizeTimer = null;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      for (const ctrl of controllers) {
+      for (const ctrl of resizableControllers) {
         if (typeof ctrl.resize === "function") ctrl.resize();
       }
     }, 100);
@@ -149,4 +209,5 @@ async function bootstrap() {
 
 bootstrap().catch((err) => {
   console.error("[CRH Atlas] Bootstrap failed:", err);
+  showBootstrapError(err);
 });
