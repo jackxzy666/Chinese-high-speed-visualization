@@ -2,13 +2,13 @@
 
 ```yaml
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
-status: IDLE
-owner: muamu925c
-started_at: 2026-12-02T01:13:00+08:00
-updated_at: 2026-12-03T00:40:00+08:00
-finished_at: 2026-12-03T00:40:00+08:00
-locked_paths: []
-current_task: ""
+status: WORKING
+owner: claude-round3-route-b
+started_at: 2026-12-08T21:30:00+08:00
+updated_at: 2026-12-08T21:30:00+08:00
+finished_at: ""
+locked_paths: ["index.html", "src/", "submission/"]
+current_task: "Round 3 Route B: Mobile QR experience, 284-city map route highlight + audio, full ZH/EN/FR i18n, CR400AF airflow + dual-hub astrolabe + ASEAN cruise, vision resilience"
 ```
 
 ---
