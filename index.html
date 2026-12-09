@@ -2,18 +2,27 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#020304">
   <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="description" content="《脉动·轨纪》中国高速铁路时空演化实时生成交互系统：CR400AF 真实三维工程拆解、19 年全国路网时空演进、32 省会四小时星盘、9,315 班次动车实时雷达与零上传端侧隔空体感。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="脉动·轨纪 // 中国高速铁路时空演化实时生成交互系统">
+  <meta property="og:description" content="CR400AF 三维工程拆解 × 19 年时空演进 × 284 城最短路径 × 9,315 班次实时运行图 × 中英法三语交互展陈。">
+  <meta property="og:image" content="https://rail.nichuan.shop/public/images/og-cover.jpg">
+  <meta property="og:url" content="https://rail.nichuan.shop/">
+  <link rel="icon" href="./public/images/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./public/images/og-cover.jpg">
   <title>脉动·轨纪 // 中国高速铁路时空演化实时生成交互系统</title>
   <link rel="preload" href="./public/fonts/Orbitron-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./public/fonts/JetBrainsMono-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="./public/data/china.json?v=20261206b" as="fetch" crossorigin>
-  <link rel="preload" href="./public/data/hsr-data.json?v=20261206b" as="fetch" crossorigin>
-  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261206b">
-  <link rel="stylesheet" href="./src/styles/layout.css?v=20261206b">
-  <link rel="stylesheet" href="./src/styles/components.css?v=20261206b">
-  <link rel="stylesheet" href="./src/styles/running.css?v=20261206b">
+  <link rel="preload" href="./public/data/china.json?v=20261209d" as="fetch" crossorigin>
+  <link rel="preload" href="./public/data/hsr-data.json?v=20261209d" as="fetch" crossorigin>
+  <link rel="stylesheet" href="./src/styles/tokens.css?v=20261209d">
+  <link rel="stylesheet" href="./src/styles/layout.css?v=20261209d">
+  <link rel="stylesheet" href="./src/styles/components.css?v=20261209d">
+  <link rel="stylesheet" href="./src/styles/running.css?v=20261209d">
   <script type="importmap">
     {
       "imports": {
@@ -39,8 +48,9 @@
     <a href="#engineering" data-sec="engineering" aria-label="极限地貌与低碳"><span class="cr-dot"></span><span class="cr-lbl mono">07</span></a>
     <a href="#cadence" data-sec="cadence" aria-label="工程节律与扩散"><span class="cr-dot"></span><span class="cr-lbl mono">08</span></a>
     <a href="#reachability" data-sec="reachability" aria-label="省会可达性"><span class="cr-dot"></span><span class="cr-lbl mono">09</span></a>
-    <a href="#analytics" data-sec="analytics" aria-label="运能结构"><span class="cr-dot"></span><span class="cr-lbl mono">10</span></a>
-    <a href="#ledger" data-sec="ledger" aria-label="区段台账"><span class="cr-dot"></span><span class="cr-lbl mono">11</span></a>
+    <a href="#constellation" data-sec="constellation" aria-label="多维拓扑星群"><span class="cr-dot"></span><span class="cr-lbl mono">10</span></a>
+    <a href="#analytics" data-sec="analytics" aria-label="运能结构"><span class="cr-dot"></span><span class="cr-lbl mono">11</span></a>
+    <a href="#ledger" data-sec="ledger" aria-label="区段台账"><span class="cr-dot"></span><span class="cr-lbl mono">12</span></a>
   </aside>
 
   <!-- ================= Minimal Floating Telemetry Topbar ================= -->
@@ -106,8 +116,14 @@
       <a href="#engineering" data-sec="engineering"><span class="mono">07</span><span data-i18n="pop.engineering">极限工程与低碳</span></a>
       <a href="#cadence" data-sec="cadence"><span class="mono">08</span><span data-i18n="pop.cadence">工程节律与扩散</span></a>
       <a href="#reachability" data-sec="reachability"><span class="mono">09</span><span data-i18n="pop.reachability">32 枢纽放射星轮</span></a>
-      <a href="#analytics" data-sec="analytics"><span class="mono">10</span><span data-i18n="pop.analytics">宏观运能结构</span></a>
-      <a href="#ledger" data-sec="ledger"><span class="mono">11</span><span data-i18n="pop.ledger">357 区段台账</span></a>
+      <a href="#constellation" data-sec="constellation"><span class="mono">10</span><span data-i18n="pop.constellation">多维拓扑星群</span></a>
+      <a href="#analytics" data-sec="analytics"><span class="mono">11</span><span data-i18n="pop.analytics">宏观运能结构</span></a>
+      <a href="#ledger" data-sec="ledger"><span class="mono">12</span><span data-i18n="pop.ledger">357 区段台账</span></a>
+      <div class="cmp-tools" role="group" aria-label="展陈工具">
+        <button type="button" class="cmp-tool" data-open-running="live"><span class="live-dot" aria-hidden="true"></span><span data-i18n="btn.liveMap">实时运行图</span></button>
+        <button type="button" class="cmp-tool" data-proxy-click="btnSoundToggle"><span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span><span data-i18n="btn.sound">声景</span></button>
+        <button type="button" class="cmp-tool" command="show-modal" commandfor="methodologyDialog" data-i18n="btn.methodology">数据口径</button>
+      </div>
     </nav>
   </header>
 
@@ -157,7 +173,8 @@
         </div>
 
         <div class="hero-scroll-cue mono" id="heroScrollCue" aria-hidden="true">
-          <span data-i18n="hero.scrollCue">向下滑动探索 · 或点顶栏「体感」隔空挥手</span>
+          <span class="hero-cue-desk" data-i18n="hero.scrollCue">向下滑动探索 · 或点顶栏「体感」隔空挥手</span>
+          <span class="hero-cue-mob" data-i18n="mob.heroCue">向下滑屏 · 开启 13 章轨纪</span>
           <i class="scroll-chevron"></i>
         </div>
       </div>
@@ -199,9 +216,9 @@
 
         <div class="manifesto-thesis rv" style="--d:1">
           <h2>
-            <span class="thesis-line line-mask"><span style="--ld:0">十七年营业里程增长七十倍，</span></span>
-            <span class="thesis-line indent line-mask"><span style="--ld:1">连接二百八十四座地级以上城市，</span></span>
-            <span class="thesis-line indent line-mask"><span style="--ld:2">构筑覆盖全国的四小时高铁路网。</span></span>
+            <span class="thesis-line line-mask"><span style="--ld:0" data-i18n="man.line1">十七年营业里程增长七十倍，</span></span>
+            <span class="thesis-line indent line-mask"><span style="--ld:1" data-i18n="man.line2">连接二百八十四座地级以上城市，</span></span>
+            <span class="thesis-line indent line-mask"><span style="--ld:2" data-i18n="man.line3">构筑覆盖全国的四小时高铁路网。</span></span>
           </h2>
         </div>
 
@@ -217,19 +234,19 @@
 
           <div class="stepped-grid">
             <article class="metric-cell spotlight rv" style="--d:0">
-              <div class="metric-top"><span class="mono">01 /</span> 营业里程</div>
+              <div class="metric-top"><span class="mono">01 /</span> <span data-i18n="man.kpiMileage">营业里程</span> <span class="mono metric-src">2024</span></div>
               <div class="metric-val"><span class="num" id="kpiMileage" data-count="4.8" data-dec="1">4.8</span><small>万 km</small></div>
             </article>
             <article class="metric-cell spotlight rv" style="--d:1">
-              <div class="metric-top"><span class="mono">02 /</span> 通达城市</div>
+              <div class="metric-top"><span class="mono">02 /</span> <span data-i18n="man.kpiCities">通达城市</span></div>
               <div class="metric-val"><span class="num" id="kpiCities" data-count="284" data-dec="0">284</span><small>座</small></div>
             </article>
             <article class="metric-cell spotlight rv" style="--d:2">
-              <div class="metric-top"><span class="mono">03 /</span> 线路区段</div>
+              <div class="metric-top"><span class="mono">03 /</span> <span data-i18n="man.kpiSections">线路区段</span></div>
               <div class="metric-val"><span class="num" id="kpiSections" data-count="357" data-dec="0">357</span><small>条</small></div>
             </article>
             <article class="metric-cell metric-stepped spotlight rv" style="--d:3">
-              <div class="metric-top"><span class="mono">04 /</span> 平均时空压缩</div>
+              <div class="metric-top"><span class="mono">04 /</span> <span data-i18n="man.kpiCompress">平均时空压缩</span></div>
               <div class="metric-val shimmer-amber"><span class="num" id="kpiCompress" data-count="59" data-dec="0" data-prefix="−">−59</span><small>%</small></div>
             </article>
           </div>
@@ -274,7 +291,10 @@
         <div class="train-atmosphere" aria-hidden="true"></div>
         <canvas id="trainCanvas" class="train-canvas" aria-label="CR400AF 8 节编组动车组三维交互模型"></canvas>
         <svg id="trainCalloutsSvg" class="train-callouts-svg" aria-hidden="true"></svg>
-        <div class="train-loading mono" id="trainLoading">LOADING CR400AF CAD TELEMETRY…</div>
+        <div class="train-loading mono" id="trainLoading">
+          <span class="train-loading-txt" id="trainLoadingText">LOADING CR400AF CAD TELEMETRY…</span>
+          <span class="train-loading-bar" aria-hidden="true"><i id="trainLoadingFill"></i></span>
+        </div>
 
         <!-- Top-Left Title & Phase Steps -->
         <div class="hud-island train-hud-tl">
@@ -292,10 +312,10 @@
             </figcaption>
           </figure>
           <div class="train-step-rail rv" style="--d:2" role="tablist" aria-label="叙事阶段">
-            <button type="button" class="train-step active" data-train-step="arrive"><span class="mono">01</span>进站</button>
-            <button type="button" class="train-step" data-train-step="reveal"><span class="mono">02</span>透视</button>
-            <button type="button" class="train-step" data-train-step="explode"><span class="mono">03</span>拆解</button>
-            <button type="button" class="train-step" data-train-step="inspect"><span class="mono">04</span>测控</button>
+            <button type="button" class="train-step active" data-train-step="arrive"><span class="mono">01</span><span data-i18n="train.step1">进站</span></button>
+            <button type="button" class="train-step" data-train-step="reveal"><span class="mono">02</span><span data-i18n="train.step2">透视</span></button>
+            <button type="button" class="train-step" data-train-step="explode"><span class="mono">03</span><span data-i18n="train.step3">拆解</span></button>
+            <button type="button" class="train-step" data-train-step="inspect"><span class="mono">04</span><span data-i18n="train.step4">测控</span></button>
           </div>
           <div class="train-phase-note mono rv" style="--d:2" id="trainPhaseNote">350 KM/H 达速进站 · 流线车头气动减阻 −12%</div>
         </div>
@@ -303,20 +323,20 @@
         <!-- Top-Right Live Telemetry, Stealth/Wireframe Switch & Assemble/Explode Toggle -->
         <div class="hud-island train-hud-tr">
           <div class="train-metric">
-            <span class="k">运行速度</span>
+            <span class="k" data-i18n="train.speed">运行速度</span>
             <span class="v num amber"><span id="trainSpeedVal">350</span><small>km/h</small></span>
           </div>
           <span class="hud-sep" aria-hidden="true"></span>
           <div class="train-metric">
-            <span class="k">拆解展开</span>
+            <span class="k" data-i18n="train.explode">拆解展开</span>
             <span class="v num mint" id="trainExplodeVal">0%</span>
           </div>
           <span class="hud-sep" aria-hidden="true"></span>
           <div class="pill-group train-mode-switch" role="group" aria-label="模型渲染风格">
-            <button type="button" class="pill active" data-train-mode="tech">钛金实体</button>
-            <button type="button" class="pill" data-train-mode="wireframe">蓝图线框</button>
+            <button type="button" class="pill active" data-train-mode="tech" data-i18n="train.modeTech">钛金实体</button>
+            <button type="button" class="pill" data-train-mode="wireframe" data-i18n="train.modeWire">蓝图线框</button>
           </div>
-          <button type="button" class="pill train-toggle-btn" id="btnTrainExplode">拆解部件</button>
+          <button type="button" class="pill train-toggle-btn" id="btnTrainExplode" data-i18n="train.toggleExplode">拆解部件</button>
         </div>
 
         <!-- Hover / Locked Component Telemetry Card -->
@@ -326,17 +346,19 @@
           <dl class="tt-specs" id="ttPartSpecs"></dl>
         </aside>
 
+        <div class="mob-zone-hint mob-train-hint mono" id="mobTrainHint" data-i18n="mob.zoneTrain" aria-hidden="true">↕ 竖滑推进拆解 · ↔ 横拖旋转车体</div>
+
         <!-- Bottom Subsystem Selector Capsule + Sticky Scroll Track -->
-        <div class="hud-island train-hud-bottom">
-          <div class="train-parts-bar" role="group" aria-label="核心子系统定位">
-            <button type="button" class="pill active" data-train-part="overview">整车总览</button>
-            <button type="button" class="pill" data-train-part="body">流线车体</button>
-            <button type="button" class="pill" data-train-part="roof">车顶导流</button>
-            <button type="button" class="pill" data-train-part="panto">高压受电弓</button>
-            <button type="button" class="pill" data-train-part="seats_biz">商务座舱</button>
-            <button type="button" class="pill" data-train-part="seats_2nd">客室座椅</button>
-            <button type="button" class="pill" data-train-part="bogie">高速转向架</button>
-            <button type="button" class="pill" data-train-part="wheels">轮对制动</button>
+        <div class="hud-island train-hud-bottom" data-wf-avoid>
+          <div class="train-parts-bar" role="group" aria-label="核心子系统定位" data-hscroll-hint>
+            <button type="button" class="pill active" data-train-part="overview" data-i18n="train.partOverview">整车总览</button>
+            <button type="button" class="pill" data-train-part="body" data-i18n="train.partBody">流线车体</button>
+            <button type="button" class="pill" data-train-part="roof" data-i18n="train.partRoof">车顶导流</button>
+            <button type="button" class="pill" data-train-part="panto" data-i18n="train.partPanto">高压受电弓</button>
+            <button type="button" class="pill" data-train-part="seats_biz" data-i18n="train.partBiz">商务座舱</button>
+            <button type="button" class="pill" data-train-part="seats_2nd" data-i18n="train.part2nd">客室座椅</button>
+            <button type="button" class="pill" data-train-part="bogie" data-i18n="train.partBogie">高速转向架</button>
+            <button type="button" class="pill" data-train-part="wheels" data-i18n="train.partWheels">轮对制动</button>
           </div>
           <div class="train-progress-track" aria-hidden="true">
             <i id="trainProgressFill"></i>
@@ -371,7 +393,7 @@
             <span class="num br-v mint">4,806 <small>标准组</small></span>
           </div>
           <div class="bridge-ratio">
-            <span class="mono br-k">03 / 全国高铁营业总程</span>
+            <span class="mono br-k">03 / 全国高铁营业总程 · 2024</span>
             <span class="num br-v shimmer-amber">48,000 <small>km</small></span>
           </div>
         </div>
@@ -398,17 +420,17 @@
             <span class="hud-phase-tag" id="hudMilestoneTag">起步阶段</span>
           </div>
           <div class="hud-delta-strip">
-            <div><span class="k">新通区段</span><span class="v num amber" id="hudNewCount">—</span></div>
-            <div><span class="k">新增里程</span><span class="v num" id="hudNewKm">—</span></div>
-            <div><span class="k">累计里程</span><span class="v num" id="hudTotalKm">—</span></div>
-            <div><span class="k">通达城市</span><span class="v num" id="hudCityCount">—</span></div>
+            <div><span class="k" data-i18n="evo.newSegs">新通区段</span><span class="v num amber" id="hudNewCount">—</span></div>
+            <div><span class="k" data-i18n="evo.newKm">新增里程</span><span class="v num" id="hudNewKm">—</span></div>
+            <div><span class="k" data-i18n="evo.totalKm" title="357 条区段台账累加，含共线段，与全国营业里程口径不同">台账累计</span><span class="v num" id="hudTotalKm">—</span></div>
+            <div><span class="k" data-i18n="evo.cities">通达城市</span><span class="v num" id="hudCityCount">—</span></div>
           </div>
         </div>
 
         <!-- Top-Center Floating Filter Capsule -->
         <div class="hud-island hud-tc">
           <div class="pill-group" id="speedFilter" role="group" aria-label="设计时速筛选">
-            <button type="button" class="pill active" data-speed="all">全部时速</button>
+            <button type="button" class="pill active" data-speed="all" data-i18n="evo.allSpeed">全部时速</button>
             <button type="button" class="pill" data-speed="350">≥350</button>
             <button type="button" class="pill" data-speed="300">300</button>
             <button type="button" class="pill" data-speed="250">250</button>
@@ -416,16 +438,16 @@
           </div>
           <span class="hud-sep" aria-hidden="true"></span>
           <div class="pill-group" id="typeFilter" role="group" aria-label="线路类型筛选">
-            <button type="button" class="pill active" data-type="all">全类型</button>
-            <button type="button" class="pill" data-type="干线">干线</button>
-            <button type="button" class="pill" data-type="区域连接">区域</button>
-            <button type="button" class="pill" data-type="城际">城际</button>
+            <button type="button" class="pill active" data-type="all" data-i18n="evo.allType">全类型</button>
+            <button type="button" class="pill" data-type="干线" data-i18n="evo.typeMain">干线</button>
+            <button type="button" class="pill" data-type="区域连接" data-i18n="evo.typeReg">区域</button>
+            <button type="button" class="pill" data-type="城际" data-i18n="evo.typeInter">城际</button>
           </div>
-          <button type="button" class="btn-reset-view" id="btnResetMap" hidden>重置视角</button>
+          <button type="button" class="btn-reset-view" id="btnResetMap" hidden data-i18n="evo.resetView">重置视角</button>
           <span class="hud-sep" aria-hidden="true"></span>
           <button type="button" class="btn-live-entry" data-open-running="live">
             <span class="live-dot" aria-hidden="true"></span>
-            <span>实时运行图</span>
+            <span data-i18n="btn.liveMap">实时运行图</span>
           </button>
         </div>
 
@@ -445,7 +467,7 @@
               <div class="gauge-center">
                 <span class="num g-val" id="topoGiant">—</span>
               </div>
-              <span class="g-label">最大连通子图</span>
+              <span class="g-label" data-i18n="evo.giantComp">最大连通子图</span>
             </div>
 
             <div class="gauge-item">
@@ -456,13 +478,13 @@
               <div class="gauge-center">
                 <span class="num g-val" id="topoHighSpeed">—</span>
               </div>
-              <span class="g-label">≥350 骨干占比</span>
+              <span class="g-label" data-i18n="evo.highSpeedShare">≥350 骨干占比</span>
             </div>
           </div>
 
           <div class="topo-stats-row">
-            <div><span class="k">网络平均度</span><span class="v num" id="topoAvgDeg">—</span></div>
-            <div><span class="k">连通分量</span><span class="v num" id="topoComponents">—</span></div>
+            <div><span class="k" data-i18n="evo.avgDeg">网络平均度</span><span class="v num" id="topoAvgDeg">—</span></div>
+            <div><span class="k" data-i18n="evo.components">连通分量</span><span class="v num" id="topoComponents">—</span></div>
           </div>
 
           <div class="island-divider"></div>
@@ -504,13 +526,15 @@
         </div>
 
         <div class="map-zoom-ctrl hud-map-zoom" role="group" aria-label="演化地图缩放">
+          <button type="button" id="btnEvoMapPan" class="evo-pan-toggle" aria-label="解锁或锁定地图拖拽" aria-pressed="false" title="点击解锁自由拖动地图">🖐</button>
           <button type="button" id="btnEvoZoomIn" aria-label="放大地图">+</button>
           <button type="button" id="btnEvoZoomOut" aria-label="缩小地图">−</button>
           <button type="button" id="btnEvoZoomReset" aria-label="重置地图视角">↺</button>
         </div>
 
         <!-- Bottom Floating Orbital Timeline Dock -->
-        <div class="hud-island hud-bottom">
+        <div class="hud-island hud-bottom" data-wf-avoid>
+          <div class="mob-zone-hint mob-evo-hint mono" id="mobEvoHint" data-i18n="mob.zoneEvoScroll" aria-hidden="true">↕ 滑地图推进 2008—2026 · 点 🖐 自由拖图</div>
           <div class="timeline-row">
             <button type="button" class="play-btn" id="btnPlay" aria-label="播放演化动画">
               <span id="playIcon">▶</span>
@@ -528,7 +552,7 @@
               </div>
             </div>
           </div>
-          <div class="new-chips" id="yearChips" aria-label="当年新通区段"></div>
+          <div class="new-chips" id="yearChips" aria-label="当年新通区段" data-hscroll-hint></div>
         </div>
       </div>
     </section>
@@ -538,15 +562,16 @@
       <div class="zy-sticky">
         <canvas id="zhongyuanCanvas" class="zy-canvas" aria-label="中原郑州米字型高铁放射走廊与全国时空压缩态势"></canvas>
         <div class="zy-vignette" aria-hidden="true"></div>
+        <div class="mob-zone-hint mob-map-zone-pill mono" data-i18n="mob.zoneMapNext" aria-hidden="true">↕ 滑地图区 · 推进章节</div>
 
         <div class="zy-overlay">
-          <div class="hud-island zy-story-shell">
+          <div class="hud-island zy-story-shell" data-wf-avoid data-vscroll-hint>
             <div class="zy-shell-top">
               <span class="mono zy-kicker" data-scramble="04 // TIME-SPACE FOLDING & CENTRAL HUB">04 // TIME-SPACE FOLDING &amp; CENTRAL HUB</span>
               <div class="zy-step-rail" role="tablist" aria-label="时空叙事阶段">
-                <button type="button" class="zy-step active" data-zy-beat="0"><span class="mono">01</span>时空压缩</button>
-                <button type="button" class="zy-step" data-zy-beat="1"><span class="mono">02</span>中原枢纽</button>
-                <button type="button" class="zy-step" data-zy-beat="2"><span class="mono">03</span>区域均衡</button>
+                <button type="button" class="zy-step active" data-zy-beat="0"><span class="mono">01</span><span data-i18n="zy.step1">时空压缩</span></button>
+                <button type="button" class="zy-step" data-zy-beat="1"><span class="mono">02</span><span data-i18n="zy.step2">中原枢纽</span></button>
+                <button type="button" class="zy-step" data-zy-beat="2"><span class="mono">03</span><span data-i18n="zy.step3">区域均衡</span></button>
               </div>
             </div>
 
@@ -556,7 +581,7 @@
                 <h2 data-i18n="sec.zyBeat0">速度重绘地理尺度</h2>
                 <div class="story-hero-stat">
                   <span class="hero-num num amber">−59%</span>
-                  <span class="hero-desc">12 对核心城市平均耗时压缩，秦岭与西南山地率先突破八成降幅。</span>
+                  <span class="hero-desc" data-i18n="zy.desc0">12 对核心城市平均耗时压缩，秦岭与西南山地率先突破八成降幅。</span>
                 </div>
                 <div class="zy-cbar-list" id="zyCompressBars"></div>
               </div>
@@ -567,9 +592,9 @@
                 <h2 data-i18n="sec.zyBeat1">居中而辐：郑州「米」字枢纽</h2>
                 <p class="zy-lead">京广南北与徐兰东西在中原交汇成「中」，叠加郑太、郑济、郑渝、郑阜合八向放射成「米」。因铁路而兴的郑州，以 4 小时直达 <b class="amber">15 座省会</b>、8 小时通达 <b class="mint">28 座省会</b> 位居全国枢纽首位。</p>
                 <div class="zy-hub-kpis">
-                  <div><span class="k">4 小时覆盖</span><span class="v num amber">15 <small>省会 · #1</small></span></div>
-                  <div><span class="k">8 小时覆盖</span><span class="v num mint">28 <small>省会 · #1</small></span></div>
-                  <div><span class="k">放射干线</span><span class="v num">8 <small>向走廊</small></span></div>
+                  <div><span class="k" data-i18n="zy.kpi4h">4 小时覆盖</span><span class="v num amber">15 <small>省会 · #1</small></span></div>
+                  <div><span class="k" data-i18n="zy.kpi8h">8 小时覆盖</span><span class="v num mint">28 <small>省会 · #1</small></span></div>
+                  <div><span class="k" data-i18n="zy.kpiRays">放射干线</span><span class="v num">8 <small>向走廊</small></span></div>
                 </div>
                 <div class="zy-hbar-list" id="zyHubBars"></div>
               </div>
@@ -600,7 +625,7 @@
                     <span class="sub">亚欧大陆桥高速西延</span>
                   </div>
                 </div>
-                <a href="#livingCircle" class="zy-next-link mono">进入 07:00 四小时生活圈实时推演 →</a>
+                <a href="#livingCircle" class="zy-next-link mono" data-i18n="zy.nextLink">进入 07:00 四小时生活圈实时推演 →</a>
               </div>
             </div>
 
@@ -625,19 +650,20 @@
               <div class="mono sec-kicker" data-scramble="05 // 07:00 LIVING CIRCLE SIMULATOR">05 // 07:00 LIVING CIRCLE SIMULATOR</div>
               <h2 data-i18n="sec.livingTitle">早发午至：07:00 四小时生活圈实时推演</h2>
             </div>
-            <div class="pill-group" id="lcOriginSwitch" role="group" aria-label="选择始发核心枢纽"></div>
+            <div class="pill-group" id="lcOriginSwitch" role="group" aria-label="选择始发核心枢纽" data-hscroll-hint></div>
           </div>
 
           <div class="lc-grid rv-curtain" style="--d:1">
             <div class="glass-frame lc-map-frame">
               <canvas id="livingCanvas" class="lc-canvas" aria-label="07:00 出发等时波纹动态推演地图"></canvas>
+              <div class="mob-zone-hint mob-map-zone-pill mono" data-i18n="mob.zoneLivingNext" aria-hidden="true">↕ 滑地图区 · 推进 07:00—11:00</div>
             </div>
 
-            <aside class="glass-frame lc-console spotlight">
+            <aside class="glass-frame lc-console spotlight" data-wf-avoid data-vscroll-hint>
               <div>
                 <div class="lc-clock-top">
                   <span class="mono lc-station-label" id="lcStationLabel">郑州东站 07:00 始发 · 中原枢纽 #1</span>
-                  <button type="button" class="evo-resume-btn mono" id="btnLcResumeScroll" hidden>恢复滚动</button>
+                  <button type="button" class="evo-resume-btn mono" id="btnLcResumeScroll" hidden data-i18n="lc.resume">恢复滚动</button>
                 </div>
                 <div class="lc-clock-val num" id="lcClockDisplay">07:00</div>
               </div>
@@ -658,15 +684,15 @@
               </div>
 
               <div class="lc-kpis">
-                <div><span class="k">此时已抵达省会</span><span class="v num mint" id="lcReachedCount">—</span></div>
-                <div><span class="k">最远触达半径</span><span class="v num amber" id="lcMaxDist">—</span></div>
+                <div><span class="k" data-i18n="lc.reached">此时已抵达省会</span><span class="v num mint" id="lcReachedCount">—</span></div>
+                <div><span class="k" data-i18n="lc.maxDist">最远触达半径</span><span class="v num amber" id="lcMaxDist">—</span></div>
               </div>
 
               <div class="lc-board" id="lcArrivalBoard" aria-label="四小时可达省会时刻表"></div>
 
               <div class="sticky-cue-row mono">
                 <span id="lcCueLabel">07:00 → 11:00 · 向下滚动推进四小时生活圈 ↓</span>
-                <button type="button" class="lc-live-jump mono" data-open-running="live">全国实时动车图 ↗</button>
+                <button type="button" class="lc-live-jump mono" data-open-running="live" data-i18n="lc.liveJump">全国实时动车图 ↗</button>
               </div>
               <div class="zy-progress-track lc-progress-track" aria-hidden="true">
                 <i id="lcProgressFill"></i>
@@ -682,15 +708,16 @@
       <div class="fr-sticky">
         <canvas id="frontiersCanvas" class="fr-canvas" aria-label="中国高铁四极极点与胡焕庸线突破态势"></canvas>
         <div class="fr-vignette" aria-hidden="true"></div>
+        <div class="mob-zone-hint mob-map-zone-pill mono" data-i18n="mob.zoneMapNext" aria-hidden="true">↕ 滑地图区 · 推进章节</div>
 
         <div class="fr-overlay">
-          <div class="hud-island fr-story-shell">
+          <div class="hud-island fr-story-shell" data-wf-avoid data-vscroll-hint>
             <div class="zy-shell-top">
               <span class="mono zy-kicker" data-scramble="06 // FRONTIERS & HU HUANYONG LINE">06 // FRONTIERS &amp; HU HUANYONG LINE</span>
               <div class="zy-step-rail" role="tablist" aria-label="疆域叙事阶段">
-                <button type="button" class="zy-step active" data-fr-beat="0"><span class="mono">01</span>四极疆域</button>
-                <button type="button" class="zy-step" data-fr-beat="1"><span class="mono">02</span>胡焕庸线</button>
-                <button type="button" class="zy-step" data-fr-beat="2"><span class="mono">03</span>自治州·东盟</button>
+                <button type="button" class="zy-step active" data-fr-beat="0"><span class="mono">01</span><span data-i18n="fr.step1">四极疆域</span></button>
+                <button type="button" class="zy-step" data-fr-beat="1"><span class="mono">02</span><span data-i18n="fr.step2">胡焕庸线</span></button>
+                <button type="button" class="zy-step" data-fr-beat="2"><span class="mono">03</span><span data-i18n="fr.step3">自治州·东盟</span></button>
               </div>
             </div>
 
@@ -775,11 +802,11 @@
             <div class="mono sec-kicker" data-scramble="07 // EXTREME TERRAIN & LOW-CARBON BENCHMARK">07 // EXTREME TERRAIN &amp; LOW-CARBON BENCHMARK</div>
             <h2 data-i18n="sec.engTitle">穿山越海：极限地貌工程与低碳革命</h2>
           </div>
-          <div class="pill-group" role="tablist" aria-label="极限工程走廊切换">
-            <button type="button" class="pill active" role="tab" id="engTabXicheng" aria-controls="engProfile" aria-selected="true" data-eng-id="xicheng">西成 · 秦岭</button>
-            <button type="button" class="pill" role="tab" id="engTabGuiguang" aria-controls="engProfile" aria-selected="false" tabindex="-1" data-eng-id="guiguang">贵广 · 喀斯特</button>
-            <button type="button" class="pill" role="tab" id="engTabLanxin" aria-controls="engProfile" aria-selected="false" tabindex="-1" data-eng-id="lanxin">兰新 · 高原风区</button>
-            <button type="button" class="pill" role="tab" id="engTabHada" aria-controls="engProfile" aria-selected="false" tabindex="-1" data-eng-id="hada">哈大 · 极寒冻土</button>
+          <div class="pill-group eng-corridor-tabs" role="tablist" aria-label="极限工程走廊切换" data-hscroll-hint>
+            <button type="button" class="pill active" role="tab" id="engTabXicheng" aria-controls="engProfile" aria-selected="true" data-eng-id="xicheng" data-i18n="eng.tab1">西成 · 秦岭</button>
+            <button type="button" class="pill" role="tab" id="engTabGuiguang" aria-controls="engProfile" aria-selected="false" tabindex="-1" data-eng-id="guiguang" data-i18n="eng.tab2">贵广 · 喀斯特</button>
+            <button type="button" class="pill" role="tab" id="engTabLanxin" aria-controls="engProfile" aria-selected="false" tabindex="-1" data-eng-id="lanxin" data-i18n="eng.tab3">兰新 · 高原风区</button>
+            <button type="button" class="pill" role="tab" id="engTabHada" aria-controls="engProfile" aria-selected="false" tabindex="-1" data-eng-id="hada" data-i18n="eng.tab4">哈大 · 极寒冻土</button>
           </div>
         </div>
 
@@ -803,16 +830,16 @@
             <p class="eng-summary rv" style="--d:1" id="engSummary">—</p>
             <canvas id="engProfileCanvas" class="eng-profile-canvas rv" style="--d:2" aria-label="高速铁路地形高程与桥隧工程剖面雷达图"></canvas>
             <div class="eng-kpis rv" style="--d:2" id="engMetrics">
-              <div><span class="k">线路全长</span><span class="v num" id="engKpiLen">—</span></div>
-              <div><span class="k">工程特征</span><span class="v num amber" id="engKpiBt">—</span></div>
-              <div><span class="k">极限环境</span><span class="v num mint" id="engKpiExt">—</span></div>
-              <div><span class="k">时空价值</span><span class="v" id="engKpiImp">—</span></div>
+              <div><span class="k" data-i18n="eng.kpiLen">线路全长</span><span class="v num" id="engKpiLen">—</span></div>
+              <div><span class="k" data-i18n="eng.kpiBt">工程特征</span><span class="v num amber" id="engKpiBt">—</span></div>
+              <div><span class="k" data-i18n="eng.kpiExt">极限环境</span><span class="v num mint" id="engKpiExt">—</span></div>
+              <div><span class="k" data-i18n="eng.kpiImp">时空价值</span><span class="v" id="engKpiImp">—</span></div>
             </div>
           </div>
 
           <div class="glass-frame eng-carbon-card spotlight">
             <div class="card-head">
-              <h3>800 km 黄金半径：耗时与人均碳排</h3>
+              <h3 data-i18n="eng.carbonTitle">800 km 黄金半径：耗时与人均碳排</h3>
               <span class="mono card-unit">HSR vs AIR vs AUTO</span>
             </div>
             <div id="cCarbonCompare" class="eng-carbon-chart"></div>
@@ -884,16 +911,16 @@
             <div class="mono sec-kicker" data-scramble="09 // ISOCHRONE RADAR & MATRIX">09 // ISOCHRONE RADAR &amp; MATRIX</div>
             <h2 data-i18n="sec.reachTitle">省会可达性与四小时交通圈</h2>
           </div>
-          <div class="pill-group" id="reachViewSwitch" role="tablist" aria-label="可达性视图切换">
-            <button type="button" class="pill active" role="tab" aria-selected="true" data-view="wheel">枢纽星轮</button>
-            <button type="button" class="pill" role="tab" aria-selected="false" data-view="isochrone">轨道等时圈</button>
-            <button type="button" class="pill" role="tab" aria-selected="false" data-view="matrix">32×32 时间矩阵</button>
-            <button type="button" class="pill" role="tab" aria-selected="false" data-view="coverage">省域双口径覆盖</button>
+          <div class="pill-group" id="reachViewSwitch" role="tablist" aria-label="可达性视图切换" data-hscroll-hint>
+            <button type="button" class="pill active" role="tab" aria-selected="true" data-view="wheel" data-i18n="reach.tabWheel">枢纽星轮</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-view="isochrone" data-i18n="reach.tabIso">轨道等时圈</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-view="matrix" data-i18n="reach.tabMatrix">32×32 时间矩阵</button>
+            <button type="button" class="pill" role="tab" aria-selected="false" data-view="coverage" data-i18n="reach.tabCov">省域双口径覆盖</button>
           </div>
         </div>
 
         <div class="hub-selector-bar rv" style="--d:1">
-          <div class="hub-quick-list" id="capitalQuickList" role="group" aria-label="核心省会枢纽"></div>
+          <div class="hub-quick-list" id="capitalQuickList" role="group" aria-label="核心省会枢纽" data-hscroll-hint></div>
           <div class="hub-select-wrap">
             <label for="capitalSelect" class="sr-only">选择省会城市</label>
             <select id="capitalSelect" class="ctrl-select"></select>
@@ -961,13 +988,14 @@
           <div class="wheel-grid">
             <div class="glass-frame wheel-stage-frame">
               <canvas id="cHubWheel" class="hub-wheel-canvas" aria-label="全国 32 座省会高铁枢纽可旋转放射星轮图"></canvas>
-              <div class="wheel-ctrl-bar" role="group" aria-label="枢纽星轮旋转控制">
+              <div class="wheel-ctrl-bar" role="group" aria-label="枢纽星轮旋转控制" data-wf-avoid>
                 <button type="button" id="btnWheelCCW" aria-label="逆时针旋转">↺ −24°</button>
-                <button type="button" id="btnWheelAuto" aria-pressed="false">自动缓旋</button>
+                <button type="button" id="btnWheelAuto" aria-pressed="false" data-i18n="reach.autoSpin">自动缓旋</button>
                 <button type="button" id="btnWheelCW" aria-label="顺时针旋转">+24° ↻</button>
-                <button type="button" id="btnWheelReset" aria-label="定位当前枢纽">归位</button>
+                <button type="button" id="btnWheelReset" aria-label="定位当前枢纽" data-i18n="reach.resetHub">归位</button>
               </div>
               <div class="wheel-drag-hint mono">DRAG TO ROTATE · CLICK HUB TO LOCK</div>
+              <div class="mob-zone-hint mob-wheel-hint mono" data-i18n="mob.zoneWheel" aria-hidden="true">↔ 横划旋转星盘 · ↕ 竖滑继续浏览</div>
             </div>
 
             <aside class="glass-frame wheel-sidebar spotlight">
@@ -979,19 +1007,19 @@
 
               <div class="iso-kpi-grid">
                 <div class="iso-kpi">
-                  <span class="k">4 小时直达</span>
+                  <span class="k" data-i18n="reach.c4">4 小时直达</span>
                   <span class="v num amber" id="wheelC4">—</span>
                 </div>
                 <div class="iso-kpi">
-                  <span class="k">高铁客运站</span>
+                  <span class="k" data-i18n="reach.stations">高铁客运站</span>
                   <span class="v num mint" id="wheelStations">—</span>
                 </div>
                 <div class="iso-kpi">
-                  <span class="k">首通年份</span>
+                  <span class="k" data-i18n="reach.firstYear">首通年份</span>
                   <span class="v num" id="wheelYear">—</span>
                 </div>
                 <div class="iso-kpi">
-                  <span class="k">全网均时</span>
+                  <span class="k" data-i18n="reach.avgHours">全网均时</span>
                   <span class="v num" id="wheelAvg">—</span>
                 </div>
               </div>
@@ -1005,10 +1033,10 @@
               </div>
 
               <div class="iso-list-head">
-                <span>4 小时直达连线</span>
+                <span data-i18n="reach.linksHead">4 小时直达连线</span>
                 <span class="mono">HOURS</span>
               </div>
-              <ul class="iso-dest-list wheel-dest-list" id="wheelLinksList"></ul>
+              <ul class="iso-dest-list wheel-dest-list" id="wheelLinksList" data-vscroll-hint></ul>
             </aside>
           </div>
         </div>
@@ -1223,7 +1251,7 @@
         </div>
 
         <div class="glass-frame table-frame rv-curtain" style="--d:1">
-          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="ledgerCaption">
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="ledgerCaption" data-hscroll-hint="table">
             <table id="ledgerTable" class="data-table">
               <caption id="ledgerCaption" class="sr-only">中国高速铁路 357 条线路区段台账</caption>
               <thead>
@@ -1276,6 +1304,17 @@
 
   <!-- ================= 极简建筑级页脚 ================= -->
   <footer class="footer">
+    <div class="container footer-terminus">
+      <div class="ft-copy">
+        <span class="mono ft-kicker">TERMINUS // 2008—2026</span>
+        <p class="ft-title" data-i18n="footer.terminusTitle">全程终点</p>
+        <p class="ft-meta mono" data-i18n="footer.terminusMeta">357 条区段 · 284 座地级以上城市 · 19 年路网演进</p>
+      </div>
+      <div class="ft-actions">
+        <a class="btn-orbital" href="#hero" data-i18n="footer.backToStart">回到序章 ↑</a>
+        <button type="button" class="btn-orbital ft-tour" data-proxy-click="btnExhibitionMode" data-i18n="footer.startTour">开启展陈巡航</button>
+      </div>
+    </div>
     <div class="container footer-inner">
       <div class="footer-brand">
         <span class="footer-logo" data-i18n="footer.brand">脉动·轨纪</span>
@@ -1283,7 +1322,7 @@
         <span data-i18n="footer.sub">中国高速铁路时空演化实时生成交互系统</span>
       </div>
       <div class="footer-meta">
-        <span data-i18n="footer.authors">双作者：杨远航（四川大学）· 徐子越（武汉大学）</span>
+        <span data-i18n="footer.authors">双作者：杨远航（四川大学）· 徐子越（武汉大学）｜指导教师：四川大学艺术学院 许亮</span>
         <span class="footer-sep">/</span>
         <span data-i18n="footer.dataSrc">国铁集团 · 国家铁路局 · 自然资源部标准底图</span>
         <span class="footer-sep">/</span>
@@ -1297,7 +1336,7 @@
     <div class="modal-head">
       <div>
         <span class="mono modal-kicker">DATA GOVERNANCE &amp; METHODOLOGY</span>
-        <h1 id="methodologyTitle">数据口径与合规说明</h1>
+        <h1 id="methodologyTitle" data-i18n="method.title">数据口径与合规说明</h1>
       </div>
       <form method="dialog">
         <button type="submit" class="modal-close" aria-label="关闭窗口" autofocus>✕</button>
@@ -1344,15 +1383,15 @@
     <header class="run-head">
       <div class="run-head-title">
         <span class="mono run-head-kicker">LIVE TELEMETRY // REAL-TIME RAIL RADAR</span>
-        <h1 id="runHeading">全国动车组实况运行图</h1>
+        <h1 id="runHeading" data-i18n="run.title">全国动车组实况运行图</h1>
       </div>
       <div class="pill-group" role="group" aria-label="位置数据模式">
-        <button type="button" class="pill active" id="runLiveButton" aria-pressed="true">实况修正</button>
-        <button type="button" class="pill" id="runPlanButton" aria-pressed="false">图定位置</button>
+        <button type="button" class="pill active" id="runLiveButton" aria-pressed="true" data-i18n="run.modeLive">实况修正</button>
+        <button type="button" class="pill" id="runPlanButton" aria-pressed="false" data-i18n="run.modePlan">图定位置</button>
       </div>
       <span class="mono run-obs-badge" id="runObsTime">正在同步全国正晚点实况…</span>
       <div class="run-head-right">
-        <button type="button" class="btn-ghost" id="btnRunRefresh">刷新实况</button>
+        <button type="button" class="btn-ghost" id="btnRunRefresh" data-i18n="run.refresh">刷新实况</button>
         <form method="dialog">
           <button type="submit" class="run-close" aria-label="关闭实况运行图" autofocus>✕</button>
         </form>
@@ -1360,7 +1399,7 @@
     </header>
 
     <div class="run-body">
-      <aside class="run-sidebar">
+      <aside class="run-sidebar" data-vscroll-hint>
         <div class="run-clock-card">
           <div class="run-clock-meta mono">
             <span>BEIJING TIME</span>
@@ -1371,19 +1410,19 @@
 
         <div class="run-kpi-grid">
           <div class="run-kpi">
-            <span class="k">当前在途</span>
+            <span class="k" data-i18n="run.kpiRunning">当前在途</span>
             <span class="v num mint" id="runCount">—</span>
           </div>
           <div class="run-kpi">
-            <span class="k">实况已对齐</span>
+            <span class="k" data-i18n="run.kpiMatched">实况已对齐</span>
             <span class="v num frost" id="runLiveMatched">—</span>
           </div>
           <div class="run-kpi">
-            <span class="k">晚点 ≥6 分</span>
+            <span class="k" data-i18n="run.kpiDelayed">晚点 ≥6 分</span>
             <span class="v num amber" id="runDelayCount">—</span>
           </div>
           <div class="run-kpi">
-            <span class="k">停运班次</span>
+            <span class="k" data-i18n="run.kpiStopped">停运班次</span>
             <span class="v num crimson" id="runStopCount">—</span>
           </div>
         </div>
@@ -1391,14 +1430,14 @@
         <p class="run-banner" id="runLiveBanner" role="status" hidden></p>
 
         <div class="run-filter-group" id="runFilterGroup" role="group" aria-label="在途状态筛选">
-          <button type="button" class="pill active" data-run-filter="all">全部在途</button>
-          <button type="button" class="pill" data-run-filter="delayed">仅看晚点</button>
-          <button type="button" class="pill" data-run-filter="liveOnly">实况覆盖</button>
+          <button type="button" class="pill active" data-run-filter="all" data-i18n="run.filterAll">全部在途</button>
+          <button type="button" class="pill" data-run-filter="delayed" data-i18n="run.filterDelayed">仅看晚点</button>
+          <button type="button" class="pill" data-run-filter="liveOnly" data-i18n="run.filterLive">实况覆盖</button>
         </div>
 
         <form id="runSearch" role="search" aria-label="按车次号查询定位">
-          <input id="runQuery" type="search" aria-label="车次号" placeholder="输入车次，如 G1 / G548" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
-          <button type="submit">定位</button>
+          <input id="runQuery" type="search" aria-label="车次号" data-i18n-placeholder="run.searchPh" placeholder="输入车次，如 G1 / G548" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
+          <button type="submit" data-i18n="run.locate">定位</button>
         </form>
         <p id="runSearchStatus" class="run-message" role="status" hidden></p>
         <button type="button" class="btn-ghost" id="runReplay" hidden></button>
@@ -1423,10 +1462,10 @@
         <canvas id="runTrains" aria-hidden="true"></canvas>
 
         <div class="run-legend mono" aria-hidden="true">
-          <span><i style="background:#7AD8C5"></i>实况正点 / 图定</span>
-          <span><i style="background:#F4AE60"></i>晚点 6–14 分</span>
-          <span><i style="background:#D14338"></i>晚点 ≥15 分</span>
-          <span><i style="background:rgba(176,212,206,0.5)"></i>图定推算</span>
+          <span><i style="background:#7AD8C5"></i><em data-i18n="run.legOnTime">实况正点 / 图定</em></span>
+          <span><i style="background:#F4AE60"></i><em data-i18n="run.legDelay6">晚点 6–14 分</em></span>
+          <span><i style="background:#D14338"></i><em data-i18n="run.legDelay15">晚点 ≥15 分</em></span>
+          <span><i style="background:rgba(176,212,206,0.5)"></i><em data-i18n="run.legSched">图定推算</em></span>
         </div>
 
         <figure class="run-inset">
@@ -1444,7 +1483,7 @@
       </div>
 
       <footer class="run-source">
-        <span id="runEdition">内置 9,315 班动车组时刻表 · 按正晚点观测实时修正</span>
+        <span id="runEdition" data-i18n="run.edition">内置 9,315 班次动车组时刻表 · 按正晚点观测实时修正</span>
         <span>
           <a href="https://github.com/wensimehrp/chinese-railway-gtfs" target="_blank" rel="noopener">时刻表 © wensimehrp (CC BY 4.0)</a> ·
           <a href="https://www.yupiao.info/" target="_blank" rel="noopener">正晚点数据参考 yupiao.info ↗</a>
@@ -1470,7 +1509,7 @@
     </div>
 
     <div class="ai-tab-body" id="aiTabNarrator">
-      <div class="ai-chips-wrap" id="aiPromptChips" aria-label="快捷策展提问"></div>
+      <div class="ai-chips-wrap" id="aiPromptChips" aria-label="快捷策展提问" data-hscroll-hint></div>
       <div class="ai-chat-feed" id="aiChatFeed" aria-live="polite"></div>
       <form class="ai-input-bar" id="aiCuratorForm">
         <label for="aiCuratorInput" class="sr-only">输入城市名或问题</label>
@@ -1482,7 +1521,7 @@
     <div class="ai-tab-body ai-provenance-body" id="aiTabProvenance" hidden>
       <div class="ai-prov-card">
         <span class="mono ai-prov-k" data-i18n="ai.prov1K">01 // DUAL-AUTHOR CURATION · 双作者策展主导</span>
-        <p data-i18n="ai.prov1P">由杨远航（四川大学）与徐子越（武汉大学）跨校联合创作：确立纯黑 OLED 航天遥测视觉体系、11 幕长卷叙事、中英法三语跨文化传播、程序安全架构与数据清洗分析。</p>
+        <p data-i18n="ai.prov1P">由杨远航（四川大学）与徐子越（武汉大学）跨校联合创作，指导教师：四川大学艺术学院 许亮；确立纯黑 OLED 铁路遥测视觉体系、13 章（00–12）长卷叙事、中英法三语跨文化传播、程序安全架构与双口径数据治理。</p>
       </div>
       <div class="ai-prov-card">
         <span class="mono ai-prov-k" data-i18n="ai.prov2K">02 // MULTI-AGENT AI · 多智能体协同工程</span>
@@ -1519,7 +1558,7 @@
   <!-- ================= 悬浮章节快捷跳转与返回顶部胶囊 ================= -->
   <aside class="floating-wayfinder" id="floatingWayfinder" hidden aria-label="章节快捷切换与返回顶部">
     <button type="button" class="wf-btn mono" id="btnWfPrev" aria-label="上一幕" title="上一幕（快捷键 [ ）">‹</button>
-    <span class="wf-label mono" id="wfCurrentLabel">01/11 · 态势</span>
+    <span class="wf-label mono" id="wfCurrentLabel">01/12 · 态势</span>
     <button type="button" class="wf-btn mono" id="btnWfNext" aria-label="下一幕" title="下一幕（快捷键 ] ）">›</button>
     <i class="wf-sep" aria-hidden="true"></i>
     <button type="button" class="wf-btn wf-top mono" id="btnWfTop" aria-label="返回顶部" title="返回顶部">↑</button>
@@ -1597,7 +1636,7 @@
     </div>
   </dialog>
 
-  <script src="./public/vendor/echarts.min.js?v=20261206b" defer></script>
-  <script type="module" src="./src/main.js?v=20261206b"></script>
+  <script src="./public/vendor/echarts.min.js?v=20261209d" defer></script>
+  <script type="module" src="./src/main.js?v=20261209d"></script>
 </body>
 </html>

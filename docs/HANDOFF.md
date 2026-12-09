@@ -2,13 +2,13 @@
 
 ```yaml
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
-status: WORKING
-owner: claude-round3-route-b
-started_at: 2026-12-08T21:30:00+08:00
-updated_at: 2026-12-08T21:30:00+08:00
-finished_at: ""
-locked_paths: ["index.html", "src/", "submission/"]
-current_task: "Round 3 Route B: Mobile QR experience, 284-city map route highlight + audio, full ZH/EN/FR i18n, CR400AF airflow + dual-hub astrolabe + ASEAN cruise, vision resilience"
+status: IDLE
+owner: antigravity-exhibition-upgrade
+started_at: 2026-12-09T12:00:00+08:00
+updated_at: 2026-12-09T12:50:00+08:00
+finished_at: 2026-12-09T12:50:00+08:00
+locked_paths: []
+current_task: "Wave 0-4 exhibition upgrade: A1 Poster V7.0, mobile modals/Hero CTA/favicon/OG/3D progress, deep ZH/EN/FR i18n (?v=20261209d), production HTTPS sync"
 ```
 
 ---
@@ -18,11 +18,11 @@ current_task: "Round 3 Route B: Mobile QR experience, 284-city map route highlig
 - **仓库**：`jackxzy666/Chinese-high-speed-visualization`
 - **线上地址**：<https://jackxzy666.github.io/Chinese-high-speed-visualization/>
 - **冷备分支**：`origin/backup/v2-orbital-redesign`（保留早期纯 2D 六幕 V2 基线，切勿覆盖或删除）
-- **当前定位**：面向高校数据可视化竞赛的 **11 幕沉浸式长卷叙事交互平台**（纯 OLED `#000000` 轨道遥测体系、零外部 CDN、零滚轮冲突），完整覆盖宏观星轨、CR400AF 真实三维工程拆解、19 年逐帧连续演进、郑州中原「中 / 米」字枢纽、07:00 四小时生活圈推演、胡焕庸线与四极疆域、极限地貌与低碳对比、12 月工程节律罗盘、城市扩散波次、32 省会可达性实验舱及 357 区段分页台账。
+- **当前定位**：面向高校数据可视化竞赛的 **13 章（00–12）沉浸式长卷叙事交互平台**（纯 OLED `#000000` 轨道遥测体系、零外部 CDN、零滚轮冲突），完整覆盖宏观星轨、CR400AF 真实三维工程拆解、19 年逐帧连续演进、郑州中原「中 / 米」字枢纽、07:00 四小时生活圈推演、胡焕庸线与四极疆域、极限地貌与低碳对比、12 月工程节律罗盘、城市扩散波次、32 省会可达性实验舱及 357 区段分页台账。
 
 ---
 
-## 2. 十一幕长卷叙事架构与目录说明
+## 2. 十三章长卷叙事架构与目录说明（编号 00–12，与侧边栏 / 章节菜单 / 左下角浮动导航一致）
 
 | 幕次 | 锚点 | 行程与形态 | 核心模块 | 数据 / 引擎 |
 |---|---|---|---|---|
@@ -37,8 +37,9 @@ current_task: "Round 3 Route B: Mobile QR experience, 284-city map route highlig
 | **07** | `#engineering` | 交互剖面与基准对比 | **四大极限地貌工程高程/桥隧剖面雷达** + 800km 高铁/民航/公路耗时与碳排对比 | `src/modules/engineeringLab.js` (Canvas + ECharts) |
 | **08** | `#cadence` | 多维规律实验舱 | **12 月工程节律极坐标罗盘（52.4%）+ 19×12 热力 + 284 城扩散流 + 435 省会对/多站枢纽** | `src/modules/cadenceDiffusion.js` (ECharts) |
 | **09** | `#reachability` | 自由交互实验舱 | 32 省会轨道等时圈 / 32×32 时间矩阵 / 32 省双口径覆盖 | `src/modules/reachability.js` (ECharts) |
-| **10** | `#constellation` `#analytics` | 星群与宏观运能 | 对角三浮卡星群 + 宏观三视角图表、三阶段增速、哑铃压缩与动车运能 | `src/modules/scenes.js`, `src/modules/analytics.js` |
-| **11** | `#ledger` | 全量证据台账 | 357 区段无滚动陷阱分页台账（18 条/页）+ 滑出式站级空间定位抽屉 | `src/modules/ledger.js` |
+| **10** | `#constellation` | 多维拓扑星群 | 对角三浮卡星群 | `src/modules/scenes.js` |
+| **11** | `#analytics` | 宏观运能（2008—2024 国家统计序列） | 宏观三视角图表、三阶段增速、哑铃压缩与动车运能 | `src/modules/analytics.js` |
+| **12** | `#ledger` | 全量证据台账 | 357 区段无滚动陷阱分页台账（18 条/页）+ 滑出式站级空间定位抽屉 | `src/modules/ledger.js` |
 
 ### 关键资源清单
 - `public/models/cr400af.glb`（6.67 MB，gzip 约 3.18 MB）：直接从真实 SolidWorks 2020 参数化模型 `zongzhuangtu.easm`（HOOPS HSF V19.10 三角带流）无损解析并转换的标准 glTF 2.0 资产，采用节点实例化复用转向架、轮对、商务座椅与中间车厢几何，包含 `car_head` / `car_mid` / `car_panto` 三组可拆分工程层级。
@@ -53,6 +54,7 @@ current_task: "Round 3 Route B: Mobile QR experience, 284-city map route highlig
 
 - **下线独立 `jingguang/` 子页与程序化放样模型（2026-11-28）**：统一收束为主站 Act 3 固定滚动叙事，并替换为真实 SolidWorks CR400AF 模型；如需查阅历史提交可回溯 commit `e873c89`。
 - **放弃外链字体与外部后处理 Bloom**：全部资源离线自托管，Act 3 采用 `RoomEnvironment` + 三点轨道布光 + ACES Filmic 色调映射。
+- **里程双口径约定（2026-12-09，勿合并为同一个数字）**：「营业里程 4.8 万 km / 48,000 km」引自国家统计公报（截至 2024 年，与 `hsr-data.json` 中 `A` 序列 2008 年 0.07 万 km 对应「十七年增长约七十倍」）。「5.31 万 km / 53,107 km」是 357 条区段台账的累加值（截至 2026 年 10 月，含共线段）。数据口径弹窗第 01 节已写明两者「不与全国营业里程作绝对值交叉验证」。界面上分别以「营业里程 · 2024」和「台账累计 / 合计」区分；改文案时请保持这两个标签。
 - **地图与表格防滚轮劫持规范**：全站 ECharts 地图统一 `roam: "move"` + 显式 `+ / − / ↺` 缩放控制与 `Ctrl / ⌘ + 滚轮` 缩放；台账表格采用无内嵌竖向滚动的分页模式。
 
 ---
@@ -70,6 +72,105 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-12-09 12:50 (+08:00) · by antigravity-exhibition-upgrade（展前全栈打磨：移动端弹窗/三语/OG/3D 进度 + 生产高并发放宽 + 同步上线）
+- **状态**：已完成展前核心体验与传播升级（`?v=20261209d`），并通过 5 分辨率真机 Chrome CDP 与安全回归验证，同步完成生产 HTTPS 网关并发调优并上线至 `https://rail.nichuan.shop/`，锁已释放（`IDLE`）。
+- **变更摘要（`?v=20261209c` → `?v=20261209d`）**：
+  1. **Wave 1 展前高优修复（`index.html`、`server.mjs`、`src/styles/layout.css`、`src/styles/running.css`、`src/styles/components.css`、`src/modules/trainShowcase.js`、`src/utils/i18n.js`、`public/images/favicon.svg`、`public/images/og-cover.jpg`）**：
+     - **微信分享卡片与站点图标**：新增定制轨道脉冲 SVG 图标 `public/images/favicon.svg` 与 `1200×630` 复兴号暗夜分享图 `public/images/og-cover.jpg`；补充 `viewport-fit=cover`、`theme-color`、`description`、`og:*` / `twitter:card` 元标签，并在 `server.mjs` 与生产网关均配置 `/favicon.ico` 零 404 直出。
+     - **首屏 CTA 手机端并排修复**：修正 `layout.css` 中指向旧类名 `.hero-actions` 的规则为真实类名 `.hero-cta-group`，手机端双 CTA 按钮正式恢复等宽同行并排，首屏垂直净高释放约 `60px`。
+     - **三大核心弹窗/抽屉移动端适配**：将 `#runningDialog`、`#aiCuratorDrawer`、`#chapterMenuPopover` 全部接入动态 `--app-vh` 与安全区底边距；修复 `#runningDialog .run-legend` 移动端纵向拉伸与斜体问题，为 `.run-sidebar` 接入琥珀 `data-vscroll-hint`；将 `#aiCuratorDrawer` 在 `≤640px` 改为顶栏下全宽零裁切面板，并将 `#aiPromptChips` 收纳为单行横向滚动条（`data-hscroll-hint`）。
+     - **3D 流畅度与流式加载进度条**：`trainShowcase.js` 在移动端锁定 WebGL `devicePixelRatio ≤ 1.5` 以防微信内发热掉帧；升级 `#trainLoading` 为实时百分比进度条（`#trainLoadingText` / `#trainLoadingFill`）。
+     - **文案一致性与指导教师署名同步**：将「AI 策展谱系」与页脚中旧版「11 幕」统一更正为「13 章（00–12）」，并在中/英/法三语同步补齐「指导教师：四川大学艺术学院 许亮」。
+  2. **Wave 2 中 / 英 / 法深度三语覆盖（`src/utils/i18nExtra.js`、`src/utils/i18n.js`、`index.html`）**：
+     - 新增独立扩展词典 `src/utils/i18nExtra.js`（约 90 组核心键值 × 3 语）并合入 `i18n.js`；覆盖宏观宣言、CR400AF 步进/模式/8 部件、19 年演化 HUD/筛选项/拓扑仪表、中原三幕、生活圈、疆域、极限工程、可达性星轮及 `#runningDialog` 全国实况运行图。
+  3. **生产 HTTPS 网关展厅高并发调优**：针对展厅多观众共用同源 Wi-Fi NAT 出口扫码的瞬时并发特征，放宽静态资源突发限流与连接配额，并新增 `/favicon.ico` 零 404 直出，同时完整保留扫描器阻断、只读方法校验、CSP 哈希与带宽整形规则。
+  4. **版本戳与生产部署**：全站 27 个文件统一递增至 `?v=20261209d`（`0` 残留、全量 `node --check` 通过），原子发布至 `https://rail.nichuan.shop/`。
+- **验证情况**：
+  - `server.mjs` 安全回归全绿：`GET /` (`200`, `gzip`, `CSP sha256-`, `nosniff`, `X-Frame-Options: DENY`)、`GET /favicon.ico` (`200`, `image/svg+xml`)、`GET /public/images/og-cover.jpg` (`200`)、畸形 URL (`400`)、路径穿越与点文件 (`403`)、`POST /` (`405`)。
+  - 无头 Chrome CDP（`cacheDisabled: true`）5 分辨率（`360×640`、`375×667`、`390×844`、`430×932`、`1440×900`）全量实测通过：`0` 控制台错误、`0` HTTP 失败/404、`0` 横向溢出；全部手机端 `.hero-cta-group` 同行对齐（`ctaTopDiff = 0`）；`#runningDialog`、`#aiCuratorDrawer`（`left = 0`, `right = vw`, `bottom = vh`）、`#chapterMenuPopover` 实测零溢出且截图目检通过；中→英→法→中三语切换与恢复全部验证通过。
+
+### 2026-12-09 11:49 (+08:00) · by antigravity-mobile-qr-polish（4 分辨率移动端实测 + HTTPS 生产同步）
+- **状态**：已完成移动端提示胶囊「严格固定叙事范围可见门控」与全分辨率手机适配（`?v=20261209c`），同步上线至 `https://rail.nichuan.shop/`，锁已释放（`IDLE`）。未执行 git commit/push。
+- **变更摘要（`?v=20261209b` → `?v=20261209c`）**：
+  1. **严格限定在固定叙事视口内才显示地图区提示（`src/modules/motion.js`、`src/styles/components.css`）**：
+     - 在 `initMobileScrollAffordances()` 新增 `updateStickyStageActive()` 监听滚动与视口变化：仅当 `#train / #evolution / #zhongyuan / #livingCircle / #frontiers` 真正锁入固定视口范围（`rect.top <= navH + 20 && rect.bottom >= vh - 28`）时才挂载 `.mob-stage-active` 显示其 `.mob-map-zone-pill` 与 `.mob-train-hint`；进入前与退出时立即 `opacity: 0; visibility: hidden`，根除上一章退出时下一章「↕ 滑地图区 · 推进章节」提前露头到右下角与浮动导航并排的问题。
+  2. **多分辨率手机与微信/鸿蒙 WebView 精准适配（`src/styles/tokens.css`、`src/styles/layout.css`、`src/styles/components.css`、`src/modules/motion.js`）**：
+     - 注入实时同步的 `--app-vh`（跟随 `window.visualViewport.height || window.innerHeight` 与 `orientationchange` 实时刷新），替换移动端所有固定视口（`.hero-sticky / .train-sticky / .command-stage / .zy-sticky / .lc-sticky / .fr-sticky`）与滚动行程，移除 `.hero-sticky` 在移动端遗留的 `min-height: 660px` 截断。
+     - 补充 4 档分辨率专项断点：小屏/矮屏（`max-height: 700px`，适配 `360×640` / `375×667` iPhone SE / 微信紧凑 WebView，自动收敛顶栏至 `48px` 并紧凑卡片与缩放区）、超窄/折叠外屏（`max-width: 375px` 与 `348px`）、高屏旗舰（`min-height: 860px`，适配 `412×915` / `430×932`）、手机横屏并排模式（`max-height: 500px and pointer: coarse`）。
+     - 顺手在 `src/modules/livingCircle.js` 为小屏画布（`w < 460`）加入 2D 标签防重叠碰撞过滤（避让始发站与右上提示胶囊），根除 11:00 全展开时地图上 15 城标签互相叠字。
+  3. **版本戳与生产部署**：全站 26 文件递增至 `?v=20261209c`（`0` 残留，全量 `node --check` 通过），原子发布至 `https://rail.nichuan.shop/`。
+- **验证情况**：
+  - 无头 Chrome（CDP `cacheDisabled: true`, `mobile: true`, `touch: true`）4 分辨率实测全部通过（`360×640`、`375×667`、`390×844`、`430×932`）：`0` 控制台错误、`0` 横向溢出；跨幕边界回归测试确认 `#frontiers` 在底部露头 `56px` 时 `mob-stage-active = false`、`opacity = 0`、`visibility = hidden`（零露头），真正锁入叙事范围后即时显现；4 种尺寸实景截图目检均构图均衡、零叠字。
+
+### 2026-12-09 11:35 (+08:00) · by antigravity-mobile-qr-polish（`390×844` 移动端实景验收 + HTTPS 生产同步）
+- **状态**：已完成手机端「双区可滑动提示与滚动衔接」系统（`?v=20261209b`），同步上线至 `https://rail.nichuan.shop/`，锁已释放（`IDLE`）。未执行 git commit/push（按规范待用户确认后排除 `.claude/launch.json` 统一提交）。
+- **变更摘要（`?v=20261209a` → `?v=20261209b`）**：
+  1. **颜色编码的双区滑动提示（仅 `≤960px` 移动端显示，桌面端保持零干扰）**：
+     - **冰青（Mint）= 页面/章节推进区与横向可滑栏**：恢复序章首屏紧凑下滑提示（`#heroScrollCue`：`向下滑屏 · 开启 13 章轨纪`）；在中原 `#zhongyuan`、四小时生活圈 `#livingCircle`、疆域 `#frontiers` 上半屏地图区添加右上角浮标（`↕ 滑地图区 · 推进章节` / `↕ 滑地图区 · 推进 07:00—11:00`）；复兴号 `#train` 底部停靠栏上方增加双轴提示（`↕ 竖滑推进拆解 · ↔ 横拖旋转车体`，首次触屏横拖后自动柔化）；19 年演化 `#evolution` 底部停靠栏顶部增加状态条（`↕ 滑地图推进 2008—2026 · 点 🖐 自由拖图`，点击 `🖐` 解锁后实时切换为琥珀高亮 `🖐 自由拖图已解锁 · 再点 🖐 恢复滑屏`）；32 枢纽星轮 `#reachability` 增加双轴提示（`↔ 横划旋转星盘 · ↕ 竖滑继续浏览`）。
+     - **琥珀（Amber）= 卡片内详细数据浏览区**：为 `.zy-story-shell`、`.fr-story-shell`、`.lc-console`、`#wheelLinksList` 接入动态监测 `data-vscroll-hint`，仅当内容溢出且未滑到底部时在卡片底边显示 `↕ 卡片内上下滑看详细数据`（并点亮卡片顶边琥珀发丝线），滑至底部自动隐藏；同步将移动端三张详情卡片的 `overscroll-behavior-y` 放宽为 `auto`（并修复 `.lc-board` 在移动端 `flex: none` 消除底栏叠字），让用户浏览完卡片详情后顺滑衔接主屏向下推进章节。
+     - **横向可滑栏动态边缘提示（`data-hscroll-hint`）**：覆盖复兴号子系统条 `.train-parts-bar`、演化当年新通区段 `#yearChips`、生活圈始发枢纽条 `#lcOriginSwitch`、极限工程走廊切页 `.eng-corridor-tabs`、可达性切页 `#reachViewSwitch` / `#capitalQuickList` 以及 357 区段台账表头 `.table-wrapper`（`左右滑看全列 ›`），通过 `ResizeObserver` + `MutationObserver` 实时判断溢出并在滑至最右侧后自动隐退。
+  2. **中 / 英 / 法三语实时同步（`src/utils/i18n.js`、`motion.js`、`commandMap.js`）**：全部 10 组移动端提示文案均接入 `i18n.js` 三语词典与 `onLanguageChange` 实时刷新。
+  3. **版本戳与生产部署**：全站 26 文件递增至 `?v=20261209b`（37/37 `node --check` 零报错），原子发布至 `https://rail.nichuan.shop/`。
+- **验证情况**：
+  - 本地无头 Chrome（CDP `390×844`、`mobile: true`、`touch: true`、`cacheDisabled: true`）实景验收通过：`0` 控制台错误、`0` 横向溢出；逐幕核验 6 张 `390×844` 截图，确认 `#hero`、`#train`（鼻锥完整入框、`gapAboveDock = 6px`）、`#evolution`（`🖐` 按钮实时切换提示文案与琥珀态）、`#zhongyuan`（`overflowPx = 186`，上滑隐藏底提示）、`#livingCircle`（`08:46`、`overflowPx = 228`、零叠字）、`#ledger`（`左右滑看全列 ›` 滑至最右自动隐退）以及中→英→中切换全部通过。
+
+### 2026-12-09 00:42 (+08:00) · by antigravity-mobile-qr-polish（本地 `390×844` 真浏览器验收 + HTTPS 生产同步）
+- **状态**：已完成微信手机扫码竖屏专项体验重构（`?v=20261209a`），同步上线至 `https://rail.nichuan.shop/`，锁已释放（`IDLE`）。未执行 git commit/push（按规范待用户确认后排除 `.claude/launch.json` 统一提交）。
+- **变更摘要（`?v=20261208e` → `?v=20261209a`）**：
+  1. **根除手机端单指竖滑劫持地图/画布（`commandMap.js`、`reachability.js`、`trainShowcase.js`、`hubWheel.js`、`index.html`、`components.css`）**：
+     - 触屏与 `≤900px` 视口下，演化地图 `#cMap` 与等时圈地图 `#cIsoMap` 默认设为 `roam: false` + `touch-action: pan-y`，单指竖向滑屏 100% 流畅驱动叙事不再误拖地图；演化缩放组内新增移动端专属「自由拖动地图解锁按钮 `#btnEvoMapPan`（🖐）」按需切换。
+     - 复兴号 3D 画布 `#trainCanvas` 与 32 枢纽星轮 `#cHubWheel` 增加触摸意图判别：仅明确横向滑动（`|dx| > 10 && |dx| > |dy| * 1.3`）才捕获水平旋转，竖滑直接放行原生滚动。
+  2. **完整恢复手机端 6 幕固定视口滚动动画（`layout.css`、`livingCircle.js`、`zhongyuanStory.js`、`frontiersStory.js`）**：
+     - 移除 `layout.css` `@media (max-width: 960px)` 中把 `#evolution / #zhongyuan / #livingCircle / #frontiers` 拍扁为 `height: auto; position: relative` 的旧降级逻辑，改为适配微信/iOS 工具栏的 `svh` 固定视口行程（`145svh / 270svh / 310svh / 220svh / 195svh / 220svh`），并解除 `livingCircle.js` 中 `window.innerWidth <= 960` 的滚动禁用锁。
+  3. **手机竖屏构图与防遮挡精修（`hero.js`、`trainShowcase.js`、`zhongyuanStory.js`、`frontiersStory.js`、`components.css`、`index.html`）**：
+     - **序章首屏**：竖屏下将地球移至正中开阔区（`cy = 0.455h`），消除中段空黑与标题叠字，主标题 `text-wrap: balance` 根除孤字「统」换行，双 CTA 等宽并排。
+     - **复兴号章节**：竖屏自动放宽 `camera.fov` 并拉远相机视距以完整呈现鼻锥与拆解层；隐藏手机端大尺寸实拍插图；为 `.train-hud-bottom / .zy-story-shell / .lc-console / .fr-story-shell` 补充 `data-wf-avoid` 让底部胶囊自动让位，子系统按钮条改为横向滑动单行。
+     - **19 年演化 & 三幕剧场**：压缩移动端 `.hud-tl` 为四列紧凑顶条、下移缩放按钮组至 `top: 134px` 留出 `12.3px` 净距；中原、生活圈、疆域竖屏下均采用「上半屏动态中国地图 + 下半屏紧凑半透明卡片」架构。
+  4. **版本戳与生产部署**：全站 26 文件统一递增至 `?v=20261209a`（37/37 `node --check` 零报错），原子发布至 `https://rail.nichuan.shop/`（自动跳过 `.claude/` 并校验 CSP 哈希）。
+- **验证情况**：
+  - `390×844` 真浏览器实测通过：`0` 控制台错误、`50/50` 请求 `200 OK`、`0` 横向溢出；确认 `#hero` 地球居中零叠字、`#evolution` 滚动驱动 `2010 → 2018` 且 `#cMap` 默认 `pan-y` / 点击 `#btnEvoMapPan` 切换 `none`↔`pan-y`、`#zhongyuan` Beat 1 / `#frontiers` Beat 2 滚动切换正常、`#livingCircle` 滚动推进 `07:27 → 09:30`（`7/15 城`、`623 km`）。
+
+### 2026-12-09 00:00 (+08:00) · by claude-round3-route-b（Claude Code 桌面版，本地 `node server.mjs` :4173，未连接 git）
+- **状态**：已完成展前全站体验走查与修复（`?v=20261208e`），锁已释放（`IDLE`）。**本目录不是 git 仓库，本轮未提交、未推送**；下一位接手者需在 git 工作副本中按「模式 A」复核后提交（文件清单见下）。
+- **变更摘要（`?v=20261206b` → `?v=20261208e`）**：
+  1. **路径流光接口收尾（`src/modules/commandMap.js`、`src/styles/components.css`）**：控制器返回对象挂出 `highlightCustomRoute` / `clearCustomRoute`（`main.js` 的 `highlightRoute` / `clearRoute` 钩子此前拿到的是空值）；新增「清除路径高亮」按钮 `.route-clear-btn`（≥44×44 触控区、hover / focus-visible 态）。
+  2. **路径标签防重叠（`commandMap.js`）**：点亮自定义路径时隐藏底图枢纽城市名（原先与「苏州」等路径站名叠字）；路径途经站标签做像素级碰撞剔除，起终点优先占位、永远显示。
+  3. **左下角浮动导航（`index.html`、`src/modules/motion.js`、`components.css`）**：
+     - 与演化时间轴、可达星轮控制条重叠时自动淡出让位（`[data-wf-avoid]` + `.wf-yield`）。
+     - 编号统一为 `NN/12 · 章节名`，与侧边栏、章节菜单一致：补「10 星群」，运能改为 11，台账改为 12。标签随中 / 英 / 法切换。
+     - 按钮从 24px 放大到 32px。
+  4. **手机顶栏溢出（`index.html`、`src/styles/layout.css`、`motion.js`）**：≤640px 时把「实时运行图 / 声景 / 数据口径」收进「章节」菜单底部（`.cmp-tools`，44px 高）。声景通过 `[data-proxy-click]` 代理点击原按钮。
+  5. **地图取景**：
+     - `src/modules/frontiersStory.js`：宽屏下疆域地图只在叙事面板右侧空白区取景，新疆、西藏和西极博尔塔拉不再被面板遮挡。
+     - `src/modules/livingCircle.js`：生活圈地图全国居中，新疆西端不再贴边裁切。
+  6. **复兴号章节（`src/modules/trainShowcase.js`、`components.css`）**：
+     - 进站起点从 `x=-154` 调整为 `TRAIN_ARRIVAL_START_X = 46`。原起点下，前约 8% 滚动整列车都在画外，章节首帧只有空轨道，速度却显示 350 km/h。现在首帧车头已入画，可见的滑行距离不变。
+     - 进入「拆解 / 测控」阶段后，左上角实拍照片折叠（`.train-hud-tl[data-phase]`），不再遮挡车顶部件。
+  7. **工程章节（`src/modules/engineeringLab.js`、`components.css`）**：右侧碳排对比图改为撑满卡片高度（`flex: 1 1 330px`，配 `ResizeObserver`）。原先 `space-between` 在图表上下各留约 125px 空白。
+  8. **结尾 + 细节**：
+     - 台账后新增「全程终点」区块（`.footer-terminus`），含「回到序章 / 开启展陈巡航」，中英法三语。
+     - `src/data/loader.js` 的 `shortCityName` 剥离民族自治州后缀，如「恩施土家族苗族自治州」→「恩施」，全站地图与 AI 导览生效。
+     - 台账 `LOCATE` 改为「定位」。
+  9. **里程口径标注（`index.html`、`components.css`）**：见第 3 节「里程双口径约定」。宣言 KPI「营业里程」加 `2024` 角标（`.metric-src`）；桥接页「全国高铁营业总程 · 2024」；演化 HUD「累计里程」改为「台账累计」，并加 `title` 说明。**数字本身未改。**
+  10. **版本戳**：`index.html` 与 26 个 JS 文件统一为 `?v=20261208e`，包括 `loader.js` 的 `DATA_VERSION`。服务器对带版本资源下发一年 `immutable` 缓存，任何 JS/CSS 改动都必须整体递增版本戳。
+- **涉及文件**：`index.html`、`src/styles/{components,layout}.css`、`src/utils/i18n.js`、`src/data/loader.js`、`src/main.js`、`src/modules/{commandMap,motion,frontiersStory,livingCircle,trainShowcase,engineeringLab,ledger,aiCurator}.js`。其余 JS 文件只改了版本戳。另有为预览新建的 `.claude/launch.json`（本目录及上级 `xzy/.claude/`），不应提交。
+- **验证情况**：
+  - **静态 / 脚本**：38/38 JS/MJS 通过 `node --check`，0 处旧版本戳残留；`shortCityName` 用恩施、黔东南、博尔塔拉、伊犁、海西等样例做了脚本断言；按 `hsr-data.json` 复算台账累计里程（2024 年 49,284 km，2026 年 53,107 km）。
+  - **真浏览器目检**（Claude 内置浏览器，1440×900 与 375×812）：
+    - 逐章滚动全站，控制台 0 报错 / 0 警告。
+    - 浮动导航在演化时间轴与星轮控制条上方会让位；手机端逐段扫描无未让位重叠。
+    - 疆域四极完整、生活圈居中，拆解阶段照片会折叠。
+    - 复兴号首帧车头入画，碳排图撑满卡片。
+    - 「成都 → 苏州」路径点亮后，标签不再叠字。
+    - 手机章节菜单 00–12 + 三个工具按钮可用，数据口径弹窗与实况运行图能打开。
+    - KPI 角标、桥接页、HUD「台账累计」渲染正确。
+  - **未验证**：预览窗口在后台运行，rAF 被浏览器限速，滚动叙事推进偏慢，所以动效流畅度没有在前台实机复核；`prefers-reduced-motion` 未模拟；未在真实触屏展陈设备上测试。
+- **已知风险与待办**：
+  1. **待办**：在展陈机前台实机复核流畅度与减少动态效果模式。
+  2. **待办**：首屏向下滚动的中段画面偏暗偏空，属于视觉取舍，本轮未改，可再评估。
+  3. **风险**：本轮之前 Round 3 Route B 锁头列出的其他子任务（手机扫码体验、复兴号气流、双枢纽星轮、东盟巡航、体感容错等），其完成度本轮没有逐项核对，提交前请对照代码确认。
+  4. **待办**：「运能」章节序列止于 2024，属于国家统计口径（`sec-range` 已标注 `2008 — 2024 NATIONAL SERIES`）。若取得 2025 年公报，可更新 `hsr-data.json` 的 `A` / `BT` 序列，以及 `analytics.js` 中 `avgRange(2020, 2024)` 与「2020—2024 / 加密期」文案。
 
 ### 2026-12-03 00:40 (+08:00) · by muamu925c
 - **状态**：已完成 MediaPipe 端侧两阶段缓存极速启动改造与张掌滚速舒缓调优（`?v=20261203a`），经 Node 单测与实机 Chrome 冷启动 / 热缓存重载 / 真实视频双阶段挂载三组验证全部通过（`0` 报错、`0` 失败请求），推送至 `origin/main`，锁已释放（`IDLE`）。

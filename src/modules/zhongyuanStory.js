@@ -10,8 +10,8 @@
  *                     (西成 −81.2%, 贵广 −81.0%, 兰新 1,776 km, 广西/贵州 100% 市市通), handing directly into #reachability.
  */
 
-import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261206b";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
+import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261209d";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
 
 const ZHENGZHOU = [113.62, 34.75];
 
@@ -271,10 +271,13 @@ export function initZhongyuanStory(data, chinaGeo) {
 
   function project(lon, lat) {
     const cosLat = 0.822;
-    const baseScale = Math.min(w / 54, h / 38) * camZoom;
-    // Offset map slightly right on desktop so left editorial story card never collides with Zhengzhou!
-    const centerX = w > 960 ? w * 0.62 : w * 0.5;
-    const centerY = h * 0.52;
+    const isPortrait = w <= 960;
+    const baseScale = isPortrait
+      ? Math.min(w / 54, (h * 0.50) / 36) * camZoom
+      : Math.min(w / 54, h / 38) * camZoom;
+    // Desktop: offset map right of left card; Portrait phone: frame map cleanly in upper 50% above bottom card!
+    const centerX = isPortrait ? w * 0.5 : w * 0.62;
+    const centerY = isPortrait ? h * 0.29 : h * 0.52;
     return [
       centerX + (lon - camLon) * cosLat * baseScale,
       centerY + (camLat - lat) * baseScale,

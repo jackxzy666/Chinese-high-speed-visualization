@@ -3,11 +3,11 @@ import {
   buildReachabilityIndex,
   computeTopologyMetrics,
   findShortestRailRoute,
-} from "../algorithms/topology.js?v=20261206b";
-import { shortCityName } from "../data/loader.js?v=20261206b";
-import { sonifier } from "./sonification.js?v=20261206b";
-import { renderSafeBold } from "../utils/safeDom.js?v=20261206b";
-import { getLang, onLanguageChange } from "../utils/i18n.js?v=20261206b";
+} from "../algorithms/topology.js?v=20261209d";
+import { shortCityName } from "../data/loader.js?v=20261209d";
+import { sonifier } from "./sonification.js?v=20261209d";
+import { renderSafeBold } from "../utils/safeDom.js?v=20261209d";
+import { getLang, onLanguageChange } from "../utils/i18n.js?v=20261209d";
 
 const QUICK_PROMPTS_BY_LANG = {
   zh: [
@@ -214,6 +214,25 @@ export function initAiCurator(data, hooks = {}) {
           : "";
 
       const actions = [];
+      if (route.found && route.cities.length > 1) {
+        const routeLabel =
+          lang === "zh"
+            ? `${a.short} → ${b.short} · ${route.totalKm} km · 约 ${route.estHours} 小时`
+            : `${a.short} → ${b.short} · ${route.totalKm} km · ~${route.estHours} h`;
+        actions.push({
+          label:
+            lang === "en"
+              ? "Light up this route on the national map →"
+              : lang === "fr"
+              ? "Illuminer l'itinéraire sur la carte →"
+              : "在全国地图上点亮该路径 →",
+          run: () =>
+            hooks.highlightRoute?.(route, {
+              label: routeLabel,
+              clearLabel: lang === "en" ? "Clear route" : lang === "fr" ? "Effacer l'itinéraire" : "清除路径高亮",
+            }),
+        });
+      }
       if (a.capIdx >= 0) {
         actions.push({
           label: lang === "en" ? `Lock ${a.short} on Astrolabe →` : lang === "fr" ? `Cibler ${a.short} (Astrolabe) →` : `星轮锁定 ${a.short} →`,

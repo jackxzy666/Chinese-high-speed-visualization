@@ -1,5 +1,5 @@
-import { HSR_CORRIDORS } from "../data/corridors.js?v=20261206b";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
+import { HSR_CORRIDORS } from "../data/corridors.js?v=20261209d";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
 
 function extractChinaRings(chinaGeo) {
   const rings = [];

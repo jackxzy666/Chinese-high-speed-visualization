@@ -9,8 +9,8 @@
  * Beat 2 (0.69–1.00): 十二民族自治州入网 — Pulses all 12 autonomous prefectures in real opening order (2013-2025).
  */
 
-import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261206b";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
+import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261209d";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
 
 const HU_NORTH = [127.5, 50.2]; // 黑河 Heihe
 const HU_SOUTH = [98.5, 25.0];  // 腾冲 Tengchong
@@ -86,6 +86,7 @@ export function initFrontiersStory(data, chinaGeo) {
   const ctx = canvas.getContext("2d");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const sticky = section.querySelector(".fr-sticky");
+  const storyShell = section.querySelector(".fr-story-shell");
   const progressEl = document.getElementById("frProgressFill");
   const cueLabelEl = document.getElementById("frCueLabel");
   const dotMatrixEl = document.getElementById("frHuDotMatrix");
@@ -166,6 +167,7 @@ export function initFrontiersStory(data, chinaGeo) {
 
   let w = 0;
   let h = 0;
+  let mapFrameL = 0;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   let scrollP = reducedMotion ? 0.5 : 0;
   let smoothP = scrollP;
@@ -189,6 +191,12 @@ export function initFrontiersStory(data, chinaGeo) {
     const rect = sticky.getBoundingClientRect();
     w = Math.max(1, Math.round(rect.width));
     h = Math.max(1, Math.round(rect.height));
+    // Map-safe frame: on wide layouts the left story shell covers ~1/3 of the stage, so fit China to the free area
+    mapFrameL = 0;
+    if (w > 960 && storyShell) {
+      const shellRight = storyShell.getBoundingClientRect().right - rect.left;
+      if (shellRight > 0 && shellRight < w * 0.5) mapFrameL = shellRight + 28;
+    }
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
@@ -253,12 +261,28 @@ export function initFrontiersStory(data, chinaGeo) {
     }
   }
 
-  // Aspect-correct projection slightly shifted right on desktop so left story shell stays clear
+  // Aspect-correct projection: right of left shell on desktop, upper 50% above bottom card on portrait phone!
   function project(lon, lat, camLon, camLat, camZoom) {
     const cos35 = 0.81915;
-    const baseScale = Math.min(w / 58, h / 41) * camZoom;
-    const cx = w > 960 ? w * 0.61 : w * 0.5;
-    const cy = h * 0.51;
+    const isPortrait = w <= 960;
+    let baseScale;
+    let cx;
+    let cy;
+    if (!isPortrait && mapFrameL > 0) {
+      // 73.5°E–135°E spans ~50.4 projected degrees; keep a small margin on both sides of the free area
+      const freeW = Math.max(1, w - mapFrameL - 20);
+      baseScale = Math.min(freeW / 53, h / 41) * camZoom;
+      cx = mapFrameL + freeW * 0.5;
+      cy = h * 0.51;
+    } else if (isPortrait) {
+      baseScale = Math.min(w / 54, (h * 0.48) / 38) * camZoom;
+      cx = w * 0.5;
+      cy = h * 0.29;
+    } else {
+      baseScale = Math.min(w / 58, h / 41) * camZoom;
+      cx = w * 0.5;
+      cy = h * 0.51;
+    }
     return [
       cx + (lon - camLon) * cos35 * baseScale,
       cy + (camLat - lat) * baseScale,

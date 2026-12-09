@@ -2,9 +2,9 @@ import {
   ASIA_CONTEXT_POLYGONS,
   HERO_HUBS,
   HERO_MACRO_CORRIDORS,
-} from "../data/corridors.js?v=20261206b";
-import { adaptiveDamp, damp } from "./scrollEngine.js?v=20261206b";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
+} from "../data/corridors.js?v=20261209d";
+import { adaptiveDamp, damp } from "./scrollEngine.js?v=20261209d";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
 
 const DEG = Math.PI / 180;
 
@@ -516,8 +516,9 @@ export function initHero(data, chinaGeo) {
 
       // 2) Individually tangent-aligned Left-to-Right 3D orbiting glyphs
       const [cr, cg, cb] = ring.color;
+      const ringFs = width < 640 ? Math.max(8.5, ring.fontSize * 0.82) : ring.fontSize;
       ctx.save();
-      ctx.font = `500 ${ring.fontSize}px "JetBrains Mono", "Space Grotesk", "PingFang SC", monospace`;
+      ctx.font = `500 ${ringFs.toFixed(1)}px "JetBrains Mono", "Space Grotesk", "PingFang SC", monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
@@ -564,10 +565,16 @@ export function initHero(data, chinaGeo) {
     canvas.height = Math.max(1, Math.floor(height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Monumental Behance Orbital Systems planetary scale rising from the hero horizon!
+    // Monumental planetary horizon on desktop; centered balanced showcase on portrait phones (zero footer collision!)
+    const isPortrait = height > width * 1.15;
     cx = width * 0.5;
-    cy = height * 0.76;
-    radius = Math.min(width * 0.39, height * 0.56);
+    if (isPortrait) {
+      cy = height * 0.455;
+      radius = Math.min(width * 0.41, height * 0.23);
+    } else {
+      cy = height * 0.76;
+      radius = Math.min(width * 0.39, height * 0.56);
+    }
     cachedW = 0;
     draw(false);
   }

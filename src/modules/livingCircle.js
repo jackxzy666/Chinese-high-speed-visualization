@@ -8,9 +8,9 @@
  * takeover (Auto-Play, Slider, 08:00–11:00 presets, and 6-Hub switching).
  */
 
-import { adaptiveDamp, clamp } from "./scrollEngine.js?v=20261206b";
-import { sonifier } from "./sonification.js?v=20261206b";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
+import { adaptiveDamp, clamp } from "./scrollEngine.js?v=20261209d";
+import { sonifier } from "./sonification.js?v=20261209d";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
 
 const ORIGINS = [
   { city: "郑州市", station: "郑州东站", tag: "中原枢纽 #1" },
@@ -144,8 +144,8 @@ export function initLivingCircle(data, chinaGeo) {
 
   let activeOrigin = ORIGINS[0];
   let activeData = getDestinations(activeOrigin.city);
-  let scrollDriven = !reducedMotion && window.innerWidth > 960;
-  let targetHours = reducedMotion ? 4.0 : scrollDriven ? 0 : 2.6;
+  let scrollDriven = !reducedMotion;
+  let targetHours = reducedMotion ? 4.0 : 0;
   let elapsedHours = targetHours;
   let playing = false;
   let inView = false;
@@ -161,14 +161,20 @@ export function initLivingCircle(data, chinaGeo) {
   let cacheW = 0;
   let cacheH = 0;
 
+  // Frame the whole territory (73.5°E–135°E, 18°N–53.5°N) centred in the panel so Xinjiang and Mohe are not clipped
+  function mapScale() {
+    if (w < 560) return Math.min(w / 54, h / 36) * 0.94;
+    return Math.min(w / 46, h / 34) * 0.92;
+  }
+
   function project(lon, lat) {
     const cos35 = 0.81915;
-    const scale = Math.min(w / 46, h / 34) * 0.96;
+    const scale = mapScale();
     const cx = w * 0.50;
-    const cy = h * 0.53;
+    const cy = h * 0.50;
     return [
-      cx + (lon - 109.5) * cos35 * scale,
-      cy + (33.5 - lat) * scale,
+      cx + (lon - 104.6) * cos35 * scale,
+      cy + (35.8 - lat) * scale,
     ];
   }
 
@@ -228,14 +234,6 @@ export function initLivingCircle(data, chinaGeo) {
     canvas.height = Math.floor(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cacheW = 0;
-    if (window.innerWidth <= 960 && scrollDriven) {
-      scrollDriven = false;
-      if (resumeBtn) resumeBtn.hidden = true;
-      if (elapsedHours < 0.2) {
-        elapsedHours = 2.6;
-        targetHours = 2.6;
-      }
-    }
     renderBaseCache();
     updateReadouts();
     drawMap();
@@ -305,7 +303,7 @@ export function initLivingCircle(data, chinaGeo) {
     ctx.drawImage(baseCache, 0, 0, w, h);
 
     const origPt = project(activeData.originCoord[0], activeData.originCoord[1]);
-    const pxPerDeg = Math.min(w / 46, h / 34) * 0.96;
+    const pxPerDeg = mapScale();
 
     // Expanding isochrone shockwave ring (rough 2.55° per hour at ~280 km/h effective average)
     const waveR = Math.max(4, elapsedHours * 2.55 * pxPerDeg);
@@ -329,6 +327,17 @@ export function initLivingCircle(data, chinaGeo) {
     ctx.restore();
 
     // Draw dynamic radial train beams from origin to all 4h capitals
+    const compactMap = w < 460;
+    const placedLabels = [];
+    // Reserve origin label box so reached city labels never collide with origin station name
+    const origLabelX = clamp(origPt[0] + 10, 8, Math.max(8, w - 82));
+    const origLabelY = clamp(origPt[1] - 10, 14, Math.max(14, h - 10));
+    placedLabels.push({ x0: origLabelX - 4, y0: origLabelY - 12, x1: origLabelX + 76, y1: origLabelY + 4 });
+    // Reserve top-right mobile zone hint pill area on compact canvases
+    if (compactMap) {
+      placedLabels.push({ x0: Math.max(0, w - 210), y0: 0, x1: w, y1: 38 });
+    }
+
     ctx.save();
     ctx.lineCap = "round";
     for (const d of activeData.dests) {
@@ -386,11 +395,24 @@ export function initLivingCircle(data, chinaGeo) {
 
       if (reached) {
         const [ox, oy] = LC_LABEL_OFFSET[d.short] || [7, 3];
-        const lx = clamp(destPt[0] + ox, 8, Math.max(8, w - 78));
+        const text = compactMap ? d.short : `${d.short} ${fmtClock(d.hours)}`;
+        ctx.font = compactMap
+          ? '500 9.5px "Space Grotesk", "PingFang SC", sans-serif'
+          : '500 10px "Space Grotesk", "PingFang SC", sans-serif';
+        const tw = ctx.measureText(text).width;
+        const lx = clamp(destPt[0] + ox, 8, Math.max(8, w - tw - 8));
         const ly = clamp(destPt[1] + oy, 14, Math.max(14, h - 8));
-        ctx.font = '500 10px "Space Grotesk", "PingFang SC", sans-serif';
-        ctx.fillStyle = "#EAF6F3";
-        ctx.fillText(`${d.short} ${fmtClock(d.hours)}`, lx, ly);
+        const box = { x0: lx - 3, y0: ly - 10, x1: lx + tw + 3, y1: ly + 3 };
+        const collides =
+          compactMap &&
+          placedLabels.some(
+            (b) => !(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1)
+          );
+        if (!collides) {
+          placedLabels.push(box);
+          ctx.fillStyle = "#EAF6F3";
+          ctx.fillText(text, lx, ly);
+        }
       }
     }
 
@@ -406,7 +428,7 @@ export function initLivingCircle(data, chinaGeo) {
   }
 
   function updateScroll() {
-    if (reducedMotion || !sticky || window.innerWidth <= 960) return;
+    if (reducedMotion || !sticky) return;
     const rect = section.getBoundingClientRect();
     const scrollable = Math.max(1, section.offsetHeight - sticky.offsetHeight);
     const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
@@ -441,7 +463,7 @@ export function initLivingCircle(data, chinaGeo) {
 
   function releaseScrollControl() {
     scrollDriven = false;
-    if (resumeBtn && !reducedMotion && window.innerWidth > 960) {
+    if (resumeBtn && !reducedMotion) {
       resumeBtn.hidden = false;
     }
   }
@@ -568,7 +590,7 @@ export function initLivingCircle(data, chinaGeo) {
           updateScroll();
           ensureLoop();
         } else {
-          if (!reducedMotion && window.innerWidth > 960 && !playing && !scrollDriven) {
+          if (!reducedMotion && !playing && !scrollDriven) {
             scrollDriven = true;
             if (resumeBtn) resumeBtn.hidden = true;
           }

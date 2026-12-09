@@ -2,9 +2,9 @@ import {
   FONT_SANS,
   fmtNum,
   matchSpeedTier,
-} from "../data/loader.js?v=20261206b";
-import { scrambleText } from "./motion.js?v=20261206b";
-import { escapeHtml } from "../utils/safeDom.js?v=20261206b";
+} from "../data/loader.js?v=20261209d";
+import { scrambleText } from "./motion.js?v=20261209d";
+import { escapeHtml } from "../utils/safeDom.js?v=20261209d";
 
 const TYPE_DOT = {
   干线: "#7AD8C5",
@@ -185,7 +185,7 @@ export function initLedger(data) {
       `<td class="td-num" data-value="${Number(d.sp) || 0}">${escapeHtml(d.sp)}</td>` +
       `<td class="td-num" data-value="${openSort}">${escapeHtml(openDate)}</td>` +
       `<td><span class="type-tag"><i style="background:${TYPE_DOT[d.t] || "#5D706D"}"></i>${escapeHtml(d.t)}</span></td>` +
-      `<td style="text-align:center"><span class="locate-pill">LOCATE</span></td>`;
+      `<td style="text-align:center"><span class="locate-pill">定位</span></td>`;
 
     tr.addEventListener("click", () => openSegmentDrawer(idx, tr));
     return { tr, d, idx };

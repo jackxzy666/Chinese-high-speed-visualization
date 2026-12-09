@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { adaptiveDamp } from "./scrollEngine.js?v=20261206b";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
+import { adaptiveDamp } from "./scrollEngine.js?v=20261209d";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
 
 const MODEL_URL = "./public/models/cr400af.glb";
-const MODEL_CACHE_NAME = "crh-models-20261206b";
+const MODEL_CACHE_NAME = "crh-models-20261209d";
 const CAR_PITCH = 26.256; // Exact CR400AF CAD car pitch (m)
 
 const SUBSYSTEMS = {
@@ -287,6 +287,10 @@ function createHeadlightGlow() {
   return group;
 }
 
+// The nose is already entering frame at scroll 0, so the act never opens on an empty track.
+// (The old start of -154 spent the first ~8% of the act with the whole train off-screen.)
+const TRAIN_ARRIVAL_START_X = 46;
+
 export function initTrainShowcase() {
   const section = document.getElementById("train");
   const canvas = document.getElementById("trainCanvas");
@@ -296,6 +300,7 @@ export function initTrainShowcase() {
     stage: section.querySelector(".train-sticky"),
     calloutsSvg: document.getElementById("trainCalloutsSvg"),
     phaseTag: document.getElementById("trainPhaseTag"),
+    hudTl: section.querySelector(".train-hud-tl"),
     phaseNote: document.getElementById("trainPhaseNote"),
     speedVal: document.getElementById("trainSpeedVal"),
     explodeVal: document.getElementById("trainExplodeVal"),
@@ -305,6 +310,8 @@ export function initTrainShowcase() {
     modeBtns: Array.from(section.querySelectorAll("[data-train-mode]")),
     toggleBtn: document.getElementById("btnTrainExplode"),
     loading: document.getElementById("trainLoading"),
+    loadingText: document.getElementById("trainLoadingText"),
+    loadingFill: document.getElementById("trainLoadingFill"),
     card: document.getElementById("trainTooltip"),
     cardCode: document.getElementById("ttPartCode"),
     cardName: document.getElementById("ttPartName"),
@@ -327,7 +334,8 @@ export function initTrainShowcase() {
     return null;
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const mobileGpuCap = window.innerWidth <= 960 || window.matchMedia?.("(pointer: coarse)")?.matches ? 1.5 : 2;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileGpuCap));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.24;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -577,12 +585,18 @@ export function initTrainShowcase() {
     applyPoseAndRender(0.016, true);
   }
 
+  function setLoadingState(text, ratio = null) {
+    if (ui.loadingText) ui.loadingText.textContent = text;
+    else if (ui.loading) ui.loading.textContent = text;
+    if (ui.loadingFill && ratio != null) {
+      ui.loadingFill.style.transform = `scaleX(${clamp(ratio, 0.04, 1).toFixed(3)})`;
+    }
+  }
+
   function onModelError(err) {
     console.error("[CRH Atlas] Failed to load CR400AF GLB:", err);
-    if (ui.loading) {
-      ui.loading.hidden = false;
-      ui.loading.textContent = "CR400AF 三维模型加载失败 · 请刷新重试";
-    }
+    if (ui.loading) ui.loading.hidden = false;
+    setLoadingState("CR400AF 三维模型加载失败 · 请刷新重试", 0.05);
   }
 
   async function fetchGlbWithCache(url) {
@@ -592,6 +606,7 @@ export function initTrainShowcase() {
         const cache = await caches.open(MODEL_CACHE_NAME);
         const cached = await cache.match(url);
         if (cached && cached.ok) {
+          setLoadingState("本地缓存命中 · 解析 CR400AF 装配体…", 0.92);
           return await cached.arrayBuffer();
         }
         response = await fetch(url);
@@ -617,10 +632,9 @@ export function initTrainShowcase() {
         if (value) {
           chunks.push(value);
           received += value.byteLength;
-          if (ui.loading) {
-            const pct = Math.min(99, Math.round((received / totalBytes) * 100));
-            ui.loading.textContent = `正在载入 CR400AF 三维装配体 · ${pct}%`;
-          }
+          const ratio = Math.min(0.99, received / totalBytes);
+          const pct = Math.min(99, Math.round(ratio * 100));
+          setLoadingState(`正在载入 CR400AF 三维装配体 · ${pct}%`, ratio);
         }
       }
       const merged = new Uint8Array(received);
@@ -629,10 +643,11 @@ export function initTrainShowcase() {
         merged.set(chunk, offset);
         offset += chunk.byteLength;
       }
+      setLoadingState("正在解析 CR400AF 工程层级…", 1);
       return merged.buffer;
     }
 
-    if (ui.loading) ui.loading.textContent = "正在解析 CR400AF 三维装配体…";
+    setLoadingState("正在解析 CR400AF 三维装配体…", 0.72);
     return await response.arrayBuffer();
   }
 
@@ -657,7 +672,7 @@ export function initTrainShowcase() {
     explodeManual: null,
     roofCurrent: prefersReduced ? 1 : 0,
     fullCurrent: prefersReduced ? 1 : 0,
-    trainXCurrent: prefersReduced ? 0 : -154,
+    trainXCurrent: prefersReduced ? 0 : -TRAIN_ARRIVAL_START_X,
     focusedPart: null,
     hoveredPart: null,
     dragYaw: 0,
@@ -734,7 +749,10 @@ export function initTrainShowcase() {
     const w = Math.max(1, Math.round(rect.width));
     const h = Math.max(1, Math.round(rect.height));
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    const aspect = w / h;
+    camera.aspect = aspect;
+    // Widen vertical FOV on portrait phones so the full streamlined CR400AF nose & exploded bogies stay framed!
+    camera.fov = aspect < 1.15 ? clamp(34 / Math.pow(aspect / 1.15, 0.54), 34, 58) : 34;
     camera.updateProjectionMatrix();
   }
 
@@ -777,6 +795,8 @@ export function initTrainShowcase() {
     if (force || phaseKey !== lastHudPhase) {
       lastHudPhase = phaseKey;
       if (ui.phaseTag) ui.phaseTag.textContent = phaseLabel;
+      // Exploded / inspection views need the full stage: fold the documentary photo out of the title card
+      if (ui.hudTl) ui.hudTl.dataset.phase = phaseKey;
       if (ui.phaseNote) ui.phaseNote.textContent = phaseNote;
       ui.stepDots.forEach((el) => {
         el.classList.toggle("active", el.dataset.trainStep === phaseKey);
@@ -889,12 +909,28 @@ export function initTrainShowcase() {
   // Event Listeners
   window.addEventListener("scroll", () => updateScrollState(false), { passive: true });
 
+  let touchPending = false;
+  let touchPointerId = -1;
+  let touchOriginX = 0;
+  let touchOriginY = 0;
+  let activePointerType = "mouse";
+
   canvas.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    state.isDragging = true;
+    if (e.button !== 0 && e.pointerType !== "touch") return;
+    activePointerType = e.pointerType || "mouse";
     state.dragMoved = false;
     state.dragStartX = e.clientX;
     state.dragStartY = e.clientY;
+    if (activePointerType === "touch") {
+      // Never steal vertical page scrolling on touch: wait for clear horizontal orbit intent!
+      touchPending = true;
+      touchPointerId = e.pointerId;
+      touchOriginX = e.clientX;
+      touchOriginY = e.clientY;
+      state.isDragging = false;
+      return;
+    }
+    state.isDragging = true;
     canvas.setPointerCapture(e.pointerId);
     canvas.style.cursor = "grabbing";
   });
@@ -907,20 +943,49 @@ export function initTrainShowcase() {
     pointerNdc.x = (state.pointerX / rect.width) * 2 - 1;
     pointerNdc.y = -(state.pointerY / rect.height) * 2 + 1;
 
+    if (touchPending && e.pointerId === touchPointerId) {
+      const tdx = e.clientX - touchOriginX;
+      const tdy = e.clientY - touchOriginY;
+      if (Math.abs(tdy) > 8 && Math.abs(tdy) >= Math.abs(tdx) * 0.85) {
+        // Vertical scroll intent: abort 3D drag immediately and yield 100% to native smooth scrolling
+        touchPending = false;
+        state.isDragging = false;
+        return;
+      }
+      if (Math.abs(tdx) > 10 && Math.abs(tdx) > Math.abs(tdy) * 1.35) {
+        touchPending = false;
+        state.isDragging = true;
+        state.dragStartX = e.clientX;
+        state.dragStartY = e.clientY;
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+      } else {
+        return;
+      }
+    }
+
     if (state.isDragging) {
       const dx = e.clientX - state.dragStartX;
       const dy = e.clientY - state.dragStartY;
-      if (Math.abs(dx) + Math.abs(dy) > 4) state.dragMoved = true;
+      if (Math.abs(dx) + Math.abs(dy) > 4) {
+        state.dragMoved = true;
+        if (activePointerType === "touch") {
+          document.getElementById("mobTrainHint")?.classList.add("hint-seen");
+        }
+      }
       state.dragStartX = e.clientX;
       state.dragStartY = e.clientY;
       state.targetYaw = clamp(state.targetYaw - dx * 0.0042, -0.78, 0.78);
-      state.targetPitch = clamp(state.targetPitch + dy * 0.0028, -0.22, 0.34);
-    } else {
+      if (activePointerType !== "touch") {
+        state.targetPitch = clamp(state.targetPitch + dy * 0.0028, -0.22, 0.34);
+      }
+    } else if (e.pointerType !== "touch") {
       state.pointerDirty = true;
     }
   });
 
-  canvas.addEventListener("pointerup", (e) => {
+  function endTrainPointer(e) {
+    touchPending = false;
+    touchPointerId = -1;
     if (!state.isDragging) return;
     state.isDragging = false;
     try { canvas.releasePointerCapture(e.pointerId); } catch {}
@@ -932,7 +997,9 @@ export function initTrainShowcase() {
       updatePartButtons();
       applyHighlightAndCard(state.hoveredPart);
     }
-  });
+  }
+  canvas.addEventListener("pointerup", endTrainPointer);
+  canvas.addEventListener("pointercancel", endTrainPointer);
 
   canvas.addEventListener("pointerleave", () => {
     state.pointerActive = false;
@@ -1153,7 +1220,7 @@ export function initTrainShowcase() {
     // Phase 1 (0..0.26): 8-car Arrival glide (350 km/h -> 0 km/h)
     const arriveRaw = clamp(p / 0.26, 0, 1);
     const arrivalNorm = prefersReduced ? 1 : 1 - Math.pow(1 - arriveRaw, 3);
-    const targetTrainX = -154 * (1 - arrivalNorm);
+    const targetTrainX = -TRAIN_ARRIVAL_START_X * (1 - arrivalNorm);
     state.trainXCurrent = snapAll
       ? targetTrainX
       : adaptiveDamp(state.trainXCurrent, targetTrainX, 10, 30, dt, 68);
@@ -1224,6 +1291,15 @@ export function initTrainShowcase() {
       const t2 = Math.max(smoothstep(0.48, 0.76, p), state.fullCurrent * 0.9);
       desiredCamPos.lerpVectors(arriveCamPos, revealCamPos, t1).lerp(explodeCamPos, t2);
       desiredCamTarget.lerpVectors(arriveCamTgt, revealCamTgt, t1).lerp(explodeCamTgt, t2);
+
+      // Pull back smoothly on portrait phone screens so the ENTIRE streamlined nose tip + exploded layers sit comfortably inside 390px with clear margin
+      if (camera.aspect < 1.0) {
+        const pull = camera.aspect < 0.75 ? 1.62 : 1.24;
+        desiredCamTarget.x += camera.aspect < 0.75 ? 2.8 : 0.8;
+        desiredCamTarget.y += 0.65;
+        const relPortrait = desiredCamPos.clone().sub(desiredCamTarget).multiplyScalar(pull);
+        desiredCamPos.copy(desiredCamTarget).add(relPortrait);
+      }
 
       // Phase 4 (0.80..1.0): Sweeping orbital showcase for telemetry inspection
       if (!prefersReduced && p > 0.80) {

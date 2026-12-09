@@ -1,4 +1,5 @@
-import { fmtNum } from "../data/loader.js?v=20261206b";
+import { fmtNum } from "../data/loader.js?v=20261209d";
+import { onLanguageChange, t } from "../utils/i18n.js?v=20261209d";
 
 const GLYPHS = "01/X#·—+:=<>";
 
@@ -193,21 +194,7 @@ export function initMotionSystem() {
   const wfNext = document.getElementById("btnWfNext");
   const wfTop = document.getElementById("btnWfTop");
 
-  const CHAPTER_SHORT = {
-    hero: "00/11 · 序章",
-    manifesto: "01/11 · 态势",
-    train: "02/11 · 复兴号",
-    evolution: "03/11 · 演化",
-    zhongyuan: "04/11 · 中原",
-    livingCircle: "05/11 · 生活圈",
-    frontiers: "06/11 · 疆域",
-    engineering: "07/11 · 工程",
-    cadence: "08/11 · 节律",
-    reachability: "09/11 · 星轮",
-    constellation: "10/11 · 星群",
-    analytics: "10/11 · 运能",
-    ledger: "11/11 · 台账",
-  };
+  // Wayfinder stops mirror the section eyebrows (00 序章 … 12 台账) and follow the active UI language
   const WAYFINDER_STOPS = [
     "hero",
     "manifesto",
@@ -219,9 +206,28 @@ export function initMotionSystem() {
     "engineering",
     "cadence",
     "reachability",
+    "constellation",
     "analytics",
     "ledger",
   ];
+  const WF_TOTAL = String(WAYFINDER_STOPS.length - 1).padStart(2, "0");
+  function wayfinderLabel(id) {
+    const idx = Math.max(0, WAYFINDER_STOPS.indexOf(id));
+    return `${String(idx).padStart(2, "0")}/${WF_TOTAL} · ${t(`nav.${WAYFINDER_STOPS[idx]}`)}`;
+  }
+  // Fixed HUD docks (timeline, wheel controls) tagged [data-wf-avoid]: the wayfinder yields instead of covering them
+  const wfAvoidNodes = [...document.querySelectorAll("[data-wf-avoid]")];
+  function wayfinderCollides() {
+    if (!wayfinder || wayfinder.hidden || !wfAvoidNodes.length) return false;
+    const a = wayfinder.getBoundingClientRect();
+    if (!a.width) return false;
+    for (const node of wfAvoidNodes) {
+      const b = node.getBoundingClientRect();
+      if (!b.width || !b.height) continue;
+      if (a.left - 8 < b.right && a.right + 8 > b.left && a.top - 8 < b.bottom && a.bottom + 8 > b.top) return true;
+    }
+    return false;
+  }
   let currentActiveId = "hero";
 
   function jumpToSectionId(id) {
@@ -233,8 +239,7 @@ export function initMotionSystem() {
   }
 
   function stepWayfinder(dir) {
-    const cur = currentActiveId === "constellation" ? "analytics" : currentActiveId;
-    const idx = Math.max(0, WAYFINDER_STOPS.indexOf(cur));
+    const idx = Math.max(0, WAYFINDER_STOPS.indexOf(currentActiveId));
     const nextIdx = Math.max(0, Math.min(WAYFINDER_STOPS.length - 1, idx + dir));
     jumpToSectionId(WAYFINDER_STOPS[nextIdx]);
   }
@@ -252,7 +257,7 @@ export function initMotionSystem() {
       setChapterMenuOpen(chapterMenuPopover.hidden);
     });
     chapterMenuPopover.addEventListener("click", (e) => {
-      if (e.target.closest("a")) setChapterMenuOpen(false);
+      if (e.target.closest("a, button")) setChapterMenuOpen(false);
     });
     document.addEventListener("click", (e) => {
       if (!chapterMenuPopover.hidden && !chapterMenuPopover.contains(e.target) && e.target !== chapterMenuBtn) {
@@ -260,6 +265,12 @@ export function initMotionSystem() {
       }
     });
   }
+
+  // Secondary entry points (phone tool row, footer terminus) forward to the canonical topbar controls
+  document.addEventListener("click", (e) => {
+    const proxy = e.target.closest?.("[data-proxy-click]");
+    if (proxy) document.getElementById(proxy.dataset.proxyClick)?.click();
+  });
 
   if (wfPrev) wfPrev.addEventListener("click", () => stepWayfinder(-1));
   if (wfNext) wfNext.addEventListener("click", () => stepWayfinder(1));
@@ -337,7 +348,8 @@ export function initMotionSystem() {
     }
     if (wayfinder) {
       wayfinder.hidden = sy < vh * 0.62;
-      if (wfLabel) wfLabel.textContent = CHAPTER_SHORT[activeId] || "01/11 · 态势";
+      if (wfLabel) wfLabel.textContent = wayfinderLabel(activeId);
+      wayfinder.classList.toggle("wf-yield", wayfinderCollides());
     }
 
     // Multi-layer vertical parallax
@@ -389,6 +401,9 @@ export function initMotionSystem() {
     window.addEventListener("scrollend", () => onScrollFrame(), { passive: true });
   }
   onScrollFrame();
+  onLanguageChange(() => {
+    if (wfLabel) wfLabel.textContent = wayfinderLabel(currentActiveId);
+  });
 
   // 4. Pointer-tracked spotlight hover sheen
   document.addEventListener(
@@ -402,4 +417,155 @@ export function initMotionSystem() {
     },
     { passive: true }
   );
+
+  // 5. Reactive Mobile Dual-Zone Scroll Affordances (Horizontal rails + Vertical detail cards)
+  initMobileScrollAffordances();
+}
+
+function initMobileScrollAffordances() {
+  const hscrollUpdaters = [];
+  const vscrollUpdaters = [];
+
+  // 5a. Sync exact visual viewport height (--app-vh) across WeChat / HarmonyOS / Android / iOS Safari
+  const syncViewportHeight = () => {
+    const vh = Math.round(window.visualViewport?.height || window.innerHeight || 0);
+    if (vh >= 240) {
+      document.documentElement.style.setProperty("--app-vh", `${vh}px`);
+    }
+  };
+  syncViewportHeight();
+  window.addEventListener("resize", syncViewportHeight, { passive: true });
+  window.addEventListener("orientationchange", () => setTimeout(syncViewportHeight, 120), { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", syncViewportHeight, { passive: true });
+  }
+
+  // 5b. Gate sticky-section mobile zone hints strictly to their active pinned narrative range
+  const stickyStageIds = ["train", "evolution", "zhongyuan", "livingCircle", "frontiers"];
+  const stickyStageNodes = stickyStageIds
+    .map((id) => document.getElementById(id))
+    .filter(Boolean);
+
+  let stageRaf = 0;
+  const updateStickyStageActive = () => {
+    stageRaf = 0;
+    const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
+    const vh = window.visualViewport?.height || window.innerHeight || 800;
+    for (const sec of stickyStageNodes) {
+      const rect = sec.getBoundingClientRect();
+      // Active ONLY while the sticky narrative stage is actually locked in the viewport
+      // (prevents next chapter's hint pill from leaking into the bottom edge early!)
+      const active = rect.top <= navH + 20 && rect.bottom >= vh - 28;
+      sec.classList.toggle("mob-stage-active", active);
+    }
+  };
+  const scheduleStageSync = () => {
+    if (!stageRaf) stageRaf = requestAnimationFrame(updateStickyStageActive);
+  };
+  window.addEventListener("scroll", scheduleStageSync, { passive: true });
+  window.addEventListener("resize", scheduleStageSync, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", scheduleStageSync, { passive: true });
+  }
+  updateStickyStageActive();
+
+  document.querySelectorAll("[data-hscroll-hint]").forEach((el) => {
+    const isTable = el.getAttribute("data-hscroll-hint") === "table";
+    let host;
+    if (isTable && el.parentElement) {
+      host = el.parentElement;
+      host.classList.add("hscroll-host", "hscroll-host-table");
+    } else {
+      const shell = document.createElement("div");
+      shell.className = "hscroll-host";
+      if (el.parentNode) {
+        el.parentNode.insertBefore(shell, el);
+        shell.appendChild(el);
+      }
+      host = shell;
+    }
+
+    const badge = document.createElement("div");
+    badge.className = isTable ? "hscroll-cue hscroll-cue-table mono" : "hscroll-cue mono";
+    badge.setAttribute("aria-hidden", "true");
+    const labelSpan = document.createElement("span");
+    labelSpan.textContent = t(isTable ? "mob.tableMore" : "mob.hscrollMore");
+    badge.appendChild(labelSpan);
+    host.appendChild(badge);
+
+    const update = () => {
+      const overflow = el.scrollWidth - el.clientWidth;
+      const hasMore = overflow > 10 && el.scrollLeft + el.clientWidth < el.scrollWidth - 8;
+      const hasPrev = overflow > 10 && el.scrollLeft > 10;
+      host.classList.toggle("can-scroll-right", hasMore);
+      host.classList.toggle("can-scroll-left", hasPrev);
+    };
+
+    el.addEventListener("scroll", update, { passive: true });
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+    }
+    if (typeof MutationObserver !== "undefined") {
+      const mo = new MutationObserver(() => requestAnimationFrame(update));
+      mo.observe(el, { childList: true, subtree: true });
+    }
+    hscrollUpdaters.push({ update, labelSpan, key: isTable ? "mob.tableMore" : "mob.hscrollMore" });
+    requestAnimationFrame(update);
+  });
+
+  document.querySelectorAll("[data-vscroll-hint]").forEach((el) => {
+    const cue = document.createElement("div");
+    cue.className = "vscroll-cue mono";
+    cue.setAttribute("aria-hidden", "true");
+    const pill = document.createElement("span");
+    pill.className = "vscroll-cue-pill";
+    pill.textContent = t("mob.cardDetailCue");
+    cue.appendChild(pill);
+    el.appendChild(cue);
+
+    let rafId = 0;
+    const update = () => {
+      rafId = 0;
+      const overflow = el.scrollHeight - el.clientHeight;
+      const hasMore = overflow > 14 && el.scrollTop + el.clientHeight < el.scrollHeight - 12;
+      cue.classList.toggle("is-visible", hasMore);
+      el.classList.toggle("has-vscroll-more", hasMore);
+    };
+    const scheduleUpdate = () => {
+      if (!rafId) rafId = requestAnimationFrame(update);
+    };
+
+    el.addEventListener("scroll", scheduleUpdate, { passive: true });
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(scheduleUpdate);
+      ro.observe(el);
+    }
+    if (typeof MutationObserver !== "undefined") {
+      const mo = new MutationObserver(scheduleUpdate);
+      mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
+    }
+    vscrollUpdaters.push({ update: scheduleUpdate, pill });
+    scheduleUpdate();
+  });
+
+  const refreshAll = () => {
+    syncViewportHeight();
+    updateStickyStageActive();
+    for (const item of hscrollUpdaters) item.update();
+    for (const item of vscrollUpdaters) item.update();
+  };
+
+  window.addEventListener("resize", refreshAll, { passive: true });
+  onLanguageChange(() => {
+    for (const item of hscrollUpdaters) {
+      item.labelSpan.textContent = t(item.key);
+    }
+    for (const item of vscrollUpdaters) {
+      item.pill.textContent = t("mob.cardDetailCue");
+    }
+    requestAnimationFrame(refreshAll);
+  });
+  setTimeout(refreshAll, 500);
+  setTimeout(refreshAll, 1600);
 }

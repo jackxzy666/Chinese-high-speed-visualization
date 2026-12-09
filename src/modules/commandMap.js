@@ -5,13 +5,13 @@ import {
   matchSpeedTier,
   shortCityName,
   speedWidth,
-} from "../data/loader.js?v=20261206b";
+} from "../data/loader.js?v=20261209d";
 import {
   computeTopologyMetrics,
   getMilestoneTag,
-} from "../algorithms/topology.js?v=20261206b";
-import { scrambleText } from "./motion.js?v=20261206b";
-import { sonifier } from "./sonification.js?v=20261206b";
+} from "../algorithms/topology.js?v=20261209d";
+import { scrambleText } from "./motion.js?v=20261209d";
+import { sonifier } from "./sonification.js?v=20261209d";
 import {
   adaptiveDamp,
   clamp,
@@ -19,9 +19,10 @@ import {
   indexToWeightedScroll,
   lerp,
   weightedScrollToContinuous,
-} from "./scrollEngine.js?v=20261206b";
-import { escapeHtml } from "../utils/safeDom.js?v=20261206b";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261206b";
+} from "./scrollEngine.js?v=20261209d";
+import { escapeHtml } from "../utils/safeDom.js?v=20261209d";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
+import { onLanguageChange, t } from "../utils/i18n.js?v=20261209d";
 
 const MAJOR_LEVELS = new Set(["直辖市", "省会"]);
 const GAUGE_CIRC = 2 * Math.PI * 40; // 251.327
@@ -246,16 +247,32 @@ export function initCommandMap(data) {
   const baseSeries = getTopoSeries("all", "all");
   const maxSeriesKm = Math.max(...baseSeries.map((d) => d.totalKm), 1);
 
+  const isTouchViewport = () =>
+    window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 900;
+  const getDefaultZoom = () => (window.innerWidth <= 820 ? 1.02 : 1.18);
+  const getDefaultCenter = () => (window.innerWidth <= 820 ? [104.2, 35.4] : [105.2, 35.8]);
+  let mapPanUnlocked = false;
+
+  function syncMapTouchAction() {
+    const allowDrag = !isTouchViewport() || mapPanUnlocked;
+    const ta = allowDrag ? "none" : "pan-y";
+    mapEl.style.touchAction = ta;
+    mapEl.querySelectorAll("canvas, div").forEach((el) => {
+      el.style.touchAction = ta;
+    });
+  }
+
   // ECharts keeps ONLY the interactive MNR geo base map (zero line/scatter setOption blinks!)
+  // On touch/mobile devices, disable single-finger roam by default so vertical swiping ALWAYS scrolls the story!
   chart.setOption({
     backgroundColor: "transparent",
     textStyle: { fontFamily: FONT_SANS },
     tooltip: { show: false },
     geo: {
       map: "cn",
-      roam: "move",
-      zoom: 1.18,
-      center: [105.2, 35.8],
+      roam: isTouchViewport() ? false : "move",
+      zoom: getDefaultZoom(),
+      center: getDefaultCenter(),
       scaleLimit: { min: 0.85, max: 6 },
       itemStyle: {
         areaColor: THEME.mapArea,
@@ -277,6 +294,7 @@ export function initCommandMap(data) {
       },
     ],
   });
+  syncMapTouchAction();
 
   // Canvas & projection state
   let w = 0;
@@ -291,7 +309,7 @@ export function initCommandMap(data) {
   let focusedHub = null;
   let playing = false;
   let scrollDriven = !reducedMotion;
-  let mapZoom = 1.18;
+  let mapZoom = getDefaultZoom();
   let inView = false;
   let rafId = 0;
   let lastTs = performance.now();
@@ -308,6 +326,9 @@ export function initCommandMap(data) {
     flowCanvas.width = Math.floor(w * dpr);
     flowCanvas.height = Math.floor(h * dpr);
     flowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const allowDrag = !isTouchViewport() || mapPanUnlocked;
+    chart.setOption({ geo: { roam: allowDrag ? "move" : false } });
+    syncMapTouchAction();
     projDirty = true;
   }
 
@@ -743,7 +764,8 @@ export function initCommandMap(data) {
       }
 
       // Major hub label with smooth fade-in and bounding-box collision culling
-      if (c.isMajor && !focusedHub) {
+      // While a custom route is lit, its own station labels take over; hub labels would collide with them
+      if (c.isMajor && !focusedHub && !customRoute) {
         const labelAlpha = clamp(age / 0.3, 0, 1) * 0.82;
         if (labelAlpha > 0.05) {
           const lx = c.px + 6;
@@ -786,6 +808,220 @@ export function initCommandMap(data) {
       }
     }
 
+    drawCustomRoute(nowSec);
+    flowCtx.restore();
+  }
+
+  // ===== Round 3: 284-city shortest-route light trail (AI curator <-> national map linkage) =====
+  let customRoute = null;
+  let routeTimers = [];
+  let routeClearBtn = null;
+
+  function clearCustomRoute() {
+    routeTimers.forEach((id) => clearTimeout(id));
+    routeTimers = [];
+    customRoute = null;
+    if (routeClearBtn) routeClearBtn.hidden = true;
+    drawFlowCanvas(performance.now() / 1000);
+  }
+
+  function ensureRouteClearBtn(label) {
+    if (!routeClearBtn && evoStage) {
+      routeClearBtn = document.createElement("button");
+      routeClearBtn.type = "button";
+      routeClearBtn.className = "route-clear-btn mono";
+      routeClearBtn.addEventListener("click", clearCustomRoute);
+      evoStage.appendChild(routeClearBtn);
+    }
+    if (routeClearBtn) {
+      routeClearBtn.textContent = String(label || "Clear route");
+      routeClearBtn.hidden = false;
+    }
+  }
+
+  function highlightCustomRoute(route, opts = {}) {
+    if (!route || !route.found || !Array.isArray(route.cities) || route.cities.length < 2) return false;
+    const pts = route.cities
+      .map((n) => cityByName.get(n))
+      .filter(Boolean)
+      .map((c) => ({ name: c.n, short: shortCityName(c.n), x: c.x, y: c.yy }));
+    if (pts.length < 2) return false;
+    routeTimers.forEach((id) => clearTimeout(id));
+    routeTimers = [];
+    stopPlay();
+    releaseScrollControl();
+    focusedHub = null;
+    setTargetTime(MAX_TIME, true);
+
+    const n = pts.length;
+    const cum = [0];
+    for (let i = 1; i < n; i++) {
+      const cosLat = Math.cos(((pts[i].y + pts[i - 1].y) * Math.PI) / 360);
+      cum.push(cum[i - 1] + Math.hypot((pts[i].x - pts[i - 1].x) * cosLat, pts[i].y - pts[i - 1].y));
+    }
+    const total = Math.max(1e-6, cum[n - 1]);
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const span = Math.max((maxX - minX) * 0.82, maxY - minY);
+    mapZoom = span > 24 ? 1.18 : span > 13 ? 1.7 : span > 6 ? 2.6 : 3.6;
+    chart.setOption({ geo: { center: [(minX + maxX) / 2, (minY + maxY) / 2], zoom: mapZoom } });
+    projDirty = true;
+    if (resetBtn) resetBtn.hidden = false;
+
+    const dur = reducedMotion ? 1 : clamp(1800 + n * 320, 2600, 6200);
+    customRoute = { pts, cum, total, dur, t0: performance.now(), label: String(opts.label || "") };
+    ensureRouteClearBtn(opts.clearLabel);
+
+    const chimeStep = Math.max(1, Math.ceil(n / 12));
+    for (let i = 0; i < n; i++) {
+      if (i % chimeStep !== 0 && i !== n - 1) continue;
+      const rank = Math.round((i / (n - 1)) * 7);
+      routeTimers.push(
+        setTimeout(() => sonifier.playArrivalChime(pts[i].x, rank), reducedMotion ? 0 : (cum[i] / total) * dur)
+      );
+    }
+    renderAll(true);
+    ensureLoop();
+    return true;
+  }
+
+  function drawCustomRoute(nowSec) {
+    const r = customRoute;
+    if (!r || !flowCtx) return;
+    const px = [];
+    for (const p of r.pts) {
+      const q = chart.convertToPixel("geo", [p.x, p.y]);
+      if (!q || !Number.isFinite(q[0]) || !Number.isFinite(q[1])) return;
+      px.push(q);
+    }
+    const last = px.length - 1;
+    const prog = reducedMotion ? 1 : clamp((performance.now() - r.t0) / r.dur, 0, 1);
+    const reach = prog * r.total;
+    let tip = px[0];
+    const trace = () => {
+      flowCtx.beginPath();
+      flowCtx.moveTo(px[0][0], px[0][1]);
+      for (let i = 1; i <= last; i++) {
+        if (r.cum[i] <= reach) {
+          flowCtx.lineTo(px[i][0], px[i][1]);
+          tip = px[i];
+        } else {
+          const f = clamp((reach - r.cum[i - 1]) / Math.max(1e-6, r.cum[i] - r.cum[i - 1]), 0, 1);
+          tip = [lerp(px[i - 1][0], px[i][0], f), lerp(px[i - 1][1], px[i][1], f)];
+          flowCtx.lineTo(tip[0], tip[1]);
+          break;
+        }
+      }
+      flowCtx.stroke();
+    };
+
+    flowCtx.save();
+    flowCtx.lineCap = "round";
+    flowCtx.lineJoin = "round";
+    flowCtx.strokeStyle = "rgba(229, 141, 53, 0.22)";
+    flowCtx.lineWidth = 9;
+    trace();
+    flowCtx.strokeStyle = "rgba(244, 174, 96, 0.96)";
+    flowCtx.lineWidth = 3.2;
+    trace();
+    flowCtx.strokeStyle = "rgba(255, 244, 222, 0.92)";
+    flowCtx.lineWidth = 1.1;
+    trace();
+
+    if (!reducedMotion) {
+      let hx = tip[0];
+      let hy = tip[1];
+      if (prog >= 1) {
+        const d = ((nowSec * 0.32) % 1) * r.total;
+        for (let i = 1; i <= last; i++) {
+          if (d <= r.cum[i]) {
+            const f = clamp((d - r.cum[i - 1]) / Math.max(1e-6, r.cum[i] - r.cum[i - 1]), 0, 1);
+            hx = lerp(px[i - 1][0], px[i][0], f);
+            hy = lerp(px[i - 1][1], px[i][1], f);
+            break;
+          }
+        }
+      }
+      flowCtx.beginPath();
+      flowCtx.arc(hx, hy, 8, 0, Math.PI * 2);
+      flowCtx.fillStyle = "rgba(255, 226, 170, 0.28)";
+      flowCtx.fill();
+      flowCtx.beginPath();
+      flowCtx.arc(hx, hy, 3, 0, Math.PI * 2);
+      flowCtx.fillStyle = "#FFF6E4";
+      flowCtx.fill();
+    }
+
+    const labelSet = new Set([0, last]);
+    const stepL = Math.ceil(px.length / 5);
+    for (let i = stepL; i < last; i += stepL) labelSet.add(i);
+    flowCtx.font = `600 11px ${FONT_SANS}`;
+    flowCtx.textBaseline = "middle";
+    const routeLabelBox = (q, i) => {
+      const rightSide = q[0] > w - 96;
+      const tx = q[0] + (rightSide ? -10 : 10);
+      const tw = flowCtx.measureText(r.pts[i].short).width;
+      const bx0 = rightSide ? tx - tw : tx;
+      return [bx0 - 3, q[1] - 18, bx0 + tw + 3, q[1] - 2];
+    };
+    // Endpoints always label, so reserve their boxes first; intermediate stops yield on overlap
+    const routeLabelBoxes = [routeLabelBox(px[0], 0), routeLabelBox(px[last], last)];
+    px.forEach((q, i) => {
+      if (r.cum[i] > reach + 1e-9) return;
+      const isEnd = i === 0 || i === last;
+      if (!reducedMotion) {
+        const ph = (nowSec * 0.9 + i * 0.17) % 1;
+        flowCtx.beginPath();
+        flowCtx.arc(q[0], q[1], 4 + ph * 11, 0, Math.PI * 2);
+        flowCtx.strokeStyle = `rgba(244, 174, 96, ${((1 - ph) * 0.5).toFixed(3)})`;
+        flowCtx.lineWidth = 1;
+        flowCtx.stroke();
+      }
+      flowCtx.beginPath();
+      flowCtx.arc(q[0], q[1], isEnd ? 5.4 : 3.2, 0, Math.PI * 2);
+      flowCtx.fillStyle = isEnd ? "#F4AE60" : "#FFE5BE";
+      flowCtx.fill();
+      flowCtx.strokeStyle = "#030506";
+      flowCtx.lineWidth = 1.1;
+      flowCtx.stroke();
+      if (labelSet.has(i)) {
+        const rightSide = q[0] > w - 96;
+        flowCtx.textAlign = rightSide ? "right" : "left";
+        const tx = q[0] + (rightSide ? -10 : 10);
+        if (!isEnd) {
+          const box = routeLabelBox(q, i);
+          if (routeLabelBoxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return;
+          routeLabelBoxes.push(box);
+        }
+        flowCtx.lineWidth = 3;
+        flowCtx.strokeStyle = "rgba(3, 5, 6, 0.92)";
+        flowCtx.strokeText(r.pts[i].short, tx, q[1] - 10);
+        flowCtx.fillStyle = "#FFFFFF";
+        flowCtx.fillText(r.pts[i].short, tx, q[1] - 10);
+      }
+    });
+    flowCtx.textAlign = "left";
+
+    if (r.label && prog > 0.85) {
+      const a = clamp((prog - 0.85) / 0.15, 0, 1);
+      flowCtx.font = `600 11px ${FONT_SANS}`;
+      const tw = flowCtx.measureText(r.label).width + 18;
+      const bx = clamp(px[last][0] - tw / 2, 8, Math.max(8, w - tw - 8));
+      const by = clamp(px[last][1] + 18, 8, Math.max(8, h - 34));
+      flowCtx.globalAlpha = a;
+      flowCtx.fillStyle = "rgba(4, 8, 10, 0.94)";
+      flowCtx.strokeStyle = "#F4AE60";
+      flowCtx.lineWidth = 1;
+      flowCtx.fillRect(bx, by, tw, 24);
+      flowCtx.strokeRect(bx, by, tw, 24);
+      flowCtx.fillStyle = "#FFF3D6";
+      flowCtx.fillText(r.label, bx + 9, by + 12.5);
+      flowCtx.globalAlpha = 1;
+    }
     flowCtx.restore();
   }
 
@@ -940,6 +1176,7 @@ export function initCommandMap(data) {
   mapEl.addEventListener(
     "pointermove",
     (e) => {
+      if (e.pointerType === "touch") return;
       if (!tooltipEl || !evoStage) return;
       const rect = mapEl.getBoundingClientRect();
       const mx = e.clientX - rect.left;
@@ -1000,15 +1237,15 @@ export function initCommandMap(data) {
     mapZoom = clamp(nextZoom, 0.85, 5.5);
     chart.setOption({ geo: { zoom: mapZoom } });
     projDirty = true;
-    if (resetBtn) resetBtn.hidden = Math.abs(mapZoom - 1.18) < 0.05 && !focusedHub;
+    if (resetBtn) resetBtn.hidden = Math.abs(mapZoom - getDefaultZoom()) < 0.05 && !focusedHub;
     drawFlowCanvas(performance.now() / 1000);
   }
 
   function resetCamera() {
     focusedHub = null;
-    mapZoom = 1.18;
+    mapZoom = getDefaultZoom();
     if (resetBtn) resetBtn.hidden = true;
-    chart.setOption({ geo: { center: [105.2, 35.8], zoom: 1.18 } });
+    chart.setOption({ geo: { center: getDefaultCenter(), zoom: mapZoom } });
     projDirty = true;
     renderAll(true);
   }
@@ -1018,9 +1255,29 @@ export function initCommandMap(data) {
   const zoomInBtn = document.getElementById("btnEvoZoomIn");
   const zoomOutBtn = document.getElementById("btnEvoZoomOut");
   const zoomResetBtn = document.getElementById("btnEvoZoomReset");
+  const panToggleBtn = document.getElementById("btnEvoMapPan");
+  const mobEvoHint = document.getElementById("mobEvoHint");
+  function syncEvoHintUi() {
+    if (!mobEvoHint) return;
+    mobEvoHint.textContent = t(mapPanUnlocked ? "mob.zoneEvoPan" : "mob.zoneEvoScroll");
+    mobEvoHint.classList.toggle("is-pan-active", mapPanUnlocked);
+  }
   if (zoomInBtn) zoomInBtn.addEventListener("click", () => applyMapZoom(mapZoom * 1.28));
   if (zoomOutBtn) zoomOutBtn.addEventListener("click", () => applyMapZoom(mapZoom / 1.28));
   if (zoomResetBtn) zoomResetBtn.addEventListener("click", resetCamera);
+  if (panToggleBtn) {
+    panToggleBtn.addEventListener("click", () => {
+      mapPanUnlocked = !mapPanUnlocked;
+      panToggleBtn.classList.toggle("active", mapPanUnlocked);
+      panToggleBtn.setAttribute("aria-pressed", String(mapPanUnlocked));
+      panToggleBtn.title = mapPanUnlocked ? "点击锁定地图，恢复单指滑屏" : "点击解锁自由拖动地图";
+      chart.setOption({ geo: { roam: mapPanUnlocked ? "move" : false } });
+      syncMapTouchAction();
+      syncEvoHintUi();
+    });
+  }
+  onLanguageChange(syncEvoHintUi);
+  syncEvoHintUi();
 
   mapEl.addEventListener(
     "wheel",
@@ -1219,5 +1476,7 @@ export function initCommandMap(data) {
     stopTimelapse: () => {
       stopPlay();
     },
+    highlightCustomRoute,
+    clearCustomRoute,
   };
 }

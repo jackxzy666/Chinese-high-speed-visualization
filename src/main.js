@@ -1,26 +1,26 @@
-import { loadDatasets } from "./data/loader.js?v=20261206b";
-import { initMotionSystem } from "./modules/motion.js?v=20261206b";
-import { initHero } from "./modules/hero.js?v=20261206b";
-import { initManifestoScene, initConstellationScene } from "./modules/scenes.js?v=20261206b";
-import { initTrainShowcase } from "./modules/trainShowcase.js?v=20261206b";
-import { initBridgeVisual } from "./modules/bridgeVisual.js?v=20261206b";
-import { initCommandMap } from "./modules/commandMap.js?v=20261206b";
-import { initZhongyuanStory } from "./modules/zhongyuanStory.js?v=20261206b";
-import { initLivingCircle } from "./modules/livingCircle.js?v=20261206b";
-import { initFrontiersStory } from "./modules/frontiersStory.js?v=20261206b";
-import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261206b";
-import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js?v=20261206b";
-import { initReachability } from "./modules/reachability.js?v=20261206b";
-import { initAnalytics } from "./modules/analytics.js?v=20261206b";
-import { initLedger } from "./modules/ledger.js?v=20261206b";
-import { initMethodologyDialog } from "./modules/methodology.js?v=20261206b";
-import { initRunningTrains } from "./modules/runningTrains.js?v=20261206b";
-import { sonifier } from "./modules/sonification.js?v=20261206b";
-import { initAiCurator } from "./modules/aiCurator.js?v=20261206b";
-import { initExhibitionMode } from "./modules/exhibitionMode.js?v=20261206b";
-import { initVisionControl } from "./modules/visionControl.js?v=20261206b";
-import { createLazySection } from "./utils/lifecycle.js?v=20261206b";
-import { initI18n } from "./utils/i18n.js?v=20261206b";
+import { loadDatasets } from "./data/loader.js?v=20261209d";
+import { initMotionSystem } from "./modules/motion.js?v=20261209d";
+import { initHero } from "./modules/hero.js?v=20261209d";
+import { initManifestoScene, initConstellationScene } from "./modules/scenes.js?v=20261209d";
+import { initTrainShowcase } from "./modules/trainShowcase.js?v=20261209d";
+import { initBridgeVisual } from "./modules/bridgeVisual.js?v=20261209d";
+import { initCommandMap } from "./modules/commandMap.js?v=20261209d";
+import { initZhongyuanStory } from "./modules/zhongyuanStory.js?v=20261209d";
+import { initLivingCircle } from "./modules/livingCircle.js?v=20261209d";
+import { initFrontiersStory } from "./modules/frontiersStory.js?v=20261209d";
+import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261209d";
+import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js?v=20261209d";
+import { initReachability } from "./modules/reachability.js?v=20261209d";
+import { initAnalytics } from "./modules/analytics.js?v=20261209d";
+import { initLedger } from "./modules/ledger.js?v=20261209d";
+import { initMethodologyDialog } from "./modules/methodology.js?v=20261209d";
+import { initRunningTrains } from "./modules/runningTrains.js?v=20261209d";
+import { sonifier } from "./modules/sonification.js?v=20261209d";
+import { initAiCurator } from "./modules/aiCurator.js?v=20261209d";
+import { initExhibitionMode } from "./modules/exhibitionMode.js?v=20261209d";
+import { initVisionControl } from "./modules/visionControl.js?v=20261209d";
+import { createLazySection } from "./utils/lifecycle.js?v=20261209d";
+import { initI18n } from "./utils/i18n.js?v=20261209d";
 
 function initSoundToggleButton() {
   const btn = document.getElementById("btnSoundToggle");
@@ -159,6 +159,12 @@ async function bootstrap() {
       scrollToSectionFraction("reachability", 0, ensureSectionById);
       setTimeout(() => ctrl?.focusHubAndView?.(cityName, viewKey, replayIntro, autoSpin), 360);
     },
+    highlightRoute: (route, opts) => {
+      const ctrl = commandHandle.ensure();
+      scrollToSectionFraction("evolution", 0.04, ensureSectionById);
+      setTimeout(() => ctrl?.highlightCustomRoute?.(route, opts), 420);
+    },
+    clearRoute: () => commandHandle.get()?.clearCustomRoute?.(),
     openRunningMap: () => openRunningMap?.("live"),
     startExhibition: () => exhibitionCtrl?.start?.(),
     toggleExhibition: () => {

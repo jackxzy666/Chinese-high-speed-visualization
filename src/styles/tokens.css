@@ -24,6 +24,7 @@
 
 :root {
   color-scheme: dark;
+  --app-vh: 100svh;
 
   /* True OLED Pitch-Black Space Void (Orbital Systems × ORVION) */
   --bg-void: #000000;

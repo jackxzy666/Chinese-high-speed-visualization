@@ -158,7 +158,12 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const rel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
+  const rel =
+    urlPath === "/"
+      ? "index.html"
+      : urlPath === "/favicon.ico"
+        ? "public/images/favicon.svg"
+        : urlPath.replace(/^\/+/, "");
   if (hasHiddenSegment(rel)) {
     sendError(res, 403, "Forbidden");
     return;

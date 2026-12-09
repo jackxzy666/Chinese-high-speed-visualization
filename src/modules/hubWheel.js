@@ -1,8 +1,8 @@
-import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261206b";
-import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261206b";
-import { sonifier } from "./sonification.js?v=20261206b";
-import { escapeHtml } from "../utils/safeDom.js?v=20261206b";
-import { isPageHidden, observeRenderActivity } from "../utils/lifecycle.js?v=20261206b";
+import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261209d";
+import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261209d";
+import { sonifier } from "./sonification.js?v=20261209d";
+import { escapeHtml } from "../utils/safeDom.js?v=20261209d";
+import { isPageHidden, observeRenderActivity } from "../utils/lifecycle.js?v=20261209d";
 
 const TAU = Math.PI * 2;
 const FOCUS_ANGLE = (-28 * Math.PI) / 180; // Top-right golden reading angle
@@ -766,9 +766,15 @@ export function createHubWheel(data, index, onSelect) {
     else draw();
   }
 
-  // Pointer Drag-to-Rotate & Click-to-Lock
+  // Pointer Drag-to-Rotate & Click-to-Lock (scroll-safe on touchscreens!)
+  canvas.style.touchAction = "pan-y";
+  let wheelTouchPending = false;
+  let wheelTouchId = -1;
+  let wheelOriginX = 0;
+  let wheelOriginY = 0;
+
   canvas.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && e.pointerType !== "touch") return;
     if (introStarted && introElapsed < INTRO_DUR * 0.75) {
       introElapsed = INTRO_DUR * 0.75;
     } else if (!introStarted) {
@@ -779,10 +785,18 @@ export function createHubWheel(data, index, onSelect) {
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    isDragging = true;
     dragMoved = false;
     dragStartPointerAngle = Math.atan2(y - h * 0.5, x - w * 0.5);
     dragStartTargetAngle = targetAngle;
+    if (e.pointerType === "touch") {
+      wheelTouchPending = true;
+      wheelTouchId = e.pointerId;
+      wheelOriginX = e.clientX;
+      wheelOriginY = e.clientY;
+      isDragging = false;
+      return;
+    }
+    isDragging = true;
     canvas.setPointerCapture(e.pointerId);
     canvas.style.cursor = "grabbing";
     ensureAnim();
@@ -792,6 +806,26 @@ export function createHubWheel(data, index, onSelect) {
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
+
+    if (wheelTouchPending && e.pointerId === wheelTouchId) {
+      const tdx = e.clientX - wheelOriginX;
+      const tdy = e.clientY - wheelOriginY;
+      if (Math.abs(tdy) > 8 && Math.abs(tdy) >= Math.abs(tdx) * 0.85) {
+        wheelTouchPending = false;
+        isDragging = false;
+        return;
+      }
+      if (Math.abs(tdx) > 10 && Math.abs(tdx) > Math.abs(tdy) * 1.3) {
+        wheelTouchPending = false;
+        isDragging = true;
+        dragStartPointerAngle = Math.atan2(y - h * 0.5, x - w * 0.5);
+        dragStartTargetAngle = targetAngle;
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+        ensureAnim();
+      } else {
+        return;
+      }
+    }
 
     if (isDragging) {
       const a = Math.atan2(y - h * 0.5, x - w * 0.5);
@@ -804,6 +838,7 @@ export function createHubWheel(data, index, onSelect) {
       return;
     }
 
+    if (e.pointerType === "touch") return;
     const hit = hitTestSpoke(e.clientX, e.clientY);
     const nextHover = hit ? hit.idx : null;
     if (nextHover !== hoveredIdx) {
@@ -813,21 +848,27 @@ export function createHubWheel(data, index, onSelect) {
     }
   });
 
-  canvas.addEventListener("pointerup", (e) => {
-    if (!isDragging) return;
-    isDragging = false;
-    try {
-      canvas.releasePointerCapture(e.pointerId);
-    } catch {}
-    canvas.style.cursor = hoveredIdx != null ? "pointer" : "grab";
-    if (!dragMoved) {
+  function endWheelPointer(e) {
+    const wasTap = (wheelTouchPending || isDragging) && !dragMoved;
+    wheelTouchPending = false;
+    wheelTouchId = -1;
+    if (isDragging) {
+      isDragging = false;
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {}
+      canvas.style.cursor = hoveredIdx != null ? "pointer" : "grab";
+    }
+    if (wasTap && e.type === "pointerup") {
       const hit = hitTestSpoke(e.clientX, e.clientY);
       if (hit) {
         if (typeof onSelect === "function") onSelect(hit.idx);
         else setOrigin(hit.idx, true);
       }
     }
-  });
+  }
+  canvas.addEventListener("pointerup", endWheelPointer);
+  canvas.addEventListener("pointercancel", endWheelPointer);
 
   canvas.addEventListener("pointerleave", () => {
     if (!isDragging && hoveredIdx != null) {

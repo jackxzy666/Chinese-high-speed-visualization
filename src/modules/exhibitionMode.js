@@ -1,5 +1,5 @@
-import { sonifier } from "./sonification.js?v=20261206b";
-import { getLang, onLanguageChange, t } from "../utils/i18n.js?v=20261206b";
+import { sonifier } from "./sonification.js?v=20261209d";
+import { getLang, onLanguageChange, t } from "../utils/i18n.js?v=20261209d";
 
 const MOVEMENTS = [
   {

@@ -4,6 +4,8 @@
  * across navigation, monumental headings, AI Curator, Exhibition Mode, and dual-author credits.
  */
 
+import { EXTRA_DICT } from "./i18nExtra.js?v=20261209d";
+
 const STORAGE_KEY = "crh-atlas-lang";
 const SUPPORTED = ["zh", "en", "fr"];
 
@@ -32,6 +34,9 @@ const DICT = {
     "nav.cadence": "节律",
     "nav.reachability": "可达",
     "nav.ledger": "台账",
+    "nav.hero": "序章",
+    "nav.constellation": "星群",
+    "nav.analytics": "运能",
     "btn.chapters": "章节",
     "btn.sound": "声景",
     "btn.vision": "体感",
@@ -49,6 +54,7 @@ const DICT = {
     "pop.engineering": "极限工程与低碳",
     "pop.cadence": "工程节律与扩散",
     "pop.reachability": "32 枢纽放射星轮",
+    "pop.constellation": "多维拓扑星群",
     "pop.analytics": "宏观运能结构",
     "pop.ledger": "357 区段台账",
     "hero.h1a": "脉动·轨纪",
@@ -76,7 +82,7 @@ const DICT = {
     "ai.placeholder": "输入任意两城规划路径或提问，如：成都到苏州、中老铁路…",
     "ai.send": "提问",
     "ai.prov1K": "01 // DUAL-AUTHOR CURATION · 双作者策展主导",
-    "ai.prov1P": "由杨远航（四川大学）与徐子越（武汉大学）跨校联合创作：确立纯黑 OLED 航天遥测视觉体系、11 幕长卷叙事、中英法三语跨文化传播、程序安全架构与数据清洗分析。",
+    "ai.prov1P": "由杨远航（四川大学）与徐子越（武汉大学）跨校联合创作，指导教师：四川大学艺术学院 许亮；确立纯黑 OLED 铁路遥测视觉体系、13 章（00–12）长卷叙事、中英法三语跨文化传播、程序安全架构与双口径数据治理。",
     "ai.prov2K": "02 // MULTI-AGENT AI · 多智能体协同工程",
     "ai.prov2P": "协同大语言模型与代码智能体（Gemini / Codex）解析 SolidWorks 2020 参数化 CR400AF 工程模型，构建 284 城最短路径与 BFS 图论引擎、32 枢纽放射星轮及自动化质检闭环。",
     "ai.prov3K": "03 // EDGE CV & GENERATIVE AUDIO · 端侧体感与东方声景",
@@ -85,7 +91,11 @@ const DICT = {
     "ai.prov4P": "国铁集团统计公报、自然资源部标准行政区划底图、357 条区段与 32×32 最短旅行时间矩阵、9,315 班 GTFS 时刻表与正晚点实况接口。",
     "footer.brand": "脉动·轨纪",
     "footer.sub": "中国高速铁路时空演化实时生成交互系统",
-    "footer.authors": "双作者：杨远航（四川大学）· 徐子越（武汉大学）",
+    "footer.terminusTitle": "全程终点",
+    "footer.terminusMeta": "357 条区段 · 284 座地级以上城市 · 19 年路网演进",
+    "footer.backToStart": "回到序章 ↑",
+    "footer.startTour": "开启展陈巡航",
+    "footer.authors": "双作者：杨远航（四川大学）· 徐子越（武汉大学）｜指导教师：四川大学艺术学院 许亮",
     "footer.dataSrc": "国铁集团 · 国家铁路局 · 自然资源部标准底图",
     "exh.pause": "暂停巡航",
     "exh.resume": "继续巡航",
@@ -93,6 +103,16 @@ const DICT = {
     "exh.statusAuto": "EXHIBITION AUTO-CURATOR // 展厅自动巡航",
     "exh.statusPaused": "观众自主交互中 · 20 秒无操作自动恢复巡航",
     "exh.statusVisitor": "体感侦测到观众靠近 · 已移交隔空交互控制权",
+    "mob.heroCue": "向下滑屏 · 开启 13 章轨纪",
+    "mob.zoneMapNext": "↕ 滑地图区 · 推进章节",
+    "mob.zoneLivingNext": "↕ 滑地图区 · 推进 07:00—11:00",
+    "mob.zoneTrain": "↕ 竖滑推进拆解 · ↔ 横拖旋转车体",
+    "mob.zoneEvoScroll": "↕ 滑地图推进 2008—2026 · 点 🖐 自由拖图",
+    "mob.zoneEvoPan": "🖐 自由拖图已解锁 · 再点 🖐 恢复滑屏",
+    "mob.zoneWheel": "↔ 横划旋转星盘 · ↕ 竖滑继续浏览",
+    "mob.cardDetailCue": "↕ 卡片内上下滑看详细数据",
+    "mob.hscrollMore": "左右滑动 ›",
+    "mob.tableMore": "左右滑看全列 ›",
   },
   en: {
     pageTitle: "Pulse of the Rails // China HSR Real-Time Generative Interactive Atlas",
@@ -106,6 +126,9 @@ const DICT = {
     "nav.cadence": "Cadence",
     "nav.reachability": "Astrolabe",
     "nav.ledger": "Ledger",
+    "nav.hero": "Prologue",
+    "nav.constellation": "Topology",
+    "nav.analytics": "Capacity",
     "btn.chapters": "Acts",
     "btn.sound": "Sound",
     "btn.vision": "Vision",
@@ -123,6 +146,7 @@ const DICT = {
     "pop.engineering": "Extreme Terrain & Low Carbon",
     "pop.cadence": "Delivery Cadence & Diffusion",
     "pop.reachability": "32-Hub Radial Astrolabe",
+    "pop.constellation": "Multi-Dimensional Topology",
     "pop.analytics": "Macro Capacity Structure",
     "pop.ledger": "357-Segment Full Ledger",
     "hero.h1a": "Pulse of the Rails",
@@ -150,7 +174,7 @@ const DICT = {
     "ai.placeholder": "Ask any two cities or topic, e.g. Chengdu to Suzhou, ASEAN…",
     "ai.send": "Ask",
     "ai.prov1K": "01 // DUAL-AUTHOR CURATION",
-    "ai.prov1P": "Co-created by Yang Yuanhang (Sichuan University) and Xu Ziyue (Wuhan University): pure-black OLED orbital aesthetics, 11-act narrative, ZH/EN/FR cross-cultural curation, application security hardening, and data governance.",
+    "ai.prov1P": "Co-created by Yang Yuanhang (Sichuan University) and Xu Ziyue (Wuhan University), advised by Prof. Xu Liang (College of Arts, Sichuan University): pure-black OLED rail telemetry aesthetics, 13-act (00–12) narrative, ZH/EN/FR curation, application security hardening, and dual-metric data governance.",
     "ai.prov2K": "02 // MULTI-AGENT AI ENGINEERING",
     "ai.prov2P": "Co-engineered with Gemini / Codex agents to parse the SolidWorks 2020 CR400AF CAD assembly, build the 284-city Dijkstra pathfinder & BFS topology engine, 32-hub astrolabe geometry, and automated QA verification.",
     "ai.prov3K": "03 // EDGE COMPUTER VISION & PENTATONIC AUDIO",
@@ -159,7 +183,11 @@ const DICT = {
     "ai.prov4P": "China Railway & NRA bulletins, Ministry of Natural Resources standard GeoJSON, 357 HSR segments, 32×32 minimum-hour matrix, and 9,315-train GTFS & live delay feeds.",
     "footer.brand": "PULSE OF THE RAILS",
     "footer.sub": "China HSR Real-Time Generative Interactive Atlas",
-    "footer.authors": "Co-Authors: Yang Yuanhang (Sichuan Univ.) · Xu Ziyue (Wuhan Univ.)",
+    "footer.terminusTitle": "End of the Line",
+    "footer.terminusMeta": "357 segments · 284 prefecture-level cities · 19 years of growth",
+    "footer.backToStart": "Back to Prologue ↑",
+    "footer.startTour": "Start Kiosk Tour",
+    "footer.authors": "Co-Authors: Yang Yuanhang (SCU) · Xu Ziyue (WHU) | Advisor: Xu Liang (College of Arts, SCU)",
     "footer.dataSrc": "China Railway · NRA · MNR Standard GeoJSON",
     "exh.pause": "Pause Tour",
     "exh.resume": "Resume Tour",
@@ -167,6 +195,16 @@ const DICT = {
     "exh.statusAuto": "EXHIBITION AUTO-CURATOR // BILINGUAL LOOP",
     "exh.statusPaused": "Visitor interacting · resumes auto-tour after 20s idle",
     "exh.statusVisitor": "Visitor detected via Edge CV · gesture control active",
+    "mob.heroCue": "Swipe down · 13-Act Journey",
+    "mob.zoneMapNext": "↕ Swipe map · Next beat",
+    "mob.zoneLivingNext": "↕ Swipe map · 07:00–11:00",
+    "mob.zoneTrain": "↕ Scroll to explode · ↔ Drag to rotate",
+    "mob.zoneEvoScroll": "↕ Scroll 2008–2026 · Tap 🖐 to pan",
+    "mob.zoneEvoPan": "🖐 Map pan active · Tap 🖐 to scroll",
+    "mob.zoneWheel": "↔ Swipe wheel · ↕ Scroll page",
+    "mob.cardDetailCue": "↕ Scroll card for details",
+    "mob.hscrollMore": "Swipe ›",
+    "mob.tableMore": "Swipe columns ›",
   },
   fr: {
     pageTitle: "Pouls du Rail // Atlas Génératif du Réseau Grande Vitesse Chinois",
@@ -180,6 +218,9 @@ const DICT = {
     "nav.cadence": "Rythme",
     "nav.reachability": "Astrolabe",
     "nav.ledger": "Registre",
+    "nav.hero": "Prologue",
+    "nav.constellation": "Topologie",
+    "nav.analytics": "Capacité",
     "btn.chapters": "Actes",
     "btn.sound": "Son",
     "btn.vision": "Gestes",
@@ -197,6 +238,7 @@ const DICT = {
     "pop.engineering": "Reliefs Extrêmes & Bas Carbone",
     "pop.cadence": "Rythme & Diffusion Urbaine",
     "pop.reachability": "Astrolabe des 32 Capitales",
+    "pop.constellation": "Topologie Multidimensionnelle",
     "pop.analytics": "Capacité & Structure",
     "pop.ledger": "Registre des 357 Tronçons",
     "hero.h1a": "Pouls du Rail",
@@ -224,7 +266,7 @@ const DICT = {
     "ai.placeholder": "Demandez deux villes ou un thème, ex. Pékin à Chengdu…",
     "ai.send": "Envoyer",
     "ai.prov1K": "01 // DIRECTION CURATORIALE DUALE",
-    "ai.prov1P": "Co-création de Yang Yuanhang (Univ. du Sichuan) et Xu Ziyue (Univ. de Wuhan) : esthétique OLED orbitale, narration en 11 actes, médiation trilingue ZH/EN/FR, sécurité applicative et gouvernance des données.",
+    "ai.prov1P": "Co-création de Yang Yuanhang (Univ. du Sichuan) et Xu Ziyue (Univ. de Wuhan), sous la direction de Xu Liang (Faculté des Arts, Univ. du Sichuan) : esthétique ferroviaire OLED, narration en 13 actes (00–12), médiation trilingue ZH/EN/FR, sécurité applicative et gouvernance des données.",
     "ai.prov2K": "02 // INGÉNIERIE MULTI-AGENTS IA",
     "ai.prov2P": "Co-développé avec Gemini / Codex : maquette CAO SolidWorks 2020 du CR400AF, moteur Dijkstra sur 284 villes & topologie BFS, astrolabe radial des 32 pôles et assurance qualité automatisée.",
     "ai.prov3K": "03 // VISION LOCALE & PAYSAGE SONORE PENTATONIQUE",
@@ -233,7 +275,11 @@ const DICT = {
     "ai.prov4P": "Bulletins China Railway & NRA, fond cartographique standard MNR, 357 tronçons LGV, matrice 32×32 des temps minimaux et 9 315 circulations GTFS en direct.",
     "footer.brand": "POULS DU RAIL",
     "footer.sub": "Atlas Génératif du Réseau Grande Vitesse Chinois",
-    "footer.authors": "Co-auteurs : Yang Yuanhang (Univ. du Sichuan) · Xu Ziyue (Univ. de Wuhan)",
+    "footer.terminusTitle": "Terminus",
+    "footer.terminusMeta": "357 tronçons · 284 villes-préfectures · 19 ans de croissance",
+    "footer.backToStart": "Retour au Prologue ↑",
+    "footer.startTour": "Lancer la Visite Expo",
+    "footer.authors": "Co-auteurs : Yang Yuanhang (SCU) · Xu Ziyue (WHU) | Direction : Xu Liang (Faculté des Arts, SCU)",
     "footer.dataSrc": "China Railway · NRA · Fond MNR Standard",
     "exh.pause": "Pause",
     "exh.resume": "Reprendre",
@@ -241,6 +287,16 @@ const DICT = {
     "exh.statusAuto": "MODE EXPOSITION // BOUCLE AUTOMATIQUE",
     "exh.statusPaused": "Interaction visiteur · reprise auto après 20 s",
     "exh.statusVisitor": "Visiteur détecté par vision locale · gestes actifs",
+    "mob.heroCue": "Glisser · 13 actes",
+    "mob.zoneMapNext": "↕ Carte · Chapitre suivant",
+    "mob.zoneLivingNext": "↕ Carte · 07h–11h",
+    "mob.zoneTrain": "↕ Éclater · ↔ Pivoter",
+    "mob.zoneEvoScroll": "↕ 2008–2026 · 🖐 déplacer",
+    "mob.zoneEvoPan": "🖐 Déplacement actif · 🖐 verrouiller",
+    "mob.zoneWheel": "↔ Pivoter · ↕ Défiler",
+    "mob.cardDetailCue": "↕ Détails dans la carte",
+    "mob.hscrollMore": "Glisser ›",
+    "mob.tableMore": "Colonnes ›",
   },
 };
 
@@ -264,7 +320,13 @@ export function getLang() {
 }
 
 export function t(key, lang = currentLang) {
-  return DICT[lang]?.[key] ?? DICT.zh[key] ?? key;
+  return (
+    DICT[lang]?.[key] ??
+    EXTRA_DICT[lang]?.[key] ??
+    DICT.zh[key] ??
+    EXTRA_DICT.zh[key] ??
+    key
+  );
 }
 
 export function onLanguageChange(cb) {

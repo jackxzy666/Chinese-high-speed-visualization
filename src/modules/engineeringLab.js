@@ -6,9 +6,9 @@ import {
   FONT_MONO,
   FONT_SANS,
   THEME,
-} from "../data/loader.js?v=20261206b";
-import { observeOnce } from "./scrollEngine.js?v=20261206b";
-import { isPageHidden, observeRenderActivity } from "../utils/lifecycle.js?v=20261206b";
+} from "../data/loader.js?v=20261209d";
+import { observeOnce } from "./scrollEngine.js?v=20261209d";
+import { isPageHidden, observeRenderActivity } from "../utils/lifecycle.js?v=20261209d";
 
 /**
  * Act 7: Extreme Terrain Engineering Profiles & Low-Carbon Comparison Lab
@@ -396,6 +396,10 @@ export function initEngineeringLab() {
 
   // Right ECharts: 800 km Golden Radius — Door-to-Door Hours & Per-Passenger CO2 (g/pkm)
   const carbonChart = window.echarts.init(carbonEl);
+  // The chart now stretches with its card, so follow element size changes rather than window resizes only
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => carbonChart.resize()).observe(carbonEl);
+  }
   function renderCarbon() {
     carbonChart.setOption({
       backgroundColor: "transparent",

@@ -7,12 +7,12 @@ import {
   FONT_SANS,
   THEME,
   shortCityName,
-} from "../data/loader.js?v=20261206b";
-import { buildReachabilityIndex } from "../algorithms/topology.js?v=20261206b";
-import { scrambleText } from "./motion.js?v=20261206b";
-import { observeOnce } from "./scrollEngine.js?v=20261206b";
-import { createHubWheel } from "./hubWheel.js?v=20261206b";
-import { escapeHtml } from "../utils/safeDom.js?v=20261206b";
+} from "../data/loader.js?v=20261209d";
+import { buildReachabilityIndex } from "../algorithms/topology.js?v=20261209d";
+import { scrambleText } from "./motion.js?v=20261209d";
+import { observeOnce } from "./scrollEngine.js?v=20261209d";
+import { createHubWheel } from "./hubWheel.js?v=20261209d";
+import { escapeHtml } from "../utils/safeDom.js?v=20261209d";
 
 const BUCKET_COLOR = {
   b2: "#E6F4F1",
@@ -101,9 +101,9 @@ export function initReachability(data) {
       },
       geo: {
         map: "cn",
-        roam: "move",
-        zoom: 1.18,
-        center: [106.5, 35.4],
+        roam: window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 900 ? false : "move",
+        zoom: window.innerWidth <= 820 ? 1.02 : 1.18,
+        center: [105.6, 35.4],
         scaleLimit: { min: 0.85, max: 5 },
         itemStyle: {
           areaColor: THEME.mapArea,

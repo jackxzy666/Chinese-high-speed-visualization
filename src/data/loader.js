@@ -74,11 +74,18 @@ export function speedWidth(sp) {
   return 1.0;
 }
 
+// Autonomous prefectures carry one or two ethnic-group names before 自治州 (恩施土家族苗族自治州 → 恩施)
+const ETHNIC_PREFECTURE_SUFFIX =
+  /(?:(?:回|藏|苗|彝|壮|布依|朝鲜|侗|白|土家|哈尼|傣|傈僳|景颇|羌|纳西|拉祜|佤|瑶|柯尔克孜)族|蒙古族?|哈萨克族?)+自治州$/;
+
 export function shortCityName(name) {
-  return String(name || "").replace(/(特别行政区|自治州|地区|市)$/, "");
+  const raw = String(name || "");
+  const prefecture = raw.replace(ETHNIC_PREFECTURE_SUFFIX, "");
+  if (prefecture !== raw && prefecture.length >= 2) return prefecture;
+  return raw.replace(/(特别行政区|自治州|地区|市)$/, "");
 }
 
-export const DATA_VERSION = "20261206b";
+export const DATA_VERSION = "20261209d";
 
 export async function loadDatasets() {
   if (window.__HSR_OFFLINE_BUNDLE__) {
