@@ -2,13 +2,13 @@
 
 ```yaml
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
-status: IDLE
-owner: antigravity-exhibition-upgrade
-started_at: 2026-12-09T12:00:00+08:00
-updated_at: 2026-12-09T12:50:00+08:00
-finished_at: 2026-12-09T12:50:00+08:00
-locked_paths: []
-current_task: "Wave 0-4 exhibition upgrade: A1 Poster V7.0, mobile modals/Hero CTA/favicon/OG/3D progress, deep ZH/EN/FR i18n (?v=20261209d), production HTTPS sync"
+status: WORKING
+owner: codex-release
+started_at: 2026-12-16T20:07:51+08:00
+updated_at: 2026-12-16T20:07:51+08:00
+finished_at: null
+locked_paths: ["docs/HANDOFF.md", "index.html", "src/", "tests/"]
+current_task: "原站 13 章发布前复核、修订及 GitHub Pages 与正式站同步"
 ```
 
 ---
