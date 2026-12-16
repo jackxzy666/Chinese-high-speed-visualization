@@ -1,5 +1,6 @@
-import { HSR_CORRIDORS } from "../data/corridors.js?v=20261209d";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
+import { motionPreference, onMotionChange } from "./scrollEngine.js?v=20261216f";
+import { HSR_CORRIDORS } from "../data/corridors.js?v=20261216f";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261216f";
 
 function extractChinaRings(chinaGeo) {
   const rings = [];
@@ -26,7 +27,7 @@ export function initManifestoScene(data, chinaGeo) {
   const canvas = document.getElementById("manifestoCanvas");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reducedMotion = motionPreference().matches;
 
   const chinaRings = extractChinaRings(chinaGeo);
   const hubs = data.C.filter((c) => c.lvl === "直辖市" || c.lvl === "省会");
@@ -175,7 +176,7 @@ export function initManifestoScene(data, chinaGeo) {
 
   const obs = new IntersectionObserver(
     (entries) => {
-      visible = entries[0].isIntersecting;
+      visible = entries.at(-1).isIntersecting;
       if (visible && !reducedMotion && !isPageHidden() && !rafId) rafId = requestAnimationFrame(loop);
       else if (!visible && rafId) {
         cancelAnimationFrame(rafId);
@@ -185,6 +186,14 @@ export function initManifestoScene(data, chinaGeo) {
     { threshold: 0.05 }
   );
   obs.observe(canvas);
+
+  onMotionChange((reduced) => {
+    reducedMotion = reduced;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    draw(false);
+    if (visible && !reduced && !isPageHidden()) rafId = requestAnimationFrame(loop);
+  });
 
   onPageVisibilityChange((hidden) => {
     if (hidden) {
@@ -201,10 +210,11 @@ export function initManifestoScene(data, chinaGeo) {
   resize();
 }
 
-/**
- * Act 4: Behance-style Full-Bleed Constellation Canvas + 3 Staggered Floating Cards with live regional highlight.
- * Renders MNR China map silhouette + aspect-correct clean "八纵八横" corridors.
- */
+import { buildReachabilityIndex, hasConsistentEndpoints } from "../algorithms/topology.js?v=20261216f";
+import { displayCityName, getLang, onLanguageChange } from "../utils/i18n.js?v=20261216f";
+import { escapeHtml } from "../utils/safeDom.js?v=20261216f";
+
+// Chapter 10. A national statistic never implies an east/west corridor.
 export function initConstellationScene(data, chinaGeo) {
   const canvas = document.getElementById("constellationCanvas");
   if (!canvas) return;
@@ -212,7 +222,20 @@ export function initConstellationScene(data, chinaGeo) {
 
   const chinaRings = extractChinaRings(chinaGeo);
   const cities = data.C;
-  let activeRegion = null; // "east" | "west" | "central" | null
+  const cards = [...document.querySelectorAll("#constellation button[data-insight]")];
+  const mapKey = document.getElementById("constellationKey");
+  const cityByName = new Map(cities.map((c) => [c.n, c]));
+  const drawable = data.L.filter((d) => d.d !== 0 && d.a && d.b && hasConsistentEndpoints(d, cityByName));
+  const mapSegments = {
+    speed: drawable.filter((d) => d.sp >= 350),
+    phase: drawable.filter((d) => d.y >= 2014 && d.y <= 2019),
+  };
+  const reach = buildReachabilityIndex(data);
+  const zheng = reach.summaries.find((s) => s.name === "郑州市");
+  const within4h = zheng.destinations.filter((d) => d.hours <= 4 && d.coord);
+  let pinned = null;
+  let active = null;
+  let captions;
   let w = 0,
     h = 0,
     dpr = 1;
@@ -221,8 +244,8 @@ export function initConstellationScene(data, chinaGeo) {
   const totalKm = data.L.reduce((s, d) => s + (d.km || 0), 0);
   const km350 = data.L.filter((d) => d.sp >= 350).reduce((s, d) => s + (d.km || 0), 0);
   const km250 = data.L.filter((d) => d.sp >= 250 && d.sp < 350).reduce((s, d) => s + (d.km || 0), 0);
-  const share350 = totalKm ? (km350 / totalKm) * 100 : 50.5;
-  const share250 = totalKm ? (km250 / totalKm) * 100 : 35.0;
+  const share350 = totalKm ? (km350 / totalKm) * 100 : 0;
+  const share250 = totalKm ? (km250 / totalKm) * 100 : 0;
 
   const shareEl = document.getElementById("fcHighSpeedShare");
   if (shareEl) shareEl.textContent = `${share350.toFixed(1)}%`;
@@ -240,18 +263,25 @@ export function initConstellationScene(data, chinaGeo) {
         <circle r="24" fill="none" stroke="#E58D35" stroke-width="3.5" stroke-linecap="round"
           stroke-dasharray="${c2.toFixed(1)}" stroke-dashoffset="${(c2 * (1 - share250 / 100)).toFixed(1)}"/>
       </g>
-      <g font-family="JetBrains Mono, monospace" font-size="9.5" fill="#98ABA7">
+      <g font-family="JetBrains Mono, monospace" font-size="11.5" fill="#B5CBC6">
         <circle cx="104" cy="34" r="3" fill="#7AD8C5"/>
         <text x="112" y="38">≥350 km/h · ${share350.toFixed(1)}%</text>
         <circle cx="104" cy="56" r="3" fill="#E58D35"/>
-        <text x="112" y="60">250–310 · ${share250.toFixed(1)}%</text>
-        <circle cx="104" cy="78" r="3" fill="#465756"/>
+        <text x="112" y="60">250–310 km/h · ${share250.toFixed(1)}%</text>
+        <circle cx="104" cy="78" r="3" fill="#9BB0AC"/>
         <text x="112" y="82">200 km/h · ${(100 - share350 - share250).toFixed(1)}%</text>
       </g>
     </svg>`;
 
   // Render Mini SVG 2: Annual Growth Phase Sparkline
   const A = data.A;
+  // Match chapter 11's endpoint difference over the five-year interval.
+  const start = A.find((d) => d.y === 2014);
+  const end = A.find((d) => d.y === 2019);
+  const avgKm = Math.round((end.km - start.km) * 10000 / (end.y - start.y));
+  const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+  document.getElementById("fcPeakRate").textContent = fmt(avgKm);
+  document.getElementById("fcHubCount").textContent = zheng.c4;
   const maxNew = Math.max(...A.map((d) => d.new));
   const pts = A.map((d, i) => {
     const x = 14 + (i / (A.length - 1)) * 212;
@@ -276,54 +306,58 @@ export function initConstellationScene(data, chinaGeo) {
         .map(
           (p) =>
             `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="#F4AE60"/>` +
-            `<text x="${p[0].toFixed(1)}" y="${(p[1] - 8).toFixed(1)}" text-anchor="middle" fill="#EEF4F2" font-family="JetBrains Mono, monospace" font-size="9">${p[2]}</text>`
+            `<text x="${p[0].toFixed(1)}" y="${(p[1] - 8).toFixed(1)}" text-anchor="middle" fill="#EEF4F2" font-family="JetBrains Mono, monospace" font-size="11">${p[2]}</text>`
         )
         .join("")}
-      <text x="14" y="100" fill="#5D706D" font-family="JetBrains Mono, monospace" font-size="9">2008</text>
-      <text x="226" y="100" text-anchor="end" fill="#5D706D" font-family="JetBrains Mono, monospace" font-size="9">2024</text>
+      <text x="14" y="100" fill="#9BB0AC" font-family="JetBrains Mono, monospace" font-size="11">2008</text>
+      <text x="226" y="100" text-anchor="end" fill="#9BB0AC" font-family="JetBrains Mono, monospace" font-size="11">2024</text>
     </svg>`;
 
   // Render Mini SVG 3: Central Hub Radial Star Constellation (generous label clearance)
   const hubs = data.HUB.slice(0, 6);
   const hcx = 132,
     hcy = 54;
-  const spokes = hubs
-    .map((hb, idx) => {
-      const ang = (idx / hubs.length) * Math.PI * 2 - Math.PI / 2;
-      const r = 28;
-      const x = hcx + Math.cos(ang) * r;
-      const y = hcy + Math.sin(ang) * r;
-      const cosA = Math.cos(ang);
-      const sinA = Math.sin(ang);
-      const tx = hcx + cosA * (r + 22);
-      const ty = hcy + sinA * (r + 15) + 3;
-      const anchor = Math.abs(cosA) < 0.2 ? "middle" : cosA > 0 ? "start" : "end";
-      return (
-        `<line x1="${hcx}" y1="${hcy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(122,216,197,0.45)" stroke-width="1"/>` +
-        `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.0" fill="${idx === 0 ? "#F4AE60" : "#E6F2EF"}"/>` +
-        `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" fill="#98ABA7" font-family="Space Grotesk, sans-serif" font-size="9.5">${hb.n} ${hb.c4}</text>`
-      );
-    })
-    .join("");
+  function drawHubs() {
+    const spokes = hubs
+      .map((hb, idx) => {
+        const ang = (idx / hubs.length) * Math.PI * 2 - Math.PI / 2;
+        const r = 28;
+        const x = hcx + Math.cos(ang) * r;
+        const y = hcy + Math.sin(ang) * r;
+        const cosA = Math.cos(ang);
+        const sinA = Math.sin(ang);
+        const tx = hcx + cosA * (r + 22);
+        const ty = hcy + sinA * (r + 15) + 3;
+        const anchor = Math.abs(cosA) < 0.2 ? "middle" : cosA > 0 ? "start" : "end";
+        return (
+          `<line x1="${hcx}" y1="${hcy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(122,216,197,0.45)" stroke-width="1"/>` +
+          `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.0" fill="${idx === 0 ? "#F4AE60" : "#E6F2EF"}"/>` +
+          `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" fill="#B5CBC6" font-family="Space Grotesk, sans-serif" font-size="11.5">${escapeHtml(displayCityName(hb.n))} ${hb.c4}</text>`
+        );
+      })
+      .join("");
 
-  document.getElementById("miniHubViz").innerHTML = `
-    <svg viewBox="0 0 264 108" width="264" height="108" aria-hidden="true">
-      <circle cx="${hcx}" cy="${hcy}" r="28" fill="none" stroke="rgba(226,240,236,0.08)" stroke-dasharray="2 4"/>
-      <circle cx="${hcx}" cy="${hcy}" r="15" fill="none" stroke="rgba(226,240,236,0.08)"/>
-      ${spokes}
-      <circle cx="${hcx}" cy="${hcy}" r="4.5" fill="#7AD8C5"/>
-    </svg>`;
+    document.getElementById("miniHubViz").innerHTML = `
+      <svg viewBox="0 0 264 108" width="264" height="108" aria-hidden="true">
+        <circle cx="${hcx}" cy="${hcy}" r="28" fill="none" stroke="rgba(226,240,236,0.08)" stroke-dasharray="2 4"/>
+        <circle cx="${hcx}" cy="${hcy}" r="15" fill="none" stroke="rgba(226,240,236,0.08)"/>
+        ${spokes}
+        <circle cx="${hcx}" cy="${hcy}" r="4.5" fill="#7AD8C5"/>
+      </svg>`;
+
+  }
 
   // True aspect-correct projection centered on China (cos(35°) longitudinal scaling)
   function project(lon, lat) {
     const cos35 = 0.81915;
     const dx = (lon - 104.5) * cos35;
     const dy = 35.8 - lat;
-    const scale = Math.min(w / 62, h / 43) * 0.92;
-    return [w * 0.49 + dx * scale, h * 0.52 + dy * scale];
+    const scale = Math.min(w / 55, h / 40);
+    return [w * 0.5 + dx * scale, h * 0.5 + dy * scale];
   }
 
   function draw() {
+    if (!w || !h) return;
     ctx.clearRect(0, 0, w, h);
 
     // Dot matrix backdrop
@@ -351,27 +385,29 @@ export function initConstellationScene(data, chinaGeo) {
       ctx.stroke();
     }
 
-    // Clean "八纵八横" backbone corridors with regional hover focus
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     for (const c of HSR_CORRIDORS) {
-      const hi = activeRegion && c.region === activeRegion;
       ctx.beginPath();
-      for (let i = 0; i < c.pts.length; i++) {
-        const p = project(c.pts[i][0], c.pts[i][1]);
-        if (i === 0) ctx.moveTo(p[0], p[1]);
-        else ctx.lineTo(p[0], p[1]);
-      }
-      if (hi) {
-        ctx.strokeStyle = "rgba(244, 174, 96, 0.86)";
-        ctx.lineWidth = 2.0;
-      } else {
-        ctx.strokeStyle = activeRegion
-          ? "rgba(120, 148, 144, 0.18)"
-          : c.tier === "primary"
-          ? "rgba(122, 216, 197, 0.46)"
-          : "rgba(156, 188, 182, 0.28)";
-        ctx.lineWidth = c.tier === "primary" ? 1.35 : 0.9;
+      c.pts.forEach(([lon, lat], i) => {
+        const [x, y] = project(lon, lat);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = active ? "rgba(120,148,144,0.16)"
+        : c.tier === "primary" ? "rgba(122,216,197,0.65)" : "rgba(156,188,182,0.36)";
+      ctx.lineWidth = c.tier === "primary" ? 1.45 : 0.9;
+      ctx.stroke();
+    }
+
+    // Segment positions are schematic endpoint chords. Keep the complete ledger in the totals.
+    if (mapSegments[active]) {
+      ctx.strokeStyle = "#F4AE60";
+      ctx.lineWidth = w < 640 ? 1.5 : 2.4;
+      ctx.beginPath();
+      for (const segment of mapSegments[active]) {
+        ctx.moveTo(...project(...segment.a));
+        ctx.lineTo(...project(...segment.b));
       }
       ctx.stroke();
     }
@@ -388,25 +424,29 @@ export function initConstellationScene(data, chinaGeo) {
       ctx.fill();
     }
 
-    // Target reticle on hovered region focal point
-    if (activeRegion) {
-      const foci = {
-        east: [119.2, 32.8],
-        west: [103.8, 35.8],
-        central: [113.65, 34.75],
-      };
-      const fp = project(...foci[activeRegion]);
+    // Dashed arcs encode matrix reachability, never a direct rail alignment.
+    if (active === "hub") {
+      const [x, y] = project(...zheng.coord);
       ctx.save();
-      ctx.strokeStyle = "rgba(244, 174, 96, 0.72)";
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.arc(fp[0], fp[1], 48, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.lineWidth = w < 640 ? 1 : 1.6;
+      for (const d of within4h) {
+        const [u, v] = project(...d.coord);
+        ctx.strokeStyle = "rgba(244,174,96,0.86)";
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo((x + u) / 2 - (v - y) * 0.25, (y + v) / 2 + (u - x) * 0.25, u, v);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(u, v, w < 640 ? 2.2 : 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#F4AE60";
+        ctx.fill();
+      }
       ctx.setLineDash([]);
+      ctx.fillStyle = "#E6F2EF";
       ctx.beginPath();
-      ctx.arc(fp[0], fp[1], 18, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(x, y, w < 640 ? 3.5 : 5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
   }
@@ -422,17 +462,84 @@ export function initConstellationScene(data, chinaGeo) {
     draw();
   }
 
-  document.querySelectorAll(".float-card[data-region]").forEach((card) => {
-    card.addEventListener("mouseenter", () => {
-      activeRegion = card.dataset.region;
-      draw();
+  function showInsight(key) {
+    active = key;
+    mapKey.textContent = captions[key]?.map || captions.overview;
+    mapKey.classList.toggle("is-highlighted", Boolean(key));
+    for (const card of cards) {
+      const id = card.dataset.insight;
+      card.classList.toggle("is-highlighted", id === key);
+      card.setAttribute("aria-pressed", String(id === pinned));
+      card.querySelector(".fc-detail").textContent = id === key ? captions[id].detail : captions[id].context;
+    }
+    draw();
+  }
+
+  function updateCaptions() {
+    const tr = (zh, en, fr) => ({ zh, en, fr })[getLang()];
+    document.getElementById("constellationTitle").textContent = tr("复杂路网，", "One network,", "Un réseau,");
+    document.getElementById("constellationSubtitle").textContent = tr("三维结构洞察。", "three dimensions.", "trois dimensions.");
+    document.querySelector("#constellation .fc-big small").textContent = tr("城", "hubs", "pôles");
+    captions = {
+      overview: tr("全国高铁骨架示意", "National rail corridors", "Grands axes ferroviaires"),
+      speed: {
+        title: tr("速率层级", "Speed tiers", "Vitesses"),
+        label: tr("≥350 km/h 骨干里程占比", "Share at ≥350 km/h", "Part à ≥350 km/h"),
+        map: tr("≥350 km/h · 区段示意", "Segments at ≥350 km/h", "Tronçons à ≥350 km/h"),
+        context: tr(`台账累计 · ${data.L.length} 条区段`, `Registry · ${data.L.length} segments`, `Registre · ${data.L.length} tronçons`),
+        detail: `${fmt(km350)} / ${fmt(totalKm)} km`,
+      },
+      phase: {
+        title: tr("阶段增速", "Network growth", "Croissance"),
+        label: tr("成网期年均增量 km/年", "Growth in km/year", "Gain en km/an"),
+        map: tr("2014–2019 · 开通区段示意", "Openings in 2014–2019", "Ouvertures 2014–2019"),
+        context: tr("2008–2024 · 年度新增里程", "2008–2024 · Annual additions", "2008–2024 · Ajouts annuels"),
+        detail: `2014–2019 · ${fmt(start.km * 10000)} → ${fmt(end.km * 10000)} km`,
+      },
+      hub: {
+        title: tr("中原枢纽辐射", "Hub reach", "Rayonnement"),
+        label: tr("郑州 4 小时可达省会", "Within 4 h of Zhengzhou", "À 4 h de Zhengzhou"),
+        map: tr("郑州 · 4 小时可达关系", "4 h reach from Zhengzhou", "Accessibilité à 4 h de Zhengzhou"),
+        context: tr("4 小时可达枢纽数 · 前六位", "Top 6 hubs by 4 h reach", "Six premiers pôles à 4 h"),
+        detail: tr(
+          `≤2 小时 · ${zheng.c2} 城 / 2–4 小时 · ${zheng.c2to4} 城`,
+          `${zheng.c2} cities in ≤2 h · ${zheng.c2to4} in 2–4 h`,
+          `${zheng.c2} villes en ≤2 h · ${zheng.c2to4} en 2–4 h`
+        ),
+      },
+    };
+    cards.forEach((card, i) => {
+      const copy = captions[card.dataset.insight];
+      card.querySelector(".fc-head .mono").textContent = `0${i + 1} // ${copy.title}`;
+      card.querySelector(".fc-label").textContent = copy.label;
     });
-    card.addEventListener("mouseleave", () => {
-      activeRegion = null;
-      draw();
+    drawHubs();
+    showInsight(active);
+  }
+
+  cards.forEach((card) => {
+    const key = card.dataset.insight;
+    card.addEventListener("pointerenter", (event) => {
+      if (!pinned && event.pointerType === "mouse") showInsight(key);
+    });
+    card.addEventListener("pointerleave", () => {
+      if (!pinned && active === key) showInsight(null);
+    });
+    card.addEventListener("click", () => {
+      pinned = pinned === key ? null : key;
+      showInsight(pinned);
+    });
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && active) {
+        event.preventDefault();
+        pinned = null;
+        showInsight(null);
+      }
     });
   });
 
-  window.addEventListener("resize", resize);
+  updateCaptions();
+  onLanguageChange(updateCaptions);
+  new ResizeObserver(resize).observe(canvas);
   resize();
 }

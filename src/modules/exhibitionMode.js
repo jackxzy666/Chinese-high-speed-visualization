@@ -1,5 +1,5 @@
-import { sonifier } from "./sonification.js?v=20261209d";
-import { getLang, onLanguageChange, t } from "../utils/i18n.js?v=20261209d";
+import { sonifier } from "./sonification.js?v=20261216f";
+import { getLang, onLanguageChange, t } from "../utils/i18n.js?v=20261216f";
 
 const MOVEMENTS = [
   {
@@ -37,8 +37,9 @@ const MOVEMENTS = [
     durationMs: 19500,
     enter: (hooks) => {
       hooks.scrollToSection?.("evolution", 0.04);
-      setTimeout(() => hooks.startEvolutionTimelapse?.(), 650);
     },
+    midway: [{ atMs: 650, run: (hooks) => hooks.startEvolutionTimelapse?.() }],
+    resume: (hooks) => hooks.startEvolutionTimelapse?.(true),
     leave: (hooks) => {
       hooks.stopEvolutionTimelapse?.();
     },
@@ -67,9 +68,11 @@ const MOVEMENTS = [
     durationMs: 15000,
     enter: (hooks) => {
       hooks.scrollToSection?.("livingCircle", 0.15);
-      setTimeout(() => hooks.focusLivingOrigin?.("郑州市", 0, true), 500);
     },
+    leave: (hooks) => hooks.stopLivingPlay?.(),
+    resume: (hooks) => hooks.resumeLivingPlay?.(),
     midway: [
+      { atMs: 500, run: (hooks) => hooks.focusLivingOrigin?.("郑州市", 0, true) },
       {
         atMs: 8200,
         run: (hooks) => hooks.focusLivingOrigin?.("成都市", 0, true),
@@ -100,16 +103,17 @@ const MOVEMENTS = [
     durationMs: 15500,
     enter: (hooks) => {
       hooks.scrollToSection?.("reachability", 0);
-      setTimeout(() => hooks.focusReachHub?.("郑州市", "wheel", true, true), 550);
     },
+    resume: (hooks) => hooks.setReachAutoSpin?.(true),
     midway: [
+      { atMs: 550, run: (hooks) => hooks.focusReachHub?.("郑州市", "wheel", true, true) },
       {
         atMs: 8500,
         run: (hooks) => hooks.focusReachHub?.("成都市", "wheel", false, true),
       },
     ],
     leave: (hooks) => {
-      hooks.focusReachHub?.("郑州市", "wheel", false, false);
+      hooks.setReachAutoSpin?.(false);
     },
   },
 ];
@@ -131,200 +135,234 @@ export function initExhibitionMode(hooks = {}) {
 
   if (!bar) return null;
 
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  reducedMotion.addEventListener?.("change", ({ matches }) => {
+    if (matches) pause("manual");
+  });
   let active = false;
-  let paused = false;
+  let pauseKind = ""; // Explicit pauses never acquire a visitor idle timer.
   let currentIdx = 0;
   let stepTimer = null;
   let idleTimer = null;
-  let midTimers = [];
-
-  if (dotsHost) {
-    dotsHost.innerHTML = MOVEMENTS.map(
-      (m, i) =>
-        `<button type="button" class="exh-dot ${i === 0 ? "active" : ""}" data-exh-idx="${i}" aria-label="${m.zh}"></button>`
-    ).join("");
-    dotsHost.querySelectorAll("[data-exh-idx]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        paused = false;
-        syncPauseUI();
-        runMovement(Number(btn.dataset.exhIdx));
-      });
+  let startupTimer = null;
+  let dueAt = 0;
+  let elapsed = 0;
+  let nextCue = 0;
+  let visitorPresent = false;
+  let panelOpen = false;
+  let restartAfterVisit = false;
+  const idleMs = 20000;
+  const dots = MOVEMENTS.map((movement, index) => {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "exh-dot";
+    dot.dataset.exhIdx = String(index);
+    dot.addEventListener("click", () => {
+      if (!active) return;
+      if (pauseKind !== "manual") pauseKind = "";
+      runMovement(index);
     });
-  }
+    dotsHost?.append(dot);
+    return dot;
+  });
 
   function clearTimers() {
     clearTimeout(stepTimer);
-    stepTimer = null;
     clearTimeout(idleTimer);
-    idleTimer = null;
-    for (const t of midTimers) clearTimeout(t);
-    midTimers = [];
+    stepTimer = idleTimer = null;
   }
 
-  function renderMovementLabels(mv) {
-    if (!mv) return;
+  function syncUI() {
+    const movement = MOVEMENTS[currentIdx];
     const lang = getLang();
-    if (codeEl) codeEl.textContent = mv.code;
-    if (zhEl) zhEl.textContent = lang === "fr" ? mv.fr : lang === "en" ? mv.en : mv.zh;
-    if (enEl) enEl.textContent = lang === "fr" ? mv.en : lang === "en" ? mv.fr : mv.en;
+    if (codeEl) codeEl.textContent = movement.code;
+    if (zhEl) zhEl.textContent = movement[lang];
+    if (enEl) enEl.textContent = lang === "en" ? movement.fr : movement.en;
+    dots.forEach((dot, index) => {
+      dot.classList.toggle("active", index === currentIdx);
+      dot.setAttribute("aria-pressed", String(index === currentIdx));
+      dot.setAttribute("aria-label", MOVEMENTS[index][lang]);
+      dot.title = MOVEMENTS[index][lang];
+    });
+    if (pauseBtn) pauseBtn.textContent = t(pauseKind ? "exh.resume" : "exh.pause");
+    if (exitBtn) exitBtn.textContent = t("exh.exit");
+    const status = pauseKind === "manual" ? "Manual" : panelOpen ? "Panel"
+      : visitorPresent ? "Visitor" : pauseKind ? "Paused" : "Auto";
+    if (statusEl) statusEl.textContent = t(`exh.status${status}`);
+    bar.classList.toggle("paused", Boolean(pauseKind));
   }
+  onLanguageChange(syncUI);
 
-  function syncPauseUI() {
-    if (pauseBtn) {
-      pauseBtn.textContent = paused ? t("exh.resume") : t("exh.pause");
-    }
-    if (exitBtn) {
-      exitBtn.textContent = t("exh.exit");
-    }
-    if (statusEl) {
-      statusEl.textContent = paused ? t("exh.statusPaused") : t("exh.statusAuto");
-    }
-  }
-
-  onLanguageChange(() => {
-    syncPauseUI();
-    renderMovementLabels(MOVEMENTS[currentIdx]);
-  });
-
-  function runMovement(idx) {
-    clearTimers();
-    const prev = MOVEMENTS[currentIdx];
-    if (prev && prev.leave && idx !== currentIdx) {
-      prev.leave(hooks);
-    }
-    currentIdx = ((idx % MOVEMENTS.length) + MOVEMENTS.length) % MOVEMENTS.length;
+  // One cancellable timer owns every cue, including the first animation in a chapter.
+  function scheduleCue() {
+    if (!active || pauseKind) return;
     const mv = MOVEMENTS[currentIdx];
-
-    renderMovementLabels(mv);
-    if (dotsHost) {
-      dotsHost.querySelectorAll(".exh-dot").forEach((d, i) => {
-        d.classList.toggle("active", i === currentIdx);
-      });
-    }
-
-    mv.enter?.(hooks);
-
-    if (!paused && !reducedMotion) {
-      for (const mid of mv.midway || []) {
-        midTimers.push(
-          setTimeout(() => {
-            if (active && !paused) mid.run(hooks);
-          }, mid.atMs)
-        );
+    const cue = mv.midway?.[nextCue];
+    const at = cue?.atMs ?? mv.durationMs;
+    const wait = Math.max(0, at - elapsed);
+    dueAt = performance.now() + wait;
+    stepTimer = setTimeout(() => {
+      stepTimer = null;
+      if (!active || pauseKind) return;
+      if (document.hidden || panelOpen || visitorPresent) {
+        interrupt();
+        return;
       }
-      stepTimer = setTimeout(() => {
-        if (active && !paused) runMovement(currentIdx + 1);
-      }, mv.durationMs);
+      if (!cue) return runMovement(currentIdx + 1);
+      nextCue++;
+      elapsed = at;
+      cue.run(hooks);
+      scheduleCue();
+    }, wait);
+  }
+
+  function runMovement(index) {
+    clearTimers();
+    if (nextCue) MOVEMENTS[currentIdx].leave?.(hooks);
+    currentIdx = index % MOVEMENTS.length;
+    elapsed = nextCue = 0;
+    restartAfterVisit = false;
+    syncUI();
+    MOVEMENTS[currentIdx].enter?.(hooks);
+    scheduleCue();
+  }
+
+  function pause(kind) {
+    if (!active || pauseKind === "manual") return;
+    if (!pauseKind) {
+      const mv = MOVEMENTS[currentIdx];
+      const at = mv.midway?.[nextCue]?.atMs ?? mv.durationMs;
+      if (stepTimer !== null) elapsed = Math.max(elapsed, at - Math.max(0, dueAt - performance.now()));
+      if (nextCue) mv.leave?.(hooks);
+      // Stop an in-flight smooth chapter jump without delaying the visitor's own scroll.
+      window.scrollTo({ top: window.scrollY, behavior: "instant" });
+    }
+    clearTimers();
+    pauseKind = kind;
+    syncUI();
+  }
+
+  function resume() {
+    if (!active || !pauseKind || document.hidden || panelOpen || visitorPresent) return;
+    clearTimers();
+    pauseKind = "";
+    if (restartAfterVisit) {
+      runMovement(currentIdx);
+    } else {
+      syncUI();
+      if (nextCue) MOVEMENTS[currentIdx].resume?.(hooks);
+      scheduleCue();
     }
   }
 
-  function handleVisitorInterrupt(e) {
-    if (!active || paused) return;
-    if (e.target && bar.contains(e.target)) return;
-    if (e.target && toggleBtn && toggleBtn.contains(e.target)) return;
-    paused = true;
-    clearTimers();
-    syncPauseUI();
-    idleTimer = setTimeout(() => {
-      if (active && paused) {
-        paused = false;
-        syncPauseUI();
-        runMovement(currentIdx);
-      }
-    }, 20000);
+  function interrupt(restart = false) {
+    if (!active) return;
+    if (restart) restartAfterVisit = true;
+    if (pauseKind === "manual") return;
+    if (!pauseKind) pause("visitor");
+    clearTimeout(idleTimer);
+    if (!document.hidden && !panelOpen && !visitorPresent) {
+      idleTimer = setTimeout(resume, idleMs);
+    }
+  }
+
+  function handleVisitorInterrupt(event) {
+    if (event.target !== window && (bar.contains(event.target) || toggleBtn?.contains(event.target))) return;
+    if (!active) {
+      clearTimeout(startupTimer);
+      startupTimer = null;
+      return;
+    }
+    interrupt(true);
+  }
+
+  function syncPanels() {
+    const open = Boolean(document.querySelector('dialog[open], .inspector-drawer.open, #chapterMenuPopover:not([hidden])'));
+    if (panelOpen === open) return;
+    panelOpen = open;
+    bar.classList.toggle("panel-open", open);
+    if (active) {
+      interrupt();
+      syncUI();
+    }
   }
 
   function start() {
     if (active) return;
+    clearTimeout(startupTimer);
+    syncPanels();
     active = true;
-    paused = false;
+    pauseKind = reducedMotion.matches ? "manual" : "";
     document.body.classList.add("exhibition-mode");
     bar.hidden = false;
-    if (toggleBtn) {
-      toggleBtn.classList.add("active");
-      toggleBtn.setAttribute("aria-pressed", "true");
-    }
-    syncPauseUI();
+    toggleBtn?.classList.add("active");
+    toggleBtn?.setAttribute("aria-pressed", "true");
     runMovement(0);
+    if (visitorPresent || panelOpen || document.hidden) interrupt();
   }
 
   function stop() {
+    clearTimeout(startupTimer);
     if (!active) return;
+    if (!pauseKind) pause("manual");
     active = false;
-    paused = false;
+    pauseKind = "";
     clearTimers();
-    MOVEMENTS[currentIdx]?.leave?.(hooks);
+    nextCue = 0;
     document.body.classList.remove("exhibition-mode");
+    if (bar.contains(document.activeElement)) toggleBtn?.focus({ preventScroll: true });
     bar.hidden = true;
-    if (toggleBtn) {
-      toggleBtn.classList.remove("active");
-      toggleBtn.setAttribute("aria-pressed", "false");
+    toggleBtn?.classList.remove("active");
+    toggleBtn?.setAttribute("aria-pressed", "false");
+  }
+
+  toggleBtn?.addEventListener("click", () => active ? stop() : start());
+  pauseBtn?.addEventListener("click", () => pauseKind ? resume() : pause("manual"));
+  exitBtn?.addEventListener("click", stop);
+
+  for (const type of ["wheel", "pointerdown", "pointerup", "touchmove", "touchend"]) {
+    window.addEventListener(type, handleVisitorInterrupt, { passive: true });
+  }
+  window.addEventListener("pointermove", (event) => {
+    if (event.buttons) handleVisitorInterrupt(event);
+  }, { passive: true });
+
+  document.addEventListener("visibilitychange", () => interrupt());
+  if (typeof MutationObserver !== "undefined") {
+    const observer = new MutationObserver(syncPanels);
+    document.querySelectorAll("dialog, .inspector-drawer, #chapterMenuPopover").forEach((el) => {
+      observer.observe(el, { attributes: true, attributeFilter: ["open", "hidden", "class"] });
+    });
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.isComposing || panelOpen) return;
+    if (event.defaultPrevented) return handleVisitorInterrupt(event);
+    if (event.target?.closest?.("input, textarea, select, [contenteditable]")) {
+      handleVisitorInterrupt(event);
+      return;
     }
-  }
-
-  if (toggleBtn) {
-    toggleBtn.addEventListener("click", () => {
+    if (event.shiftKey && event.key.toLowerCase() === "e" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
       if (active) stop();
       else start();
-    });
-  }
-
-  if (pauseBtn) {
-    pauseBtn.addEventListener("click", () => {
-      paused = !paused;
-      syncPauseUI();
-      if (paused) {
-        clearTimers();
-      } else {
-        runMovement(currentIdx);
-      }
-    });
-  }
-
-  if (exitBtn) exitBtn.addEventListener("click", stop);
-
-  // Seamless visitor handoff
-  window.addEventListener("wheel", handleVisitorInterrupt, { passive: true });
-  window.addEventListener("pointerdown", handleVisitorInterrupt, { passive: true });
-  window.addEventListener("touchstart", handleVisitorInterrupt, { passive: true });
-
-  document.addEventListener("keydown", (e) => {
-    const tag = e.target?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.shiftKey && (e.key === "E" || e.key === "e")) {
-      e.preventDefault();
-      if (active) stop();
-      else start();
-    } else if (e.key === "Escape" && active) {
+    } else if (event.key === "Escape" && active) {
       stop();
+    } else if (!["Shift", "Alt", "Control", "Meta"].includes(event.key)) {
+      handleVisitorInterrupt(event);
     }
   });
 
-  // Auto-enable when opened via kiosk URL ?mode=exhibition
-  const params = new URLSearchParams(window.location.search);
-  if (params.get("mode") === "exhibition") {
-    setTimeout(() => start(), 600);
+  if (new URLSearchParams(window.location.search).get("mode") === "exhibition") {
+    startupTimer = setTimeout(start, 600);
   }
 
   function notifyVisitorPresence(present) {
-    if (!active) return;
-    if (present && !paused) {
-      paused = true;
-      clearTimers();
-      syncPauseUI();
-      if (statusEl) {
-        statusEl.textContent = t("exh.statusVisitor");
-      }
-    } else if (!present && paused) {
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => {
-        if (active && paused) {
-          paused = false;
-          syncPauseUI();
-          runMovement(currentIdx);
-        }
-      }, 20000);
+    if (visitorPresent === Boolean(present)) return;
+    visitorPresent = Boolean(present);
+    if (active) {
+      interrupt(true);
+      syncUI();
     }
   }
 

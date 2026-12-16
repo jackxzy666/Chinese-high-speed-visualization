@@ -1,6 +1,27 @@
 const DAY_MS = 86400000;
 const BEIJING_OFFSET = 8 * 3600000;
 
+export function normalizeTrainCode(value) {
+  return String(value || "").normalize("NFKC").toUpperCase().replace(/\s+/g, "").replace(/次$/, "");
+}
+
+// A cross-midnight service can occur twice. Prefer the current trip, then
+// today's departure. Exact train numbers precede longer prefixes.
+export function suggestTrainRuns(runs, value, activePoints = [], limit = 5) {
+  const prefix = normalizeTrainCode(value);
+  if (!/^[GDC]\d*$/.test(prefix)) return [];
+  const matches = new Map();
+  const add = (run) => {
+    if (!matches.has(run.code) && run.code.startsWith(prefix)) matches.set(run.code, run);
+  };
+  for (const point of activePoints) add(point.run);
+  for (const run of runs) if (!run.back) add(run);
+  for (const run of runs) if (run.back) add(run);
+  return [...matches.values()]
+    .sort((a, b) => a.code.length - b.code.length || a.code.localeCompare(b.code))
+    .slice(0, limit);
+}
+
 export function beijingClock(epoch = Date.now()) {
   const local = new Date(epoch + BEIJING_OFFSET);
   const iso = local.toISOString();

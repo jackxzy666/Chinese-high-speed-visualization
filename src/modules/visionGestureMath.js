@@ -55,6 +55,74 @@ export class OneEuroFilter {
   }
 }
 
+// Fire once per continuous hold. A single misclassified frame may interrupt
+// a pending hold, but never re-arms an action that already fired.
+export class GestureHold {
+  constructor(holdMs, releaseMs = 180) {
+    this.holdMs = holdMs;
+    this.releaseMs = releaseMs;
+    this.reset();
+  }
+
+  reset() {
+    this.start = null;
+    this.releasedAt = null;
+    this.latched = false;
+    this.progress = 0;
+  }
+
+  // Suspended input breaks a pending hold, but it isn't evidence that
+  // an already recognised pose was released.
+  interrupt() {
+    this.start = this.releasedAt = null;
+    this.progress = 0;
+  }
+
+  update(present, now) {
+    if (this.releasedAt != null && now - this.releasedAt >= this.releaseMs) this.reset();
+    if (!present) {
+      this.start = null;
+      this.progress = 0;
+      if (this.latched) this.releasedAt ??= now;
+      return false;
+    }
+    this.releasedAt = null;
+    if (this.latched) return false;
+    this.start ??= now;
+    this.progress = clamp((now - this.start) / this.holdMs, 0, 1);
+    this.latched = this.progress === 1;
+    return this.latched;
+  }
+}
+
+// A pinch must close on a target already acquired with the pointing finger.
+// A held pinch, a different element or a change of input cannot click again.
+export class AirAim {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.target = null;
+    this.since = null;
+    this.armed = false;
+  }
+
+  update(target, pinched, now) {
+    if (pinched || !target) {
+      const fire = !!target && this.armed && target === this.target;
+      this.reset();
+      return fire;
+    }
+    if (target !== this.target) {
+      this.target = target;
+      this.since = now;
+    }
+    this.armed = now - this.since >= 180;
+    return false;
+  }
+}
+
 function dist2D(a, b) {
   return Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0));
 }
@@ -132,9 +200,11 @@ export function classifyHandPose(lm) {
  */
 export function computeDualHandSpan(hands) {
   if (!Array.isArray(hands) || hands.length < 2) return null;
-  const a = classifyHandPose(hands[0]).palmCenter;
-  const b = classifyHandPose(hands[1]).palmCenter;
-  const dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const a = classifyHandPose(hands[0]);
+  const b = classifyHandPose(hands[1]);
+  if (a.pose !== "OPEN_PALM" || b.pose !== "OPEN_PALM") return null;
+  if (Math.abs(a.palmCenter[1] - b.palmCenter[1]) > 0.25) return null;
+  const dist = Math.abs(a.palmCenter[0] - b.palmCenter[0]);
   return clamp((dist - 0.14) / 0.5, 0, 1);
 }
 
@@ -187,13 +257,12 @@ export function estimateBodyTelemetry(pose) {
 
   let armSpan = null;
   const wrVis = Math.min(lWr?.visibility ?? 1, rWr?.visibility ?? 1);
-  if (presence && wrVis >= 0.45 && shoulderSpan > 0.08) {
-    const wristDist = dist2D(lWr, rWr);
-    const ratio = wristDist / shoulderSpan;
-    // Trigger wingspan telemetry only when wrists spread meaningfully wider than resting stance
-    if (ratio > 1.25) {
-      armSpan = clamp((ratio - 1.25) / 2.1, 0, 1);
-    }
+  // A relaxed arm at either side, or one raised hand, must not operate the dial.
+  if (presence && lWr && rWr && wrVis >= 0.55 &&
+      Math.max(lWr.y, rWr.y) < (lSh.y + rSh.y) / 2 + shoulderSpan * 0.95 &&
+      Math.abs(lWr.y - rWr.y) <= shoulderSpan * 0.85) {
+    const ratio = Math.abs(lWr.x - rWr.x) / shoulderSpan;
+    if (ratio >= 1.05) armSpan = clamp((ratio - 1.25) / 2.1, 0, 1);
   }
 
   return {
@@ -205,25 +274,17 @@ export function estimateBodyTelemetry(pose) {
   };
 }
 
-/**
- * Tremor-free museum-pace continuous vertical palm velocity-zone scroll:
- * - Upper zone (normY < 0.34): smooth upward velocity (-135..-540 px/s)
- * - Lower zone (normY > 0.66): smooth downward velocity (+135..+540 px/s)
- * - Middle neutral band (0.34..0.66): strictly 0 px/s (zero hand-tremor jitter)
- */
-export function evaluateVerticalScrollRate(normY, _dy = 0, dtSec = 0.033, _viewportH = 900) {
+// Ease out of the central rest band without a 135 px/s velocity discontinuity.
+// Farther from the centre the original top speed and travel distance are retained.
+export function evaluateVerticalScrollRate(normY, _dy = 0, dtSec = 0.033) {
   const dt = clamp(dtSec, 0.008, 0.12);
-  if (normY < 0.34) {
-    const t = clamp((0.34 - normY) / 0.28, 0, 1);
-    const speedPxPerSec = -(135 + 405 * t * t);
-    return { speedPxPerSec, pxDelta: speedPxPerSec * dt, zone: "UP", intensity: t };
-  }
-  if (normY > 0.66) {
-    const t = clamp((normY - 0.66) / 0.28, 0, 1);
-    const speedPxPerSec = 135 + 405 * t * t;
-    return { speedPxPerSec, pxDelta: speedPxPerSec * dt, zone: "DOWN", intensity: t };
-  }
-  return { speedPxPerSec: 0, pxDelta: 0, zone: "NEUTRAL", intensity: 0 };
+  const edge = Math.abs(normY - 0.5) - 0.16;
+  if (edge < 1e-6) return { speedPxPerSec: 0, pxDelta: 0, zone: "NEUTRAL", intensity: 0 };
+  const intensity = clamp(edge / 0.28, 0, 1);
+  const ramp = Math.min(1, edge / 0.05);
+  const speed = (135 + 405 * intensity ** 2) * ramp ** 2 * (3 - 2 * ramp);
+  const speedPxPerSec = normY < 0.5 ? -speed : speed;
+  return { speedPxPerSec, pxDelta: speedPxPerSec * dt, zone: normY < 0.5 ? "UP" : "DOWN", intensity };
 }
 
 /**
@@ -231,14 +292,15 @@ export function evaluateVerticalScrollRate(normY, _dy = 0, dtSec = 0.033, _viewp
  */
 export function stepSmoothScrollVelocity(currentVel, targetVel, dtSec) {
   const dt = clamp(dtSec, 0.004, 0.05);
-  const lambda = Math.abs(targetVel) > 1 ? 6.5 : 11.5;
+  if (currentVel * targetVel < 0) currentVel = 0;
+  const lambda = Math.abs(targetVel) > 1 ? 6.5 : 18;
   const alpha = 1 - Math.exp(-lambda * dt);
   const next = currentVel + (targetVel - currentVel) * alpha;
   return targetVel === 0 && Math.abs(next) < 6 ? 0 : next;
 }
 
 /**
- * Rolling-window (80..320ms) horizontal swipe detector with continuous same-direction cadence
+ * Rolling-window (80..280ms) horizontal swipe detector with continuous same-direction cadence
  * and opposite-direction anti-rebound guard so return strokes never undo the previous page flip.
  */
 export function detectHorizontalSwipe(history, nowMs, lastSwipeMs = 0, lastSwipeDir = 0) {
@@ -249,16 +311,29 @@ export function detectHorizontalSwipe(history, nowMs, lastSwipeMs = 0, lastSwipe
   const cur = history[history.length - 1];
   let best = null;
   let bestAbsDx = 0;
+  let moving = null;
 
   for (let i = history.length - 2; i >= 0; i--) {
     const s = history[i];
     const age = cur.t - s.t;
     if (age < 80) continue;
-    if (age > 260) break;
+    if (age > 280) break;
     const absDx = Math.abs(cur.x - s.x);
     if (absDx > bestAbsDx) {
       bestAbsDx = absDx;
       best = s;
+    }
+    // A stationary lead-in can dilute a deliberate short flick. Match a
+    // moving sub-window, but reject an isolated tracking jump or hand swap.
+    if (absDx < 0.14 || absDx < 1.3 * Math.abs(cur.y - s.y) ||
+        absDx * 1000 < 0.82 * age || (moving && absDx <= Math.abs(cur.x - moving.x))) continue;
+    const sign = Math.sign(cur.x - s.x);
+    for (let j = i + 1; j < history.length - 1; j++) {
+      const mid = history[j];
+      if (sign * (mid.x - s.x) > 0.022 && sign * (cur.x - mid.x) > 0.022) {
+        moving = s;
+        break;
+      }
     }
   }
 
@@ -266,6 +341,7 @@ export function detectHorizontalSwipe(history, nowMs, lastSwipeMs = 0, lastSwipe
     return { triggered: false, dir: 0, progress: 0, avgVx: 0 };
   }
 
+  if (moving) best = moving;
   const spanDx = cur.x - best.x;
   const spanDy = cur.y - best.y;
   const spanDt = Math.max(0.08, (cur.t - best.t) / 1000);
@@ -274,9 +350,7 @@ export function detectHorizontalSwipe(history, nowMs, lastSwipeMs = 0, lastSwipe
   const isHorizLikely = Math.abs(spanDx) >= Math.abs(spanDy) * 1.1;
   const progress = isHorizLikely ? clamp(spanDx / 0.14, -1, 1) : 0;
 
-  const horizontalDominant = Math.abs(spanDx) >= Math.abs(spanDy) * 1.3;
-  // Require deliberate flick speed (>= 0.82/s) so relaxed hand-return strokes (~0.5-0.75/s) never rebound
-  if (!horizontalDominant || Math.abs(spanDx) < 0.14 || Math.abs(avgVx) < 0.82) {
+  if (!moving) {
     return { triggered: false, dir: 0, progress, avgVx };
   }
 
@@ -284,14 +358,7 @@ export function detectHorizontalSwipe(history, nowMs, lastSwipeMs = 0, lastSwipe
   const dir = spanDx < 0 ? 1 : -1;
   const elapsed = nowMs - lastSwipeMs;
 
-  let allowed = false;
-  if (lastSwipeDir === 0 || dir === lastSwipeDir) {
-    allowed = elapsed >= 520;
-  } else {
-    allowed =
-      elapsed >= 1250 ||
-      (elapsed >= 520 && Math.abs(avgVx) >= 1.35 && Math.abs(spanDx) >= 0.20);
-  }
+  const allowed = !lastSwipeDir || elapsed >= (dir === lastSwipeDir ? 520 : 1150);
 
   return {
     triggered: allowed,

@@ -1,4 +1,6 @@
 import {
+  AirAim,
+  GestureHold,
   OneEuroFilter,
   clamp,
   classifyHandPose,
@@ -8,28 +10,14 @@ import {
   evaluateVerticalScrollRate,
   selectPrimaryPose,
   stepSmoothScrollVelocity,
-} from "./visionGestureMath.js?v=20261209d";
-import { sonifier } from "./sonification.js?v=20261209d";
-import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261209d";
+} from "./visionGestureMath.js?v=20261216f";
+import { activeChapterAt, chapterSections } from "./scrollEngine.js?v=20261216f";
+import { sonifier } from "./sonification.js?v=20261216f";
+import { CHAPTER_GUIDES, initVisionGuide } from "./visionGuide.js?v=20261216f";
 
 const FIST_HOLD_MS = 1300;
 const STARTUP_LOCK_GRACE_MS = 2200;
 const PALM_UNLOCK_MS = 650;
-
-const NAV_STOPS = [
-  "hero",
-  "manifesto",
-  "train",
-  "evolution",
-  "zhongyuan",
-  "livingCircle",
-  "frontiers",
-  "engineering",
-  "cadence",
-  "reachability",
-  "analytics",
-  "ledger",
-];
 
 // MediaPipe 21-point hand bone connections
 const HAND_BONES = [
@@ -64,7 +52,7 @@ const DEFAULT_HAND_BYTES = 7_550_000;
  * - Default OLED Privacy Vector Mode (renders glowing skeletons only, no face video)
  * - Context-aware sculpting per act + universal swipe page flip + air cursor pinch click
  */
-export function initVisionControl(hooks = {}) {
+export function initVisionControl(hooks = {}, { supportsWebGL = true } = {}) {
   const toggleBtn = document.getElementById("btnVisionToggle");
   const pipEl = document.getElementById("visionHudPip");
   const videoEl = document.getElementById("visionVideo");
@@ -72,7 +60,9 @@ export function initVisionControl(hooks = {}) {
   const cmdEl = document.getElementById("visionCmdBadge");
   const statusEl = document.getElementById("visionStatusText");
   const modeBtn = document.getElementById("btnVisionViewMode");
+  const enableBtn = document.getElementById("btnVisionEnable");
   const demoBtn = document.getElementById("btnVisionDemo");
+  const pauseBtn = document.getElementById("btnVisionPause");
   const closeBtn = document.getElementById("btnVisionClose");
   const cursorEl = document.getElementById("visionAirCursor");
   const edgeFlashEl = document.getElementById("visionEdgeFlash");
@@ -80,7 +70,11 @@ export function initVisionControl(hooks = {}) {
   if (!toggleBtn || !pipEl || !skelCanvas) return null;
 
   const sctx = skelCanvas.getContext("2d");
+  const sections = chapterSections();
+  const NAV_STOPS = sections.map((section) => section.dataset.sec);
 
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let sessionId = 0;
   let active = false;
   let demoMode = false;
   let loading = false;
@@ -109,19 +103,31 @@ export function initVisionControl(hooks = {}) {
   const fPalmY = new OneEuroFilter(1.8, 2.2);
   const fSpan = new OneEuroFilter(1.2, 0.4);
 
-  let prevPalmX = null;
-  let prevPalmY = null;
-  let prevPalmTs = 0;
+  const fBody = new OneEuroFilter(1.35, 0.65);
+  const fistHold = new GestureHold(FIST_HOLD_MS);
+  const unlockHold = new GestureHold(PALM_UNLOCK_MS);
+  const victoryHold = new GestureHold(220, 220);
+  const aim = new AirAim();
   let palmHistory = [];
-  let lastOpenPalmMs = 0;
-  let lastSwipeMs = 0;
+  let lastOpenPalmMs = -Infinity;
+  let lastSwipeMs = -Infinity;
   let lastSwipeDir = 0;
   let pendingNavIdx = null;
   let pendingNavUntilMs = 0;
-  let lastVictoryMs = 0;
-  let lastPinchClickMs = 0;
-  let prevPinched = false;
-  let fistStartMs = 0;
+  let lastPinchClickMs = -Infinity;
+  let lastSampleMs = 0;
+  let lastGestureChapter = "";
+  let lastSpanMs = -Infinity;
+  let lastSpanValue = null;
+  let parallaxChapter = null;
+  let zoneSince = 0;
+  let activeZone = "NEUTRAL";
+  let scrollReadyUntil = -Infinity;
+  let pausedByButton = false;
+  let neutralSince = 0;
+  let scrubOrigin = null;
+  let manualUntilMs = 0;
+  const manualPointers = new Set();
   let locked = false;
   let prevDialAngle = null;
   let lastScrubYear = -1;
@@ -131,14 +137,13 @@ export function initVisionControl(hooks = {}) {
   let cmdHoldUntil = 0;
   let scrollSyncRaf = 0;
   let visionReadyMs = 0;
-  let palmUnlockStartMs = 0;
   let hoveredEl = null;
   let scrollVelTarget = 0;
   let scrollVelCurrent = 0;
   let scrollSubPx = 0;
   let lastRafMs = 0;
   let inputMode = "camera"; // "camera" | "video" | "fixture" | "demo"
-  let activeSource = "";
+  let returnFocus = null;
   let fixtureScenario = null;
   let fixtureStartMs = 0;
   let fixtureCanvas = null;
@@ -146,7 +151,7 @@ export function initVisionControl(hooks = {}) {
   let fixtureImgs = {};
   let lastFixtureInferMs = 0;
   let lastTelemetrySyncMs = 0;
-  let lastMonitoredScrollY = 0;
+  let detectionErrors = 0;
 
   function createEmptyTelemetry() {
     return {
@@ -160,6 +165,10 @@ export function initVisionControl(hooks = {}) {
       swipeCount: 0,
       swipeDirs: [],
       lockCount: 0,
+      victoryCount: 0,
+      pinchCount: 0,
+      spanUpdates: 0,
+      trackingGaps: 0,
       unlockCount: 0,
       scrollReversalsInHold: 0,
       minScrollY: 0,
@@ -257,7 +266,8 @@ export function initVisionControl(hooks = {}) {
       }
       drawCropped(fixtureImgs.openPalm, 0.50, 0.50, camX, 0.50, 180);
     } else if (fixtureScenario === "victory_wireframe") {
-      drawCropped(fixtureImgs.victory, 0, 1, 0.50, 0.50, 210);
+      // Show the entire photograph, with the fingers large enough for palm detection.
+      drawCropped(fixtureImgs.victory, 0, 1, 0.50, 0.50, h);
     } else if (fixtureScenario === "fist_lock") {
       const t = elapsedSec % 6.0;
       if (t < 2.4) {
@@ -283,16 +293,83 @@ export function initVisionControl(hooks = {}) {
     scrollSubPx = 0;
   }
 
-  window.addEventListener("wheel", () => {
-    pendingNavIdx = null;
-    haltSmoothScroll();
-  }, { passive: true });
-  window.addEventListener("pointerdown", (e) => {
-    if (!pipEl.contains(e.target)) {
-      pendingNavIdx = null;
-      haltSmoothScroll();
+  function clearPalm(dropout = false) {
+    // A single lost or duplicate detection must stop motion immediately.
+    // Retain a short, time-bounded trace for matching the next real hand.
+    if (!dropout) {
+      scrollReadyUntil = -Infinity;
+      palmHistory = [];
     }
-  }, { passive: true });
+    lastOpenPalmMs = -Infinity;
+    prevDialAngle = null;
+    neutralSince = 0;
+    scrubOrigin = null;
+    activeZone = "NEUTRAL";
+    telemetry.lastScrollZone = "NEUTRAL";
+    fPalmX.reset();
+    fPalmY.reset();
+  }
+
+  function clearParallax() {
+    if (parallaxChapter === "hero") hooks.clearHeroParallax?.();
+    if (parallaxChapter === "train") hooks.setTrainVisionYaw?.(0);
+    parallaxChapter = null;
+    fBody.reset();
+  }
+
+  function interruptTracking() {
+    haltSmoothScroll();
+    clearPalm();
+    hideCursor();
+    fistHold.interrupt();
+    victoryHold.interrupt();
+    unlockHold.reset();
+    fSpan.reset();
+    lastSpanMs = -Infinity;
+    lastSpanValue = null;
+    lastScrubYear = -1;
+    clearParallax();
+  }
+
+  function yieldToManualInput() {
+    if (!active || demoMode) return;
+    const now = performance.now();
+    manualUntilMs = now + 750;
+    pendingNavIdx = null;
+    interruptTracking();
+  }
+
+  window.addEventListener("wheel", yieldToManualInput, { passive: true });
+  window.addEventListener("pointerdown", (e) => {
+    if (!active || demoMode || pipEl.contains(e.target)) return;
+    manualPointers.add(e.pointerId);
+    yieldToManualInput();
+  }, { passive: true, capture: true });
+  function endManualInput(e) {
+    if (manualPointers.delete(e.pointerId)) yieldToManualInput();
+  }
+  window.addEventListener("pointerup", endManualInput, true);
+  window.addEventListener("pointercancel", endManualInput, true);
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !pipEl.hidden && !document.querySelector("dialog[open], .inspector-drawer.open, #chapterMenuPopover:not([hidden])")) {
+      dismiss();
+      return;
+    }
+    yieldToManualInput();
+  }, true);
+  window.addEventListener("blur", () => {
+    manualPointers.clear();
+    yieldToManualInput();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      manualPointers.clear();
+      yieldToManualInput();
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    if (active || loading || !pipEl.hidden) stop();
+  });
 
   function clearAirHover() {
     if (hoveredEl) {
@@ -301,25 +378,68 @@ export function initVisionControl(hooks = {}) {
     }
   }
 
+  function pauseByButton() {
+    if (!active || demoMode || loading || !pauseBtn) return;
+    if (locked) return unlockManual();
+    pausedByButton = true;
+    locked = true;
+    telemetry.lockCount++;
+    pendingNavIdx = null;
+    interruptTracking();
+    lastSampleMs = lastRafMs = 0;
+    lastPoseFrame = null;
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+    if (lastPresence) hooks.onVisitorPresence?.(false);
+    lastPresence = false;
+    guide.setActiveGesture(null);
+    guide.setLivePose("手动暂停", false);
+    guide.hideToast();
+    pipEl.classList.add("manual-pause");
+    pauseBtn.textContent = "恢复";
+    pauseBtn.title = "恢复手势识别";
+    setCommand(inputMode === "camera" ? "已暂停 · 摄像头仍连接" : "已暂停 · 点恢复继续", 800);
+    drawSkeletonOverlay([], null);
+    syncTelemetryDom(performance.now(), true);
+  }
+
   function unlockManual() {
     if (!locked) return;
     locked = false;
+    if (pausedByButton) {
+      pausedByButton = false;
+      pipEl.classList.remove("manual-pause");
+      if (!rafId) rafId = requestAnimationFrame(visionLoop);
+    }
+    if (pauseBtn) {
+      pauseBtn.hidden = false;
+      pauseBtn.textContent = "暂停";
+      pauseBtn.title = "暂停手势识别，摄像头保持连接";
+    }
     telemetry.unlockCount++;
-    fistStartMs = 0;
-    palmUnlockStartMs = 0;
+    interruptTracking();
+    manualUntilMs = performance.now() + 420;
     guide.setLocked(false);
-    setCommand("UNLOCKED // 恢复体感操控", 1100);
+    setCommand("已恢复 · 单掌回到中央", 950);
     guide.showToast("swipe", "已恢复体感操控", "可继续挥手翻页或互动", 1500);
     sonifier.playHubLock(10);
   }
 
   function handleTryGesture(gestureId) {
+    if (locked) {
+      guide.showToast("fist", "体感已暂停", pausedByButton ? "点「恢复」后继续" : "请先张掌或点「解锁」", 1200);
+      return;
+    }
+    if (loading) return;
+    if (!active && !pipEl.hidden) startDemoPreview();
+    if (demoMode) guide.setActiveGesture(gestureId);
     const actId = getActiveSectionId();
     if (gestureId === "swipe") {
-      stepChapter(1);
+      stepChapter(actId === NAV_STOPS.at(-1) ? -1 : 1);
     } else if (gestureId === "scroll") {
-      window.scrollBy({ top: Math.round(window.innerHeight * 0.65), behavior: "smooth" });
-      guide.showToast("scroll", "已试演 · 张掌缓移滚卷", "对着镜头张掌上下缓移即可控制滚动", 1600);
+      const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      window.scrollBy({ top: Math.round(window.innerHeight * (atEnd ? -0.65 : 0.65)), behavior: reducedMotion.matches ? "instant" : "smooth" });
+      guide.showToast("scroll", atEnd ? "试演 · 向上滚动" : "试演 · 向下滚动", "抬高手掌向上，放低向下，回到中央停住", 1600);
     } else if (gestureId === "victory") {
       if (actId === "train") {
         hooks.toggleTrainWireframe?.();
@@ -334,28 +454,27 @@ export function initVisionControl(hooks = {}) {
         hooks.toggleTrainExplode?.();
         guide.showToast("spread", "已试演 · 复兴号分层拆解", "张开双臂或双掌可无级控制拆解幅度", 1800);
       } else if (actId === "livingCircle") {
-        hooks.setLivingVisionHour?.(3.2);
-        guide.showToast("spread", "已试演 · 生活圈时间推进", "双掌/双臂张合可实时推演 07:00→11:00", 1800);
+        const hour = Number(document.getElementById("lcClockDisplay")?.textContent.slice(0, 2)) >= 9 ? 0 : 2;
+        hooks.setLivingVisionHour?.(hour);
+        guide.showToast("spread", hour ? "双掌拉开 · 09:00" : "双掌合拢 · 07:00", "真实操作可以连续控制 07:00 到 11:00", 1600);
       } else {
         hooks.scrollToSection?.("train", 0.56);
         guide.showToast("spread", "已定位至复兴号章节", "在此幕张开双掌即可拆解 7 大工程子系统", 1800);
       }
     } else if (gestureId === "dial") {
       if (actId !== "reachability") hooks.scrollToSection?.("reachability", 0);
+      document.querySelector('#reachViewSwitch [data-view="wheel"]:not(.active)')?.click();
       hooks.rotateWheelBy?.(0.55);
       guide.showToast("dial", "已试演 · 旋转 32 枢纽星轮", "对着镜头顺逆转动手腕即可隔空拨盘", 1800);
     } else if (gestureId === "scrub") {
-      hooks.stepEvolutionBy?.(3);
+      const year = Number(document.getElementById("yearSlider")?.value);
+      hooks.stepEvolutionBy?.(year >= 2026 ? -18.95 : 3);
       guide.showToast("scrub", "已试演 · 推演演化年份", "在此幕张开单掌左右平移即可定位年份", 1800);
-    } else if (gestureId === "fist") {
-      locked = !locked;
-      guide.setLocked(locked);
-      guide.showToast(
-        locked ? "fist" : "swipe",
-        locked ? "画面已定格锁定" : "已恢复体感操控",
-        locked ? "张开五指保持 0.6 秒或点「解锁」恢复" : "可继续挥手翻页或隔空互动",
-        1800
-      );
+    } else if (gestureId === "pinch") {
+      // A safe local target for practicing an air click without a camera.
+      const side = document.getElementById("btnVisionDockSide");
+      side?.click();
+      guide.showToast("pinch", "试演 · 点中了换边按钮", "食指瞄准按钮，亮圈后轻捏，松开再试", 1600);
     } else {
       guide.openAtlas();
     }
@@ -364,11 +483,21 @@ export function initVisionControl(hooks = {}) {
   const guide = initVisionGuide({
     onUnlock: unlockManual,
     onTryGesture: handleTryGesture,
+    onToggleDock: () => window.dispatchEvent(new Event("crh:vision-dock")),
   });
+
+  function guideChapter() {
+    const actual = getActiveSectionId();
+    if (pendingNavIdx != null && NAV_STOPS[pendingNavIdx] !== actual &&
+        performance.now() < pendingNavUntilMs) return NAV_STOPS[pendingNavIdx];
+    pendingNavIdx = null;
+    return actual;
+  }
 
   function syncChapterGuide() {
     if (!active && pipEl.hidden) return;
-    guide.setChapter(getActiveSectionId());
+    guide.setChapter(guideChapter());
+    if (demoMode) syncTelemetryDom(performance.now());
   }
 
   function onWindowScroll() {
@@ -388,11 +517,11 @@ export function initVisionControl(hooks = {}) {
     const now = performance.now();
     if (holdMs === 0 && now < cmdHoldUntil) return;
     if (holdMs > 0) cmdHoldUntil = now + holdMs;
-    if (cmdEl) cmdEl.textContent = text;
+    if (cmdEl && cmdEl.textContent !== text) cmdEl.textContent = text;
   }
 
   function triggerEdgeFlash(dir) {
-    if (!edgeFlashEl) return;
+    if (!edgeFlashEl || reducedMotion.matches) return;
     edgeFlashEl.classList.remove("flash-next", "flash-prev");
     void edgeFlashEl.offsetWidth;
     edgeFlashEl.classList.add(dir > 0 ? "flash-next" : "flash-prev");
@@ -403,94 +532,83 @@ export function initVisionControl(hooks = {}) {
   }
 
   function getActiveSectionId() {
-    const vh = window.innerHeight || 900;
-    const threshold = vh * 0.42;
-    let best = "hero";
-    for (const id of NAV_STOPS) {
-      const el = document.getElementById(id);
-      if (el && el.getBoundingClientRect().top <= threshold) {
-        best = id;
-      }
-    }
-    return best;
+    return activeChapterAt(sections, window.innerHeight);
   }
 
   function stepChapter(dir) {
+    if (locked || (dir !== 1 && dir !== -1)) return false;
     haltSmoothScroll();
     const now = performance.now();
-    const baseIdx =
-      pendingNavIdx != null && now < pendingNavUntilMs
-        ? pendingNavIdx
-        : Math.max(0, NAV_STOPS.indexOf(getActiveSectionId()));
-    const nextIdx = clamp(baseIdx + dir, 0, NAV_STOPS.length - 1);
+    const baseIdx = Math.max(0, NAV_STOPS.indexOf(guideChapter()));
+    const nextIdx = baseIdx + dir;
+    const targetId = NAV_STOPS[nextIdx];
+    if (!targetId) {
+      const title = dir > 0 ? "已到最后一章" : "已在序章";
+      guide.showToast("swipe", title, dir > 0 ? "向右挥手回到上一章" : "向左挥手进入下一章", 1250);
+      setCommand(title, 1100);
+      return false;
+    }
     pendingNavIdx = nextIdx;
     pendingNavUntilMs = now + 1800;
-
-    const targetId = NAV_STOPS[nextIdx];
-    const targetLabel = CHAPTER_GUIDES[targetId]?.label || targetId.toUpperCase();
+    const label = CHAPTER_GUIDES[targetId]?.label || targetId;
     hooks.scrollToSection?.(targetId, 0);
     triggerEdgeFlash(dir);
     guide.setChapter(targetId);
-    guide.showToast(
-      "swipe",
-      dir > 0 ? `下一幕 → ${targetLabel}` : `← 上一幕 ${targetLabel}`,
-      "可连续同方向挥手快速翻页",
-      1500
-    );
-    setCommand(dir > 0 ? `SWIPE NEXT → ${targetId.toUpperCase()}` : `← SWIPE PREV ${targetId.toUpperCase()}`, 1100);
+    guide.showToast("swipe", (dir > 0 ? "下一章  " : "上一章  ") + label, "慢慢收手，回到中央可继续挥手", 1350);
+    setCommand(label, 1050);
     sonifier.playCorridorPulse({ speed: dir > 0 ? 350 : 250, lon: dir > 0 ? 122 : 96, intensity: 0.78 });
+    return true;
   }
 
   function hideCursor() {
     if (cursorEl) cursorEl.hidden = true;
     clearAirHover();
+    aim.reset();
+    fCursorX.reset();
+    fCursorY.reset();
   }
 
-  function updateAirCursor(normX, normY, isPinch, tSec) {
+  function updateAirCursor(normX, normY, isPinch, now) {
     if (!cursorEl) return;
-    const sx = fCursorX.filter(1 - normX, tSec) * window.innerWidth;
-    const sy = fCursorY.filter(normY, tSec) * window.innerHeight;
+    const sx = fCursorX.filter(1 - normX, now / 1000) * window.innerWidth;
+    const sy = fCursorY.filter(normY, now / 1000) * window.innerHeight;
     cursorEl.hidden = false;
     cursorEl.classList.toggle("pinching", isPinch);
     cursorEl.style.transform = `translate3d(${Math.round(sx)}px, ${Math.round(sy)}px, 0)`;
 
-    // Live interactive target highlight beneath air reticle
-    cursorEl.hidden = true;
+    // pointer-events:none on the reticle keeps it out of the hit test.
     const target = document.elementFromPoint(sx, sy);
-    cursorEl.hidden = false;
-    const interactive = target?.closest?.("button, a, .pill, .hub-btn, [data-open-running]");
-    const validTarget = interactive && !pipEl.contains(interactive) ? interactive : null;
-
-    if (validTarget !== hoveredEl) {
+    const interactive = target?.closest?.('button, a[href^="#"]');
+    const valid = interactive && !interactive.matches(':disabled, [aria-disabled="true"]') &&
+      !interactive.closest('[inert], [hidden], [aria-hidden="true"], #visionHudPip, #btnVisionToggle, #visionActionToast')
+      ? interactive : null;
+    if (valid !== hoveredEl) {
       clearAirHover();
-      if (validTarget) {
-        hoveredEl = validTarget;
-        hoveredEl.classList.add("vision-air-hover");
-      }
+      hoveredEl = valid;
+      hoveredEl?.classList.add("vision-air-hover");
     }
-
-    if (validTarget && !isPinch) {
-      const label = (validTarget.textContent || validTarget.getAttribute("aria-label") || "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 12);
-      if (label) setCommand(`瞄准：${label} · 捏合点击`);
-    }
-
-    const now = performance.now();
-    if (isPinch && !prevPinched && now - lastPinchClickMs > 550) {
+    const clicked = aim.update(valid, isPinch, now);
+    cursorEl.classList.toggle("ready", aim.armed);
+    const label = (valid?.getAttribute("aria-label") || valid?.textContent || valid?.title || "按钮")
+      .replace(/\s+/g, " ").trim().slice(0, 14);
+    if (clicked && now - lastPinchClickMs >= 480) {
       lastPinchClickMs = now;
-      if (validTarget) {
-        validTarget.click();
-        setCommand("PINCH CLICK ✓", 900);
-        guide.showToast("pinch", "隔空捏合点击 ✓", "", 1100);
-        sonifier.playHubLock(11);
-      }
+      telemetry.pinchCount++;
+      hideCursor();
+      valid.click();
+      setCommand("已点选 · " + label, 900);
+      guide.showToast("pinch", "已点选 · " + label, "松开手指后可再次瞄准", 1050);
+      sonifier.playHubLock(11);
+    } else if (isPinch) {
+      setCommand("松开手指 · 先用食指瞄准按钮");
+    } else if (valid) {
+      setCommand((aim.armed ? "可以捏合 · " : "瞄准中 · ") + label);
+    } else {
+      setCommand("食指瞄准按钮 · 亮圈后轻捏");
     }
-    prevPinched = isPinch;
   }
 
-  function drawSkeletonOverlay(hands, pose, demoPhase = null, feedback = null) {
+  function drawSkeletonOverlay(hands, pose, feedback = null) {
     const w = skelCanvas.width;
     const h = skelCanvas.height;
     sctx.clearRect(0, 0, w, h);
@@ -616,38 +734,6 @@ export function initVisionControl(hooks = {}) {
       }
     }
 
-    // Synthetic holographic skeleton demo preview when camera is unavailable
-    if (demoPhase != null) {
-      const sway = Math.sin(demoPhase * 1.4) * 16;
-      const spread = (Math.sin(demoPhase * 0.9) * 0.5 + 0.5) * 42;
-      const cx = w * 0.5 + sway * 0.35;
-      const shY = h * 0.42;
-      sctx.strokeStyle = "rgba(122, 216, 197, 0.65)";
-      sctx.lineWidth = 1.7;
-      sctx.beginPath();
-      sctx.moveTo(cx - 26, shY);
-      sctx.lineTo(cx + 26, shY);
-      sctx.moveTo(cx - 26, shY);
-      sctx.lineTo(cx - 42 - spread * 0.5, shY + 26);
-      sctx.lineTo(cx - 52 - spread, shY + 8);
-      sctx.moveTo(cx + 26, shY);
-      sctx.lineTo(cx + 42 + spread * 0.5, shY + 26);
-      sctx.lineTo(cx + 52 + spread, shY + 8);
-      sctx.stroke();
-
-      for (const [px, py] of [
-        [cx - 26, shY],
-        [cx + 26, shY],
-        [cx - 52 - spread, shY + 8],
-        [cx + 52 + spread, shY + 8],
-      ]) {
-        sctx.beginPath();
-        sctx.arc(px, py, 3.2, 0, Math.PI * 2);
-        sctx.fillStyle = "#F4AE60";
-        sctx.fill();
-      }
-    }
-
     // Live Fist Hold radial progress ring (prevents accidental lock surprise)
     if (feedback && feedback.fistProgress > 0.08 && feedback.fistCenter) {
       const fx = (1 - feedback.fistCenter[0]) * w;
@@ -675,265 +761,280 @@ export function initVisionControl(hooks = {}) {
     }
   }
 
-  function processDetections(hands, primaryPose, nowMs) {
-    const tSec = nowMs / 1000;
-    const actId = getActiveSectionId();
-    guide.setChapter(actId);
-    scrollVelTarget = 0;
-    canvasFeedback = {
-      fistProgress: 0,
-      fistCenter: null,
-      swipeProgress: 0,
-      scrollZone: "NEUTRAL",
-      scrollIntensity: 0,
-    };
-    const body = estimateBodyTelemetry(primaryPose);
+  function indicate(pose, gesture, message, detected = true) {
+    guide.setLivePose(pose, detected);
+    guide.setActiveGesture(gesture);
+    if (message) setCommand(message);
+  }
 
-    // 1. Visitor Presence Handoff & Body Parallax
+  function updateBody(body, actId, now) {
+    const chapter = body.presence && !locked && (actId === "hero" || actId === "train") ? actId : null;
+    if (parallaxChapter !== chapter) clearParallax();
+    if (!chapter) return;
+    parallaxChapter = chapter;
+    const x = fBody.filter(body.parallaxX, now / 1000);
+    if (actId === "hero") hooks.setHeroParallax?.(x, 0);
+    else hooks.setTrainVisionYaw?.(x * 0.48);
+  }
+
+  function updateLock(hand, now) {
+    const isFist = hand?.pose === "FIST";
+    const warming = !locked && now - visionReadyMs < STARTUP_LOCK_GRACE_MS;
+    const toggle = fistHold.update(isFist && !warming, now);
+    const palm = locked && hand?.pose === "OPEN_PALM";
+    const unlock = unlockHold.update(palm, now);
+    if (!isFist && !locked) return false;
+    hideCursor();
+    clearPalm();
+    haltSmoothScroll();
+    if (toggle || unlock) {
+      if (locked) {
+        unlockManual();
+      } else {
+        locked = true;
+        telemetry.lockCount++;
+        clearParallax();
+        pendingNavIdx = null;
+        guide.setLocked(true);
+        if (pauseBtn) pauseBtn.hidden = true;
+        indicate("已暂停", "fist");
+        setCommand("体感已暂停 · 张掌约 0.7 秒恢复", 1200);
+        guide.showToast("fist", "已暂停体感", "张开五指稍停、再握拳或点「解锁」恢复", 1900);
+        sonifier.playHubLock(4);
+      }
+    } else if (warming) {
+      indicate("手势预热", null, "先张开手掌，稍后可以握拳暂停");
+    } else if (palm || (isFist && !fistHold.latched)) {
+      const progress = palm ? unlockHold.progress : fistHold.progress;
+      canvasFeedback.fistProgress = progress;
+      canvasFeedback.fistCenter = hand.palmCenter;
+      const text = locked ? "解锁中" : "暂停中";
+      indicate(text, "fist", (palm ? "保持张掌" : "保持握拳") + " · " + Math.round(progress * 100) + "%");
+    } else {
+      indicate(locked ? "已暂停" : "已恢复", "fist", locked ? "张掌约 0.7 秒或点「解锁」" : "松开手指再操作");
+    }
+    return true;
+  }
+
+  function updateSpan(span, actId, now) {
+    if (now - lastSpanMs > 230) {
+      fSpan.reset();
+      lastSpanValue = null;
+    }
+    lastSpanMs = now;
+    hideCursor();
+    clearPalm();
+    haltSmoothScroll();
+    const value = fSpan.filter(span, now / 1000);
+    const train = actId === "train";
+    // Only redraw the train or clock on visible changes, including end stops.
+    const step = train ? 100 : 240;
+    const units = Math.round(value * step);
+    if (units !== lastSpanValue) {
+      lastSpanValue = units;
+      if (train) hooks.setTrainVisionExplode?.(units / 100);
+      else hooks.setLivingVisionHour?.(units / 60);
+      telemetry.spanUpdates++;
+    }
+    const clock = String(7 + Math.floor(units / 60)).padStart(2, "0") + ":" + String(units % 60).padStart(2, "0");
+    indicate("双手张合", "spread", train ? "拆解 " + units + "% · 合拢复原" : "生活圈 " + clock + " · 合拢回拨");
+  }
+
+  function updateCentreGesture(hand, actId, mx, swipe, now) {
+    if (!neutralSince) {
+      neutralSince = now;
+      scrubOrigin = mx;
+    }
+    if (Math.abs(swipe.avgVx) >= 0.48 || now - lastSwipeMs < 900 || pendingNavIdx != null) {
+      prevDialAngle = null;
+      scrubOrigin = mx;
+      neutralSince = now;
+      indicate("张掌操控", "swipe", "左挥下一章 · 右挥上一章");
+      return;
+    }
+    if (actId === "reachability" && document.querySelector('#reachViewSwitch [data-view="wheel"].active')) {
+      const angle = hand.wristAngle;
+      if (prevDialAngle == null) prevDialAngle = angle;
+      const delta = Math.atan2(Math.sin(angle - prevDialAngle), Math.cos(angle - prevDialAngle));
+      if (Math.abs(delta) > 0.035) {
+        prevDialAngle = angle;
+        if (Math.abs(delta) < 0.65) hooks.rotateWheelBy?.(-delta * 1.45);
+      }
+      indicate("转腕拨盘", "dial", "手掌保持在中区 · 缓慢转动手腕");
+    } else if (actId === "evolution") {
+      // Resting a hand in the middle should never jump the timeline to 2017.
+      if (now - neutralSince < 180 || (scrubOrigin != null && Math.abs(mx - scrubOrigin) < 0.032)) {
+        indicate("张掌操控", "scrub", "慢移调整年份 · 快挥翻章");
+        return;
+      }
+      scrubOrigin = null;
+      const year = 2008 + clamp((mx - 0.16) / 0.68, 0, 1) * 18.95;
+      if (Math.abs(year - lastScrubYear) > 0.08) {
+        lastScrubYear = year;
+        hooks.scrubEvolutionYear?.(year);
+      }
+      indicate("推演年份", "scrub", "轨网演化 · " + Math.floor(lastScrubYear) + " 年");
+    } else {
+      indicate("手掌居中", "swipe", "已停住 · 左挥下一章，右挥上一章");
+    }
+  }
+
+  function updatePalm(hand, actId, now) {
+    const mx = fPalmX.filter(1 - hand.palmCenter[0], now / 1000);
+    const my = fPalmY.filter(hand.palmCenter[1], now / 1000);
+    const rate = evaluateVerticalScrollRate(my);
+    const zone = rate.zone;
+    if (activeZone !== zone) {
+      activeZone = zone;
+      zoneSince = now;
+      palmHistory = [];
+      prevDialAngle = null;
+      neutralSince = 0;
+      lastScrubYear = -1;
+    }
+    telemetry.lastScrollZone = zone;
+    telemetry.scrollZoneCounts[zone]++;
+    canvasFeedback.scrollZone = zone;
+    canvasFeedback.scrollIntensity = rate.intensity;
+    if (hand.pose === "OPEN_PALM" && (zone === "NEUTRAL" || now <= scrollReadyUntil)) {
+      scrollReadyUntil = now + 230;
+    }
+    if (zone !== "NEUTRAL") {
+      // A hand entering at the bottom edge (e.g. a passer-by or a resting
+      // arm) is not a request to scroll. Acquire it in the centre first.
+      if (now > scrollReadyUntil) {
+        indicate("请先居中", "scroll", "先让手掌回到中区，再抬高或放低");
+        return;
+      }
+      // A passing hand or a diagonal return stroke never interrupts a chapter transition.
+      if (now - zoneSince < 100 || now - lastSwipeMs < 600 || pendingNavIdx != null) {
+        indicate("张掌操控", "scroll", "在上区或下区稍停即可滚动");
+        return;
+      }
+      scrollVelTarget = rate.speedPxPerSec;
+      if (actId === "train") hooks.setTrainVisionExplode?.(null);
+      const up = zone === "UP";
+      indicate(up ? "持续上滚" : "持续下滚", "scroll", (up ? "▲ 向上" : "▼ 向下") + " · 回到中央停住");
+      return;
+    }
+
+    // Use the unsmoothed trajectory for quick flicks. The low-pass cursor
+    // can be several frames behind the palm, especially during a fast move.
+    if (palmHistory.length && now - palmHistory.at(-1).t > 220) palmHistory = [];
+    palmHistory.push({ x: 1 - hand.palmCenter[0], y: hand.palmCenter[1], t: now });
+    while (palmHistory.length > 2 && now - palmHistory[0].t > 280) palmHistory.shift();
+    const swipe = detectHorizontalSwipe(palmHistory, now, lastSwipeMs, lastSwipeDir);
+    canvasFeedback.swipeProgress = swipe.progress;
+    if (swipe.triggered) {
+      lastSwipeMs = now;
+      lastSwipeDir = swipe.dir;
+      clearPalm();
+      indicate("挥手翻章", "swipe");
+      if (stepChapter(swipe.dir)) {
+        telemetry.swipeCount++;
+        telemetry.swipeDirs.push(swipe.dir);
+        if (telemetry.swipeDirs.length > 20) telemetry.swipeDirs.shift();
+      }
+      return;
+    }
+    updateCentreGesture(hand, actId, mx, swipe, now);
+  }
+
+  function processDetections(hands, primaryPose, now) {
+    const actId = getActiveSectionId();
+    guide.setChapter(guideChapter());
+    scrollVelTarget = 0;
+    canvasFeedback = { fistProgress: 0, fistCenter: null, swipeProgress: 0, scrollZone: "NEUTRAL", scrollIntensity: 0 };
+    if (actId !== lastGestureChapter) {
+      lastGestureChapter = actId;
+      clearParallax();
+      hideCursor();
+      lastSpanMs = -Infinity;
+      neutralSince = 0;
+      lastScrubYear = -1;
+      prevDialAngle = null;
+    }
+    const body = estimateBodyTelemetry(primaryPose);
     if (body.presence !== lastPresence) {
       lastPresence = body.presence;
       hooks.onVisitorPresence?.(body.presence);
     }
 
-    if (body.presence && !locked) {
-      if (actId === "hero") {
-        hooks.setHeroParallax?.(body.parallaxX, 0);
-      } else if (actId === "train") {
-        hooks.setTrainVisionYaw?.(body.parallaxX * 0.48);
-      }
-    }
+    const hand = hands.length === 1 ? classifyHandPose(hands[0]) : null;
+    telemetry.lastPose = hand?.pose || (hands.length > 1 ? "DUAL" : "NONE");
+    if (hand) telemetry.poseCounts[hand.pose] = (telemetry.poseCounts[hand.pose] || 0) + 1;
 
-    // 2. Dual-Hand OR Dual-Arm Wingspan Modulation (CR400AF Explode / Living Circle Sweep)
-    const dualSpan = computeDualHandSpan(hands);
-    const activeSpan = dualSpan != null ? dualSpan : body.armSpan;
-    if (activeSpan != null && !locked) {
-      const smoothSpan = fSpan.filter(activeSpan, tSec);
-      if (actId === "train") {
-        hooks.setTrainVisionExplode?.(smoothSpan);
-        setCommand(`DUAL-SPAN EXPLODE ${Math.round(smoothSpan * 100)}%`);
-        guide.setActiveGesture("spread");
-        guide.setLivePose("双臂张合", true);
-      } else if (actId === "livingCircle") {
-        hooks.setLivingVisionHour?.(smoothSpan * 4.0);
-        setCommand(`LIVING CIRCLE ${(7 + smoothSpan * 4).toFixed(1)}H`);
-        guide.setActiveGesture("spread");
-        guide.setLivePose("双臂推演", true);
-      }
-    }
-
-    // 3. Single Primary Hand Gesture Machine
-    if (!hands || hands.length === 0) {
-      hideCursor();
-      prevPalmX = null;
-      prevPalmY = null;
-      palmHistory = [];
-      prevDialAngle = null;
-      prevPinched = false;
-      fistStartMs = 0;
-      if (locked) {
-        guide.setLivePose("已定格", true);
-        guide.setActiveGesture("fist");
-        setCommand("LOCKED · 点击解锁或握拳 1 秒");
-      } else if (body.presence) {
-        guide.setLivePose("身体锁定", true);
-        guide.setActiveGesture(actId === "hero" ? "parallax" : null);
-        setCommand("BODY LOCKED · 抬起手掌左右挥手翻页");
-      } else {
-        guide.setLivePose("待机", false);
-        guide.setActiveGesture(null);
-        setCommand("STANDBY · 抬手面向镜头即可操控");
-      }
+    if (manualPointers.size || now < manualUntilMs || document.hidden ||
+        document.querySelector("dialog[open], .inspector-drawer.open, #chapterMenuPopover:not([hidden]), input:focus:not([type=range]):not([type=checkbox]):not([type=radio]), textarea:focus, select:focus, [contenteditable=true]:focus")) {
+      interruptTracking();
+      indicate(locked ? "已暂停" : "手动操作", null, locked ? "已暂停体感" : "已暂停手势 · 操作结束后恢复", false);
       return;
     }
 
-    const h0 = classifyHandPose(hands[0]);
-    telemetry.lastPose = h0.pose;
-    telemetry.poseCounts[h0.pose] = (telemetry.poseCounts[h0.pose] || 0) + 1;
+    const victory = !locked && actId === "train" && hand?.pose === "VICTORY";
+    const changeView = victoryHold.update(victory, now);
+    if (updateLock(hand, now)) return;
+    updateBody(body, actId, now);
 
-    // Fist Hold >= FIST_HOLD_MS (1.3s, after 2.2s startup grace) -> deliberate toggle lock
-    if (h0.pose === "FIST") {
-      hideCursor();
-      palmUnlockStartMs = 0;
-      if (!locked && nowMs - visionReadyMs < STARTUP_LOCK_GRACE_MS) {
-        guide.setLivePose("手势预热", true);
-        setCommand("体感已就绪 · 抬起手掌挥动翻页");
-        return;
-      }
-      guide.setLivePose(locked ? "握拳解锁中…" : "握拳蓄力…", true);
-      guide.setActiveGesture("fist");
-      if (!fistStartMs) fistStartMs = nowMs;
-      const elapsed = nowMs - fistStartMs;
-      if (elapsed >= 0 && elapsed < FIST_HOLD_MS) {
-        const prog = clamp(elapsed / FIST_HOLD_MS, 0, 1);
-        canvasFeedback = { fistProgress: prog, fistCenter: h0.palmCenter, swipeProgress: 0 };
-        setCommand(
-          locked
-            ? `UNLOCKING ${Math.round(prog * 100)}% · 保持握拳`
-            : `HOLD FIST ${Math.round(prog * 100)}% · 蓄力定格`
-        );
-      } else if (elapsed >= FIST_HOLD_MS) {
-        fistStartMs = nowMs + 10000; // wait until release
-        locked = !locked;
-        if (locked) telemetry.lockCount++;
-        else telemetry.unlockCount++;
-        guide.setLocked(locked);
-        setCommand(locked ? "LOCKED // 画面已定格" : "UNLOCKED // 恢复操控", 1200);
-        guide.showToast(
-          locked ? "fist" : "swipe",
-          locked ? "画面已定格锁定" : "已恢复体感操控",
-          locked ? "张开五指 0.6 秒、再握拳或点「解锁」恢复" : "可继续挥手翻页或隔空互动",
-          2000
-        );
-        sonifier.playHubLock(locked ? 4 : 10);
-      }
+    // Each inference sample owns a single command channel. Two palms or raised
+    // arms cannot also swipe, scrub or scroll with the first detected hand.
+    const canSpread = actId === "train" || actId === "livingCircle";
+    const span = hands.length > 1 ? computeDualHandSpan(hands)
+      : !hand || hand.pose === "OPEN_PALM" ? body.armSpan : null;
+    // A fast single palm can briefly produce two overlapping detections.
+    // Give an intentional closed pair time to settle before resetting a dial.
+    const overlap = hands.length > 1 && span === 0 && palmHistory.length > 0 &&
+      now - palmHistory.at(-1).t < 145;
+    if (canSpread && span != null && pendingNavIdx == null && !overlap) {
+      updateSpan(span, actId, now);
       return;
+    }
+    if (hands.length > 1 || now - lastSpanMs < 230) {
+      hideCursor();
+      clearPalm(overlap);
+      haltSmoothScroll();
+      if (overlap) return;
+      indicate("双手入画", canSpread ? "spread" : null, canSpread ? "双掌摊开并保持同高" : "只留一只手可翻章或滚动");
+      return;
+    }
+    if (!hand) {
+      hideCursor();
+      clearPalm(true);
+      haltSmoothScroll();
+      if (body.presence) indicate("已识别体态", parallaxChapter ? "parallax" : null, "抬起一只手掌 · 在中区挥手翻章");
+      else indicate("待机", null, "请抬手 · 让整个手掌进入画面", false);
+      return;
+    }
+
+    if (victory) {
+      hideCursor();
+      clearPalm();
+      haltSmoothScroll();
+      if (changeView) {
+        hooks.toggleTrainWireframe?.();
+        telemetry.victoryCount++;
+        const mode = document.querySelector("[data-train-mode].active")?.textContent || "复兴号视图";
+        setCommand("已切换 · " + mode, 1000);
+        guide.showToast("victory", "已切换 · " + mode, "放下手再比 V 可切回", 1450);
+        sonifier.playHubLock(13);
+      }
+      indicate("比 V", "victory", victoryHold.latched ? "松手后再比 V 可切回" : "保持 V · 即将切换视图");
+      return;
+    }
+    if (hand.pose === "POINT" || hand.pose === "PINCH") {
+      clearPalm();
+      haltSmoothScroll();
+      indicate(hand.pose === "POINT" ? "食指瞄准" : "捏合", "pinch");
+      updateAirCursor(hand.indexTip[0], hand.indexTip[1], hand.pose === "PINCH", now);
+      return;
+    }
+    hideCursor();
+    if (hand.pose === "OPEN_PALM") lastOpenPalmMs = now;
+    if (hand.pose === "OPEN_PALM" || (hand.pose === "NEUTRAL" && now - lastOpenPalmMs < 160)) {
+      updatePalm(hand, actId, now);
     } else {
-      fistStartMs = 0;
-    }
-
-    if (locked) {
-      hideCursor();
-      if (h0.pose === "OPEN_PALM") {
-        if (!palmUnlockStartMs) palmUnlockStartMs = nowMs;
-        const pElapsed = nowMs - palmUnlockStartMs;
-        const prog = clamp(pElapsed / PALM_UNLOCK_MS, 0, 1);
-        canvasFeedback = { fistProgress: prog, fistCenter: h0.palmCenter, swipeProgress: 0 };
-        guide.setLivePose("张掌解锁中…", true);
-        setCommand(`OPEN PALM UNLOCK ${Math.round(prog * 100)}%`);
-        if (pElapsed >= PALM_UNLOCK_MS) {
-          unlockManual();
-        }
-      } else {
-        palmUnlockStartMs = 0;
-        guide.setLivePose("已定格", true);
-        guide.setActiveGesture("fist");
-        setCommand("LOCKED · 张开五指或点「解锁」");
-      }
-      return;
-    }
-
-    // Victory ("V") -> Toggle CR400AF Titanium <-> Blueprint Wireframe (Act 3 #train only)
-    if (h0.pose === "VICTORY" && actId === "train" && nowMs - lastVictoryMs > 1100) {
-      lastVictoryMs = nowMs;
-      hideCursor();
-      guide.setLivePose("比 V 触发", true);
-      guide.setActiveGesture("victory");
-      hooks.toggleTrainWireframe?.();
-      setCommand("WIREFRAME TOGGLE ✌", 1000);
-      guide.showToast("victory", "复兴号视图已切换 ✌", "钛金实体 ↔ 工程蓝图线框", 1400);
-      sonifier.playHubLock(13);
-      return;
-    }
-
-    // Point / Pinch -> Precision Air Cursor + Pinch Click
-    if (h0.pose === "POINT" || h0.pose === "PINCH") {
-      updateAirCursor(h0.indexTip[0], h0.indexTip[1], h0.pose === "PINCH", tSec);
-      guide.setLivePose(h0.pose === "PINCH" ? "捏合点击" : "食指瞄准", true);
-      guide.setActiveGesture("pinch");
-      setCommand(h0.pose === "PINCH" ? "PINCH // 隔空点击" : "AIR CURSOR // 捏合点击");
-      prevPalmX = null;
-      prevDialAngle = null;
-      return;
-    } else {
-      hideCursor();
-      prevPinched = false;
-    }
-
-    // Open Palm (with 240ms NEUTRAL hysteresis so fast motion blur never breaks swipe/scroll)
-    if (h0.pose === "OPEN_PALM") {
-      lastOpenPalmMs = nowMs;
-    }
-    const isPalmTracking =
-      h0.pose === "OPEN_PALM" ||
-      (h0.pose === "NEUTRAL" && nowMs - lastOpenPalmMs < 240);
-
-    if (isPalmTracking) {
-      const mx = fPalmX.filter(1 - h0.palmCenter[0], tSec);
-      const my = fPalmY.filter(h0.palmCenter[1], tSec);
-      guide.setLivePose("张掌操控", true);
-
-      palmHistory.push({ x: mx, y: my, t: nowMs });
-      while (palmHistory.length > 2 && nowMs - palmHistory[0].t > 340) {
-        palmHistory.shift();
-      }
-
-      // A. Rolling-window continuous horizontal swipe detection (works repeatedly!)
-      const swipeRes = detectHorizontalSwipe(palmHistory, nowMs, lastSwipeMs, lastSwipeDir);
-      canvasFeedback.swipeProgress = swipeRes.progress;
-
-      if (swipeRes.triggered) {
-        lastSwipeMs = nowMs;
-        lastSwipeDir = swipeRes.dir;
-        palmHistory = [];
-        telemetry.swipeCount++;
-        telemetry.swipeDirs.push(swipeRes.dir);
-        if (telemetry.swipeDirs.length > 20) telemetry.swipeDirs.shift();
-        guide.setActiveGesture("swipe");
-        stepChapter(swipeRes.dir);
-        prevPalmX = mx;
-        prevPalmY = my;
-        prevPalmTs = nowMs;
-        return;
-      }
-
-      // B. Smooth 60/120fps continuous vertical palm scroll (velocity fed into rAF loop)
-      const scrollRes = evaluateVerticalScrollRate(my);
-      telemetry.lastScrollZone = scrollRes.zone;
-      telemetry.scrollZoneCounts[scrollRes.zone] = (telemetry.scrollZoneCounts[scrollRes.zone] || 0) + 1;
-      canvasFeedback.scrollZone = scrollRes.zone;
-      canvasFeedback.scrollIntensity = scrollRes.intensity;
-
-      const inContinuousScrollZone = scrollRes.zone === "UP" || scrollRes.zone === "DOWN";
-
-      if (inContinuousScrollZone) {
-        // Feed continuous target velocity to 60/120fps display loop (behavior: "instant", zero jitter!)
-        pendingNavIdx = null;
-        scrollVelTarget = scrollRes.speedPxPerSec;
-        guide.setActiveGesture("scroll");
-        guide.setLivePose(scrollRes.zone === "UP" ? "持续上滚" : "持续下滚", true);
-        setCommand(scrollRes.zone === "UP" ? "▲ PALM SCROLL UP · 持续上滚" : "▼ PALM SCROLL DOWN · 持续下滚");
-        prevDialAngle = null;
-      } else if (actId === "reachability" && hands.length === 1) {
-        // Middle band in Act 9 -> Wrist-dial rotates 32-Hub Star-Wheel
-        scrollVelTarget = 0;
-        guide.setActiveGesture("dial");
-        if (prevDialAngle != null) {
-          let dA = h0.wristAngle - prevDialAngle;
-          if (dA > Math.PI) dA -= Math.PI * 2;
-          if (dA < -Math.PI) dA += Math.PI * 2;
-          if (Math.abs(dA) > 0.015 && Math.abs(dA) < 0.65) {
-            hooks.rotateWheelBy?.(-dA * 1.45);
-            setCommand(`STAR-WHEEL DIAL ${dA > 0 ? "↺" : "↻"}`);
-          }
-        }
-        prevDialAngle = h0.wristAngle;
-      } else if (actId === "evolution" && hands.length === 1 && Math.abs(swipeRes.avgVx) < 0.42) {
-        // Middle band in Act 4 -> Smooth year scrub
-        scrollVelTarget = 0;
-        guide.setActiveGesture("scrub");
-        const yearF = 2008 + clamp((mx - 0.16) / 0.68, 0, 1) * 18.95;
-        if (Math.abs(yearF - lastScrubYear) > 0.08) {
-          lastScrubYear = yearF;
-          hooks.scrubEvolutionYear?.(yearF);
-        }
-        setCommand(`TIMELINE SCRUB ${Math.floor(yearF)}`);
-        prevDialAngle = null;
-      } else {
-        scrollVelTarget = 0;
-        guide.setActiveGesture("swipe");
-        prevDialAngle = null;
-      }
-
-      prevPalmX = mx;
-      prevPalmY = my;
-      prevPalmTs = nowMs;
-    } else {
-      guide.setLivePose("手势识别中", true);
-      guide.setActiveGesture(null);
-      prevPalmX = null;
-      prevPalmY = null;
-      palmHistory = [];
-      prevDialAngle = null;
+      clearPalm();
+      indicate("识别中", null, "摊开手掌翻章 · 伸出食指瞄准");
     }
   }
 
@@ -1071,14 +1172,16 @@ export function initVisionControl(hooks = {}) {
       }
     };
 
-    try {
-      return await attempt(runtimeFileset, "GPU", gpuTimeoutMs);
-    } catch {
+    // Permit an explicit local CPU fallback on exhibition machines with slow software WebGL.
+    if (params.get("visionDelegate") !== "cpu") {
       try {
-        return await attempt(runtimeFileset, "CPU", 0);
-      } catch {
-        return await attempt(baseFileset, "CPU", 0);
-      }
+        return await attempt(runtimeFileset, "GPU", gpuTimeoutMs);
+      } catch { /* Retry with the CPU delegate below. */ }
+    }
+    try {
+      return await attempt(runtimeFileset, "CPU", 0);
+    } catch {
+      return await attempt(baseFileset, "CPU", 0);
     }
   }
 
@@ -1219,9 +1322,8 @@ export function initVisionControl(hooks = {}) {
         6000
       );
       return poseLandmarker;
-    })().catch(() => {
+    })().catch(() => null).finally(() => {
       poseLoadPromise = null;
-      return null;
     });
 
     return poseLoadPromise;
@@ -1249,11 +1351,23 @@ export function initVisionControl(hooks = {}) {
   }
 
   function visionLoop(nowMs) {
-    if (!active) {
+    if (!active || pausedByButton || demoMode) {
       rafId = 0;
       return;
     }
     rafId = requestAnimationFrame(visionLoop);
+
+    if (lastSampleMs && nowMs - lastSampleMs > 320) {
+      // A stalled camera may repeat currentTime indefinitely. Never replay its last command.
+      lastSampleMs = 0;
+      lastPoseFrame = null;
+      telemetry.trackingGaps++;
+      if (lastPresence) hooks.onVisitorPresence?.(false);
+      lastPresence = false;
+      interruptTracking();
+      indicate(locked ? "已暂停" : "等待画面", null, "画面中断 · 已停止手势操作", false);
+      drawSkeletonOverlay([], null);
+    }
 
     // 60/120fps display-synced momentum scroll (decoupled from 24-30fps webcam frames)
     // Uses behavior: "instant" to override CSS html { scroll-behavior: smooth } and eliminate jitter!
@@ -1273,28 +1387,12 @@ export function initVisionControl(hooks = {}) {
           if (scrollVelTarget !== 0 && actualDelta !== 0 && Math.sign(actualDelta) !== Math.sign(scrollVelTarget)) {
             telemetry.scrollReversalsInHold++;
           }
-          lastMonitoredScrollY = nextY;
         }
       } else {
         scrollSubPx = 0;
       }
     } else if (locked) {
       haltSmoothScroll();
-    }
-
-    if (demoMode) {
-      const ph = nowMs / 1000;
-      const actId = getActiveSectionId();
-      guide.setChapter(actId);
-      const actItems = (CHAPTER_GUIDES[actId] || CHAPTER_GUIDES.hero).items;
-      const demoIdx = Math.floor(ph / 2.2) % actItems.length;
-      guide.setActiveGesture(actItems[demoIdx]);
-      guide.setLivePose("模拟演示", true);
-      drawSkeletonOverlay(null, null, ph, null);
-      const pct = Math.round((Math.sin(ph * 0.9) * 0.5 + 0.5) * 100);
-      setCommand(`DEMO TELEMETRY · SPAN ${pct}%`);
-      syncTelemetryDom(nowMs);
-      return;
     }
 
     if (!handLandmarker) return;
@@ -1312,13 +1410,22 @@ export function initVisionControl(hooks = {}) {
       mediaSource = videoEl;
     }
     frameCount++;
+    lastSampleMs = nowMs;
     telemetry.framesProcessed++;
 
     let hands = [];
     try {
       const hRes = handLandmarker.detectForVideo(mediaSource, nowMs);
       hands = hRes?.landmarks || [];
-    } catch {}
+      detectionErrors = 0;
+    } catch {
+      lastPoseFrame = null;
+      if (++detectionErrors >= 5) {
+        stop();
+        showPicker("手势引擎暂时不可用，可重试或免摄像头试演");
+        return;
+      }
+    }
     if (hands.length > 0) telemetry.handDetectedFrames++;
 
     // Run lightweight pose inference every 2nd frame to preserve 60fps main-thread budget
@@ -1326,42 +1433,43 @@ export function initVisionControl(hooks = {}) {
       try {
         const pRes = poseLandmarker.detectForVideo(mediaSource, nowMs);
         lastPoseFrame = selectPrimaryPose(pRes?.landmarks || []);
-      } catch {}
+      } catch {
+        lastPoseFrame = null;
+      }
     } else if (inputMode === "fixture") {
       lastPoseFrame = null;
     }
     if (lastPoseFrame) telemetry.poseDetectedFrames++;
 
     processDetections(hands, lastPoseFrame, nowMs);
-    drawSkeletonOverlay(hands, lastPoseFrame, null, canvasFeedback);
+    drawSkeletonOverlay(hands, lastPoseFrame, canvasFeedback);
     syncTelemetryDom(nowMs);
   }
 
   async function start() {
+    if (!supportsWebGL) return showPicker();
+    if (demoMode) stop();
     if (active || loading) return;
     loading = true;
     demoMode = false;
     inputMode = "camera";
-    activeSource = "webcam";
+    const requestId = ++sessionId;
     const t0 = performance.now();
     telemetry = createEmptyTelemetry();
     telemetry.inputMode = "camera";
     telemetry.source = "webcam";
     telemetry.minScrollY = Math.round(window.scrollY || 0);
     telemetry.maxScrollY = telemetry.minScrollY;
-    pipEl.hidden = false;
-    guide.setChapter(getActiveSectionId());
+    showPanel();
+    setInputOptions(false, false);
     guide.setLivePose("初始化…", false);
-    toggleBtn.classList.add("active");
-    toggleBtn.setAttribute("aria-pressed", "true");
-    if (demoBtn) demoBtn.hidden = true;
-    setCommand("INITIALIZING EDGE AI…");
+    setCommand("请允许使用摄像头 · 可随时关闭");
     setStatus("正在并行请求摄像头与端侧手势引擎…");
     guide.setLoadingStep("请求摄像头并载入端侧手势引擎…", 0.04);
 
     // Launch hand model download/cache hydration in parallel with camera permission prompt
     const modelPromise = ensureHandModelLoaded((stepText, frac) => {
-      if (!loading) return;
+      if (!loading || requestId !== sessionId) return;
       setStatus(stepText);
       guide.setLoadingStep(stepText, frac);
     });
@@ -1376,7 +1484,18 @@ export function initVisionControl(hooks = {}) {
           video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: "user" },
           audio: false,
         });
+        if (!loading || requestId !== sessionId) {
+          s.getTracks().forEach((track) => track.stop());
+          return;
+        }
         stream = s;
+        for (const track of s.getVideoTracks()) {
+          track.addEventListener("ended", () => {
+            if (stream !== s || requestId !== sessionId) return;
+            stop();
+            showPicker("摄像头已断开 · 可重试或免摄像头试演");
+          }, { once: true });
+        }
         if (videoEl) {
           videoEl.removeAttribute("src");
           videoEl.srcObject = stream;
@@ -1385,20 +1504,21 @@ export function initVisionControl(hooks = {}) {
       })();
 
       const [, modelRes] = await Promise.all([camPromise, modelPromise]);
-      if (!loading) return;
+      if (!loading || requestId !== sessionId) return;
       active = true;
       loading = false;
       visionReadyMs = performance.now();
       telemetry.bootTimeMs = Math.round(visionReadyMs - t0);
       telemetry.fromCache = Boolean(modelRes?.fromCache);
       guide.setLoadingStep(null);
+      setInputOptions(false, false);
       setStatus("EDGE AI · 本地推理零上传");
-      setCommand("READY · 挥手翻页 / 张掌滚卷");
+      setCommand("手掌放在中区 · 左挥进入下一章");
       guide.setChapter(getActiveSectionId());
       guide.showToast(
         "swipe",
         "体感已就绪 · 试试左右挥手翻页",
-        "右下角展示本幕动画指引（可直接点击试演），点「⇄」可换边",
+        "手掌放在中区，向左前进，向右返回。握拳 1.3 秒暂停",
         4800,
         true
       );
@@ -1407,17 +1527,12 @@ export function initVisionControl(hooks = {}) {
       // Stage 2: silently hydrate 33-point upper-body PoseLandmarker Lite in background
       loadPoseInBackground(450);
     } catch (err) {
-      loading = false;
-      guide.setLoadingStep(null);
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
-        stream = null;
-      }
-      setStatus("未检测到可用摄像头或未授权");
-      setCommand("CAMERA UNAVAILABLE · 可体验骨骼模拟");
-      guide.setLivePose("无摄像头", false);
-      if (demoBtn) demoBtn.hidden = false;
-      drawSkeletonOverlay(null, null, 0.4, null);
+      if (requestId !== sessionId) return;
+      const message = err?.name === "NotAllowedError" ? "未授权摄像头 · 仍可试演"
+        : err?.name === "NotReadableError" ? "摄像头被占用 · 稍后可重试"
+        : "摄像头或识别引擎不可用 · 仍可试演";
+      stop();
+      showPicker(message);
     }
   }
 
@@ -1433,7 +1548,7 @@ export function initVisionControl(hooks = {}) {
     loading = true;
     demoMode = false;
     inputMode = "video";
-    activeSource = url;
+    const requestId = ++sessionId;
     const t0 = performance.now();
     telemetry = createEmptyTelemetry();
     telemetry.inputMode = "video";
@@ -1447,14 +1562,14 @@ export function initVisionControl(hooks = {}) {
     if (modeBtn) modeBtn.textContent = "纯骨骼";
     toggleBtn.classList.add("active");
     toggleBtn.setAttribute("aria-pressed", "true");
-    if (demoBtn) demoBtn.hidden = true;
+    setInputOptions(false, false);
     guide.setChapter(getActiveSectionId());
     guide.setLivePose("视频回放…", false);
     guide.setLoadingStep("并行载入测试视频与端侧手势引擎…", 0.05);
     setStatus(`QA VIDEO // ${url.split("/").pop()}`);
 
     const modelPromise = ensureHandModelLoaded((stepText, frac) => {
-      if (!loading) return;
+      if (!loading || requestId !== sessionId) return;
       guide.setLoadingStep(stepText, frac);
     });
     modelPromise.catch(() => {});
@@ -1479,11 +1594,11 @@ export function initVisionControl(hooks = {}) {
           videoEl.addEventListener("loadeddata", onReady, { once: true });
           videoEl.addEventListener("error", onErr, { once: true });
         });
-        await videoEl.play();
+        if (requestId === sessionId) await videoEl.play();
       })();
 
       const [, modelRes] = await Promise.all([videoLoadPromise, modelPromise]);
-      if (!loading) return;
+      if (!loading || requestId !== sessionId) return;
       active = true;
       loading = false;
       lastVideoTime = -1;
@@ -1491,6 +1606,7 @@ export function initVisionControl(hooks = {}) {
       telemetry.bootTimeMs = Math.round(visionReadyMs - t0);
       telemetry.fromCache = Boolean(modelRes?.fromCache);
       guide.setLoadingStep(null);
+      setInputOptions(false, false);
       setStatus(`QA VIDEO // ${url.split("/").pop()}`);
       setCommand("REPLAY ACTIVE · 真实视频端侧推理中");
       syncTelemetryDom(performance.now(), true);
@@ -1498,9 +1614,9 @@ export function initVisionControl(hooks = {}) {
       // Hydrate PoseLandmarker immediately in background for real-video body telemetry
       loadPoseInBackground(0);
     } catch (err) {
-      loading = false;
-      guide.setLoadingStep(null);
-      setStatus(`视频回放失败: ${err.message}`);
+      if (requestId !== sessionId) return;
+      stop();
+      showPicker(`视频回放失败 · ${err.message}`);
       setCommand("VIDEO REPLAY ERROR");
     }
   }
@@ -1515,7 +1631,7 @@ export function initVisionControl(hooks = {}) {
     demoMode = false;
     inputMode = "fixture";
     fixtureScenario = scenarioName;
-    activeSource = scenarioName;
+    const requestId = ++sessionId;
     const t0 = performance.now();
     telemetry = createEmptyTelemetry();
     telemetry.inputMode = "fixture";
@@ -1529,14 +1645,14 @@ export function initVisionControl(hooks = {}) {
     if (modeBtn) modeBtn.textContent = "纯骨骼";
     toggleBtn.classList.add("active");
     toggleBtn.setAttribute("aria-pressed", "true");
-    if (demoBtn) demoBtn.hidden = true;
+    setInputOptions(false, false);
     guide.setChapter(getActiveSectionId());
     guide.setLivePose("素材轨迹…", false);
     guide.setLoadingStep("并行载入人手素材与端侧手势引擎…", 0.05);
     setStatus(`QA FIXTURE // ${scenarioName}`);
 
     const modelPromise = ensureHandModelLoaded((stepText, frac) => {
-      if (!loading) return;
+      if (!loading || requestId !== sessionId) return;
       guide.setLoadingStep(stepText, frac);
     });
     modelPromise.catch(() => {});
@@ -1549,7 +1665,7 @@ export function initVisionControl(hooks = {}) {
         loadFixtureImage(`${base}/victory.jpg`),
       ]);
       const [[openPalm, fist, victory], modelRes] = await Promise.all([imgsPromise, modelPromise]);
-      if (!loading) return;
+      if (!loading || requestId !== sessionId) return;
       fixtureImgs = { openPalm, fist, victory };
       if (!fixtureCanvas) {
         fixtureCanvas = document.createElement("canvas");
@@ -1565,53 +1681,95 @@ export function initVisionControl(hooks = {}) {
       telemetry.bootTimeMs = Math.round(visionReadyMs - t0);
       telemetry.fromCache = Boolean(modelRes?.fromCache);
       guide.setLoadingStep(null);
+      setInputOptions(false, false);
       setStatus(`QA FIXTURE // ${scenarioName}`);
       setCommand(`FIXTURE ACTIVE · ${scenarioName}`);
       syncTelemetryDom(performance.now(), true);
       rafId = requestAnimationFrame(visionLoop);
     } catch (err) {
-      loading = false;
-      guide.setLoadingStep(null);
-      setStatus(`素材回放失败: ${err.message}`);
+      if (requestId !== sessionId) return;
+      stop();
+      showPicker(`素材回放失败 · ${err.message}`);
       setCommand("FIXTURE ERROR");
     }
   }
 
+  function setInputOptions(allowEnable, allowDemo) {
+    if (enableBtn) enableBtn.hidden = !allowEnable || !supportsWebGL;
+    if (demoBtn) demoBtn.hidden = !allowDemo;
+    if (modeBtn) modeBtn.hidden = allowEnable || allowDemo;
+    pipEl.classList.toggle("no-video", allowEnable || allowDemo);
+    if (pauseBtn) pauseBtn.hidden = allowEnable || allowDemo || loading;
+  }
+
+  function showPanel() {
+    pipEl.hidden = false;
+    guide.setChapter(getActiveSectionId());
+    toggleBtn.classList.add("active");
+    toggleBtn.setAttribute("aria-pressed", "true");
+  }
+
+  function showPicker(message = "仅本机识别 · 影像不上传 · 不用麦克风") {
+    showPanel();
+    setInputOptions(true, true);
+    guide.setLivePose("未启用", false);
+    setCommand(supportsWebGL ? "选择体感方式 · 也可直接点动作试演" : "点动作试演 · 无需摄像头");
+    setStatus(supportsWebGL ? message : "当前环境未启用 WebGL · 支持动作试演");
+    pipEl.scrollTop = 0;
+    demoBtn?.focus({ preventScroll: true });
+  }
+
   function startDemoPreview() {
+    if (active || loading) stop();
+    showPanel();
     demoMode = true;
     active = true;
-    if (demoBtn) demoBtn.hidden = true;
-    setStatus("模拟传感演示 · 无摄像头预览");
-    setCommand("DEMO TELEMETRY · 骨骼传感演示");
-    guide.setChapter(getActiveSectionId());
-    guide.showToast(
-      "swipe",
-      "骨骼模拟演示已开启",
-      "右下角动态高亮本幕推荐动作，点「图鉴」预览全部 9 组动画",
-      4200,
-      true
-    );
-    if (!rafId) rafId = requestAnimationFrame(visionLoop);
+    inputMode = "demo";
+    telemetry = createEmptyTelemetry();
+    telemetry.inputMode = "demo";
+    setInputOptions(true, false);
+    guide.setLivePose("试演中", true);
+    setStatus("免摄像头试演 · 未采集影像");
+    setCommand("点动作试演 · 图鉴查看全部 9 种动作");
+    pipEl.classList.add("demo-mode");
+    if (document.activeElement === demoBtn || document.activeElement === document.body) {
+      pipEl.querySelector("[data-coach-id]")?.focus({ preventScroll: true });
+    }
+    syncTelemetryDom(performance.now(), true);
   }
 
   function stop() {
+    sessionId++;
     active = false;
     demoMode = false;
     loading = false;
-    locked = false;
-    palmUnlockStartMs = 0;
-    palmHistory = [];
+    locked = pausedByButton = false;
+    pipEl.classList.remove("manual-pause", "demo-mode", "no-video");
+    if (pauseBtn) {
+      pauseBtn.hidden = true;
+      pauseBtn.textContent = "暂停";
+      pauseBtn.title = "暂停手势识别，摄像头保持连接";
+    }
+    interruptTracking();
+    fistHold.reset();
+    unlockHold.reset();
+    victoryHold.reset();
     lastSwipeDir = 0;
     pendingNavIdx = null;
     pendingNavUntilMs = 0;
-    lastOpenPalmMs = 0;
-    lastScrubYear = -1;
-    lastRafMs = 0;
-    haltSmoothScroll();
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
+    lastSwipeMs = lastPinchClickMs = -Infinity;
+    manualPointers.clear();
+    manualUntilMs = lastRafMs = lastSampleMs = cmdHoldUntil = 0;
+    lastGestureChapter = "";
+    lastVideoTime = -1;
+    frameCount = detectionErrors = 0;
+    lastPoseFrame = null;
+    if (lastPresence) hooks.onVisitorPresence?.(false);
+    lastPresence = false;
+    hooks.setTrainVisionExplode?.(null);
+    cancelAnimationFrame(rafId);
+    cancelAnimationFrame(scrollSyncRaf);
+    rafId = scrollSyncRaf = 0;
     if (stream) {
       stream.getTracks().forEach((t) => t.stop());
       stream = null;
@@ -1623,28 +1781,38 @@ export function initVisionControl(hooks = {}) {
     }
     inputMode = "camera";
     fixtureScenario = null;
+    viewMode = "skeleton";
+    pipEl.classList.remove("show-contour");
+    if (modeBtn) modeBtn.textContent = "轮廓";
+    clearTimeout(flashTimer);
+    edgeFlashEl?.classList.remove("flash-next", "flash-prev");
+    sctx.clearRect(0, 0, skelCanvas.width, skelCanvas.height);
     pipEl.hidden = true;
     delete document.documentElement.dataset.visionTelemetry;
     guide.reset();
-    hideCursor();
-    fCursorX.reset();
-    fCursorY.reset();
-    fPalmX.reset();
-    fPalmY.reset();
-    fSpan.reset();
-    hooks.clearHeroParallax?.();
-    hooks.setTrainVisionExplode?.(null);
     toggleBtn.classList.remove("active");
     toggleBtn.setAttribute("aria-pressed", "false");
   }
 
-  toggleBtn.addEventListener("pointerenter", prewarmHandAssets, { once: true, passive: true });
+  function dismiss() {
+    const focus = pipEl.contains(document.activeElement);
+    stop();
+    if (focus) returnFocus?.focus({ preventScroll: true });
+    returnFocus = null;
+  }
+
+  enableBtn?.addEventListener("pointerenter", prewarmHandAssets, { once: true, passive: true });
+  enableBtn?.addEventListener("click", start);
   toggleBtn.addEventListener("click", () => {
-    if (active || !pipEl.hidden) stop();
-    else start();
+    if (active || !pipEl.hidden) dismiss();
+    else {
+      returnFocus = toggleBtn.getClientRects().length ? toggleBtn : document.getElementById("btnChapterMenu");
+      showPicker();
+    }
   });
 
-  if (closeBtn) closeBtn.addEventListener("click", stop);
+  closeBtn?.addEventListener("click", dismiss);
+  pauseBtn?.addEventListener("click", pauseByButton);
 
   if (modeBtn) {
     modeBtn.addEventListener("click", () => {

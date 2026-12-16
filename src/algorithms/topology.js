@@ -1,4 +1,4 @@
-import { matchSpeedTier, shortCityName } from "../data/loader.js?v=20261209d";
+import { matchSpeedTier, shortCityName } from "../data/loader.js?v=20261216f";
 
 export const MILESTONE_LABELS = [
   { y: 2008, tag: "城际起步" },
@@ -16,6 +16,44 @@ export function getMilestoneTag(year) {
     if (year >= m.y) tag = m.tag;
   }
   return tag;
+}
+
+function haversineKm(a, b) {
+  const rad = Math.PI / 180;
+  const dLat = (b.yy - a.yy) * rad;
+  const dLon = (b.x - a.x) * rad;
+  const chord = Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.yy * rad) * Math.cos(b.yy * rad) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(chord)));
+}
+
+// A distant station/city mismatch can turn a short segment into a shortcut
+// across several provinces. Quarantine it for graph calculations only.
+export function hasConsistentEndpoints(seg, cityByName) {
+  const matches = (point, name) => {
+    const city = cityByName.get(name);
+    if (!city) return false;
+    if (!point) return true;
+    return haversineKm(city, { x: point[0], yy: point[1] }) <= 500;
+  };
+  return matches(seg.a, seg.st) && matches(seg.b, seg.sd);
+}
+
+function nearestCity(cities, pt) {
+  if (!pt || pt.length < 2) return null;
+  const cosLat = Math.cos((pt[1] * Math.PI) / 180);
+  let best = null;
+  let bestDist = 0.8;
+  for (const city of cities) {
+    const dx = (city.x - pt[0]) * cosLat;
+    const dy = city.yy - pt[1];
+    const dist = dx * dx + dy * dy;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = city.n;
+    }
+  }
+  return best;
 }
 
 /**
@@ -36,23 +74,9 @@ export function computeTopologyMetrics(data, year, speedTier = "all", lineType =
     .filter((d) => d.sp >= 350)
     .reduce((sum, d) => sum + (d.km || 0), 0);
 
-  // Helper: map geo coordinate to nearest city node in C (for bridging cross-province connectors)
-  const nearestCity = (pt) => {
-    if (!pt || pt.length < 2) return null;
-    const cosLat = Math.cos((pt[1] * Math.PI) / 180);
-    let best = null;
-    let bestDist = 0.8;
-    for (const c of data.C) {
-      const dx = (c.x - pt[0]) * cosLat;
-      const dy = c.yy - pt[1];
-      const dist = dx * dx + dy * dy;
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = c.n;
-      }
-    }
-    return best;
-  };
+  const cityByName = new Map(data.C.map((city) => [city.n, city]));
+  const nearest = (point) => nearestCity(data.C, point);
+  let excludedSegments = 0;
 
   // Build undirected adjacency graph across cities
   const adj = new Map();
@@ -77,10 +101,14 @@ export function computeTopologyMetrics(data, year, speedTier = "all", lineType =
   };
 
   for (const seg of activeLines) {
+    if (!hasConsistentEndpoints(seg, cityByName)) {
+      excludedSegments++;
+      continue;
+    }
     addEdge(seg.st, seg.sd, true);
     if (seg.a && seg.b) {
-      const ua = nearestCity(seg.a);
-      const ub = nearestCity(seg.b);
+      const ua = nearest(seg.a);
+      const ub = nearest(seg.b);
       if (ua) addEdge(seg.st, ua, false);
       if (ub) addEdge(seg.sd, ub, false);
     }
@@ -91,8 +119,8 @@ export function computeTopologyMetrics(data, year, speedTier = "all", lineType =
     for (const sc of data.SC || []) {
       if (sc.y <= 0 || sc.y > year) continue;
       if (!matchSpeedTier(sc.sp, speedTier)) continue;
-      const ua = nearestCity(sc.a);
-      const ub = nearestCity(sc.b);
+      const ua = nearest(sc.a);
+      const ub = nearest(sc.b);
       if (ua && ub) addEdge(ua, ub, false);
     }
   }
@@ -156,6 +184,8 @@ export function computeTopologyMetrics(data, year, speedTier = "all", lineType =
     cityCount,
     nodeCount,
     components,
+    giantSize,
+    excludedSegments,
     giantRatio,
     highSpeedRatio,
     avgDegree,
@@ -236,16 +266,18 @@ export function buildReachabilityIndex(data) {
       b.c4 - a.c4 ||
       (a.avgHours ?? 999) - (b.avgHours ?? 999)
   );
-  ranked.forEach((item, r) => {
-    item.rank = r + 1;
-  });
+  // Keep every hub selectable. A missing travel-time row is not a zero score.
+  let rankCount = 0;
+  for (const item of ranked) {
+    item.rank = item.destinations.length ? ++rankCount : null;
+  }
 
-  return { labels, matrix, summaries, ranked, coordMap };
+  return { labels, matrix, summaries, ranked, rankCount, coordMap };
 }
 
 /**
  * Build a weighted 284-city undirected high-speed rail graph from data.C, data.L & data.SC
- * for real-time shortest-route pathfinding across ANY pair of China's 284 HSR cities.
+ * for schematic routes where the section ledger supports a connection.
  */
 export function buildRailGraph(data) {
   const cityByName = new Map();
@@ -256,35 +288,7 @@ export function buildRailGraph(data) {
     adj.set(c.n, []);
   }
 
-  const nearestCity = (pt) => {
-    if (!pt || pt.length < 2) return null;
-    const cosLat = Math.cos((pt[1] * Math.PI) / 180);
-    let best = null;
-    let bestDist = 0.85;
-    for (const c of data.C || []) {
-      const dx = (c.x - pt[0]) * cosLat;
-      const dy = c.yy - pt[1];
-      const dist = dx * dx + dy * dy;
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = c.n;
-      }
-    }
-    return best;
-  };
-
-  const haversineKm = (a, b) => {
-    if (!a || !b) return 120;
-    const toRad = (deg) => (deg * Math.PI) / 180;
-    const dLat = toRad(b.yy - a.yy);
-    const dLon = toRad(b.x - a.x);
-    const lat1 = toRad(a.yy);
-    const lat2 = toRad(b.yy);
-    const s =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-    return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(s)));
-  };
+  const nearest = (point) => nearestCity(data.C || [], point);
 
   const addEdge = (u, v, meta) => {
     if (!u || !v || u === v) return;
@@ -295,12 +299,12 @@ export function buildRailGraph(data) {
   };
 
   for (const seg of data.L || []) {
-    if (seg.y <= 0) continue;
+    if (seg.y <= 0 || !hasConsistentEndpoints(seg, cityByName)) continue;
     const sp = Math.max(160, Number(seg.sp) || 250);
     const rawKm = Number(seg.km) || 0;
     const cSt = cityByName.get(seg.st);
     const cSd = cityByName.get(seg.sd);
-    const km = rawKm > 0 ? rawKm : haversineKm(cSt, cSd) * 1.15;
+    const km = Math.max(rawKm || haversineKm(cSt, cSd) * 1.15, haversineKm(cSt, cSd));
     const weight = km / (sp * 0.8) + 0.08;
     const edgeMeta = {
       weight,
@@ -314,8 +318,8 @@ export function buildRailGraph(data) {
     addEdge(seg.st, seg.sd, edgeMeta);
 
     if (seg.a && seg.b) {
-      const ua = nearestCity(seg.a);
-      const ub = nearestCity(seg.b);
+      const ua = nearest(seg.a);
+      const ub = nearest(seg.b);
       if (ua && ua !== seg.st) {
         const dKm = haversineKm(cityByName.get(seg.st), cityByName.get(ua));
         addEdge(seg.st, ua, { weight: dKm / 260 + 0.04, km: dKm, sp, line: seg.n || "", seg: "", year: seg.y || 0, isConnector: true });
@@ -329,11 +333,12 @@ export function buildRailGraph(data) {
 
   for (const sc of data.SC || []) {
     if (sc.y <= 0 || !sc.a || !sc.b) continue;
-    const ua = nearestCity(sc.a);
-    const ub = nearestCity(sc.b);
+    const ua = nearest(sc.a);
+    const ub = nearest(sc.b);
     if (ua && ub && ua !== ub) {
       const sp = Math.max(180, Number(sc.sp) || 250);
-      const km = Number(sc.km) > 0 ? Number(sc.km) : haversineKm(cityByName.get(ua), cityByName.get(ub)) * 1.1;
+      const direct = haversineKm(cityByName.get(ua), cityByName.get(ub));
+      const km = Math.max(Number(sc.km) || direct * 1.1, direct);
       addEdge(ua, ub, {
         weight: km / (sp * 0.82) + 0.05,
         km,

@@ -10,9 +10,9 @@ export const GESTURE_CATALOG = {
   swipe: {
     id: "swipe",
     title: "左右挥手翻页",
-    shortHint: "中区左右快挥可连续翻幕",
-    detail: "在画面中区张开手掌快速向左挥动进下一幕、向右挥动回上一幕；支持同方向连续多次挥手翻页，回手归位不会误触反向回退。",
-    scope: "全局 12 幕",
+    shortHint: "向左下一章 · 向右上一章",
+    detail: "单掌放在中间，向左快挥前进一章，向右快挥退回一章。慢慢收手，再挥一次可继续翻章。",
+    scope: "全局 13 章",
     badge: "CORE",
     svg: `
       <svg class="vg-svg vg-anim-swipe" viewBox="0 0 48 48" aria-hidden="true">
@@ -28,9 +28,9 @@ export const GESTURE_CATALOG = {
   },
   scroll: {
     id: "scroll",
-    title: "张掌上下滚卷",
-    shortHint: "抬高持续上滚 · 放低持续下滚",
-    detail: "张开手掌抬高至骨骼窗上方「▲ 上滚区」即可持续向上滚动，放低至下方「▼ 下滚区」即可持续向下滚动；停在中央自动暂停。",
+    title: "张掌上下滚动",
+    shortHint: "先居中 · 抬高向上 · 放低向下",
+    detail: "先把张开的手掌放在中区，再移到上区或下区稍停。越靠边滚动越快，回到中区停住。手离开画面后，再从中区开始。",
     scope: "全局长卷",
     badge: "SCROLL",
     svg: `
@@ -47,9 +47,9 @@ export const GESTURE_CATALOG = {
   pinch: {
     id: "pinch",
     title: "食指捏合点击",
-    shortHint: "食指瞄准 · 拇食捏合触发",
-    detail: "伸出食指即可唤出冰薄荷隔空瞄准光标，对准任意按钮或城市节点后，拇指与食指轻捏即可完成真实点击。",
-    scope: "全局按钮 / 枢纽",
+    shortHint: "食指对准 · 亮圈后轻捏一次",
+    detail: "用食指对准页面按钮或章节链接，等瞄准圈变亮，再用拇指和食指轻捏。松开后可重新瞄准。",
+    scope: "按钮 / 章节链接",
     badge: "CLICK",
     svg: `
       <svg class="vg-svg vg-anim-pinch" viewBox="0 0 48 48" aria-hidden="true">
@@ -64,7 +64,7 @@ export const GESTURE_CATALOG = {
     id: "spread",
     title: "双臂 / 双掌张合",
     shortHint: "双手拉开拆解 · 合拢复原",
-    detail: "双手或双臂置于画面两侧，向外拉开即可无级拆解复兴号 7 大工程子系统，或在生活圈中推进 07:00→11:00 辐射圈。",
+    detail: "双掌朝前，或将双腕抬到胸前。平稳拉开可拆解列车或推进生活圈时钟，合拢可收回。双手操作时暂停翻章。",
     scope: "复兴号 3D / 生活圈",
     badge: "3D",
     svg: `
@@ -85,8 +85,8 @@ export const GESTURE_CATALOG = {
     id: "dial",
     title: "单手转腕星轮",
     shortHint: "顺逆转腕隔空拨动星盘",
-    detail: "在第九幕 32 省会放射星轮章节，单手张掌顺时针或逆时针旋转手腕，即可隔空拨动东方星盘并高亮沿途直达连线。",
-    scope: "第九幕 · 枢纽星轮",
+    detail: "在第 09 章选择星轮视图。单掌置于中区，缓缓转腕即可拨动星轮。",
+    scope: "09 · 枢纽星轮",
     badge: "WHEEL",
     svg: `
       <svg class="vg-svg vg-anim-dial" viewBox="0 0 48 48" aria-hidden="true">
@@ -104,9 +104,9 @@ export const GESTURE_CATALOG = {
   victory: {
     id: "victory",
     title: "比「V」切换线框",
-    shortHint: "双指比 V 切钛金 / 蓝图",
-    detail: "在复兴号三维拆解章节比出食指与中指「V」手势，即可一键切换「钛金实体 ↔ 工程蓝图线框」（其余章节可切展陈模式）。",
-    scope: "第三幕 · 复兴号 3D",
+    shortHint: "比 V 稍停 · 放下再比可切回",
+    detail: "在第 02 章比 V 稍停，切换钛金实体和蓝图线框。保持 V 不会重复切换，放下手再比即可切回。",
+    scope: "02 · 复兴号 3D",
     badge: "MODE",
     svg: `
       <svg class="vg-svg vg-anim-victory" viewBox="0 0 48 48" aria-hidden="true">
@@ -122,8 +122,8 @@ export const GESTURE_CATALOG = {
     id: "scrub",
     title: "单掌横移推演",
     shortHint: "左右慢滑控制 2008–2026",
-    detail: "在第四幕 19 年时空演化章节，张开单掌在画面中缓慢左右平移，即可直接定位 2008 至 2026 年间任意月份路网。",
-    scope: "第四幕 · 19年演化",
+    detail: "在第 03 章将手掌放在中区，稍停后缓慢左右平移可调整年份。快速挥手可翻章。",
+    scope: "03 · 19 年演化",
     badge: "TIME",
     svg: `
       <svg class="vg-svg vg-anim-scrub" viewBox="0 0 48 48" aria-hidden="true">
@@ -140,7 +140,7 @@ export const GESTURE_CATALOG = {
     id: "parallax",
     title: "身体微倾视差",
     shortHint: "左右摆动微倾地球与列车",
-    detail: "站在摄像头前自然左右微移重心，系统实时锁定最近前景观众双肩，驱动序章 3D 地球与复兴号车体产生沉浸视差。",
+    detail: "面对镜头，双肩同时入画。缓慢左右移动重心，地球或车体会跟随微转。",
     scope: "序章地球 / 复兴号",
     badge: "POSE",
     svg: `
@@ -155,9 +155,9 @@ export const GESTURE_CATALOG = {
   },
   fist: {
     id: "fist",
-    title: "握拳 1 秒定格",
-    shortHint: "蓄力 1s 锁帧 · 再握解锁",
-    detail: "单手握拳并保持约 1 秒（骨骼窗出现琥珀蓄力光环），即可定格当前视角防止误触；再次握拳或点击解锁按钮即可恢复。",
+    title: "握拳暂停体感",
+    shortHint: "握拳 1.3 秒 · 张掌约 0.7 秒恢复",
+    detail: "单手握拳 1.3 秒，圆环走满后暂停体感输入。张掌约 0.7 秒、松开再握拳或点「解锁」即可恢复。鼠标和触摸仍可使用。",
     scope: "全局防误触",
     badge: "LOCK",
     svg: `
@@ -182,8 +182,9 @@ export const CHAPTER_GUIDES = {
   engineering: { label: "07 工程 · 极限剖面", items: ["swipe", "pinch", "scroll"] },
   cadence: { label: "08 节律 · 工程星盘", items: ["swipe", "scroll", "pinch"] },
   reachability: { label: "09 可达 · 32 枢纽星轮", items: ["dial", "pinch", "swipe"] },
-  analytics: { label: "10 运能 · 宏观对比", items: ["swipe", "scroll", "pinch"] },
-  ledger: { label: "11 台账 · 357 区段", items: ["swipe", "scroll", "pinch"] },
+  constellation: { label: "10 多维拓扑星群", items: ["swipe", "scroll", "pinch"] },
+  analytics: { label: "11 运能 · 宏观对比", items: ["swipe", "scroll", "pinch"] },
+  ledger: { label: "12 台账 · 357 区段", items: ["swipe", "scroll", "pinch"] },
 };
 
 export function renderGestureSvg(id) {
@@ -293,8 +294,8 @@ export function initVisionGuide({ onUnlock, onTryGesture, onToggleDock } = {}) {
     guideToggleBtn.addEventListener("click", () => {
       collapsed = !collapsed;
       pipEl.classList.toggle("coach-collapsed", collapsed);
-      guideToggleBtn.setAttribute("aria-pressed", String(!collapsed));
-      guideToggleBtn.textContent = collapsed ? "展开" : "指引";
+      guideToggleBtn.setAttribute("aria-expanded", String(!collapsed));
+      guideToggleBtn.textContent = collapsed ? "展开" : "收起";
     });
   }
 
@@ -361,7 +362,7 @@ export function initVisionGuide({ onUnlock, onTryGesture, onToggleDock } = {}) {
                   <span class="mono vision-coach-badge">${g.badge}</span>
                   <span class="mono vision-coach-try">试演 ↗</span>
                 </div>
-                <span class="vision-coach-hint">${g.shortHint}</span>
+                <span class="vision-coach-hint">${key === "livingCircle" && id === "spread" ? "拉开推进到 11:00 · 合拢回拨" : g.shortHint}</span>
               </div>
             </button>
           `;
@@ -428,10 +429,14 @@ export function initVisionGuide({ onUnlock, onTryGesture, onToggleDock } = {}) {
 
   function reset() {
     hideToast();
+    if (collapsed) guideToggleBtn?.click();
     setLoadingStep(null);
     setActiveGesture(null);
     setLivePose("待机", false);
     setLocked(false);
+    closeAtlas();
+    pipEl?.classList.remove("dock-left");
+    dockSideBtn?.setAttribute("aria-pressed", "false");
     document.body.classList.remove("vision-dock-left");
   }
 

@@ -186,6 +186,47 @@
   gap: 14px;
 }
 
+.run-sidebar > * { flex-shrink: 0; }
+
+#runMatches {
+  display: grid;
+  margin-top: -6px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-deep);
+  border-radius: 4px;
+}
+
+#runMatches [role="option"] {
+  cursor: pointer;
+  min-height: 35px;
+  padding: 5px 8px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--ink-secondary);
+  font: 12px var(--font-sans);
+  text-align: left;
+  border-radius: 2px;
+}
+
+#runMatches [role="option"] + [role="option"] { border-top: 1px solid var(--line-subtle); }
+#runMatches b { min-width: 48px; font: 12px var(--font-mono); color: var(--mint); }
+#runMatches [role="option"]:is(:hover, [aria-selected="true"]) {
+  background: var(--mint-soft);
+  color: var(--ink-primary);
+}
+
+@media (max-width: 820px), (pointer: coarse) {
+  #runningDialog :is(.run-close, #runSearch button, #runSearch input, #runMatches [role="option"], .run-head .pill, .run-filter-group .pill, #runReplay) {
+    min-height: 44px;
+  }
+  #runningDialog .run-close { min-width: 44px; }
+  #runningDialog #runSearch input { font-size: 16px; }
+  #runningDialog #runSearch input::placeholder { font-size: 12px; }
+}
+
 .run-clock-card {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line-subtle);
@@ -221,6 +262,15 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.run-dialog.is-scheduled .run-kpi:not(:first-child),
+.run-dialog.is-scheduled .run-legend span:not(:first-child) { display: none; }
+.run-dialog.is-scheduled .run-kpi:first-child {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .run-kpi .k {
@@ -543,9 +593,18 @@
   }
 
   .run-head {
-    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding: 8px 10px;
     gap: 8px;
   }
+  .run-head h1 { font-size: clamp(13px, 3.8vw, 16px); text-wrap: balance; }
+  .run-head .pill { padding-inline: clamp(5px, 1.7vw, 10px); }
+  .run-head-right { gap: 6px; }
+  .run-head-kicker { font-size: 8px; }
+  .run-head-title { min-width: 0; }
+  .run-head .pill-group { flex-wrap: nowrap; }
+  .run-head .pill { white-space: nowrap; }
 
   .run-obs-badge {
     display: none;
@@ -604,6 +663,20 @@
   }
 }
 
+@media (max-width: 570px) {
+  .run-head-kicker { display: none; }
+  .run-head .pill { font-size: 11px; }
+  .run-head .btn-ghost { min-height: 40px; padding: 0 8px; }
+  .run-dialog:not(.is-scheduled) .run-head,
+  :is(html[data-lang="en"], html[data-lang="fr"]) .run-head {
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+  }
+  :is(.run-dialog:not(.is-scheduled), html[data-lang="en"], html[data-lang="fr"]) .run-head-right { display: contents; }
+  :is(.run-dialog:not(.is-scheduled), html[data-lang="en"], html[data-lang="fr"]) .run-head-right form { grid-area: 1 / 2; justify-self: end; }
+  :is(.run-dialog:not(.is-scheduled), html[data-lang="en"], html[data-lang="fr"]) .run-head > .pill-group { grid-area: 2 / 1; justify-self: start; }
+}
+
 @media (max-width: 820px) and (max-height: 700px) {
   .run-body {
     grid-template:
@@ -619,4 +692,31 @@
   #runClock {
     font-size: 21px;
   }
+}
+
+/* Keep the search field and its results in the same pane as the clock. */
+@media (min-width: 540px) and (max-width: 920px) and (max-height: 510px) {
+  .run-dialog {
+    width: 100%;
+    height: var(--app-vh, 100dvh);
+    border: 0;
+    border-radius: 0;
+  }
+  .run-body {
+    grid-template:
+      "sidebar map" minmax(0, 1fr)
+      "source source" auto / clamp(244px, 41vw, 318px) minmax(0, 1fr);
+  }
+  .run-sidebar { border-right: 1px solid var(--line-subtle); border-top: 0; gap: 8px; padding: 9px 12px; }
+  .run-inset, .run-obs-badge, .run-head-kicker { display: none; }
+  .run-head { padding: 4px 10px; }
+  .run-clock-card { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .run-clock-meta { flex-direction: column; gap: 0; align-items: flex-start; }
+  .run-source { padding: 4px 10px; font-size: 10px; }
+}
+
+@media (max-width: 410px), (max-height: 510px) {
+  .run-source { gap: 2px 10px; }
+  .run-source a { white-space: nowrap; }
+  .run-source { overflow-wrap: anywhere; }
 }

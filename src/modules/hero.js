@@ -2,16 +2,24 @@ import {
   ASIA_CONTEXT_POLYGONS,
   HERO_HUBS,
   HERO_MACRO_CORRIDORS,
-} from "../data/corridors.js?v=20261209d";
-import { adaptiveDamp, damp } from "./scrollEngine.js?v=20261209d";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
+} from "../data/corridors.js?v=20261216f";
+import { motionPreference, onMotionChange, adaptiveDamp, clamp, damp, smoothstep } from "./scrollEngine.js?v=20261216f";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261216f";
+
+import { displayCityName, getLang, onLanguageChange } from "../utils/i18n.js?v=20261216f";
 
 const DEG = Math.PI / 180;
 
 const OUTER_RING_PHRASE =
   "京沪 1,318 KM · 京广 2,298 KM · 沪昆 2,252 KM · 兰新 1,776 KM · 沿江 2,100 KM · 八纵八横国家骨干路网 · ";
 const INNER_RING_PHRASE =
-  "CR400AF 复兴号 · 350 KM/H · 4.8万 KM 营业里程 · 284 通达城市 · 郑州中原「米」字枢纽 · 四小时交通圈 · ";
+  "CR400AF 复兴号 · 350 KM/H · 2024 年 48,000 KM · 284 座城市 · 郑州中原「米」字枢纽 · 四小时交通圈 · ";
+
+const RING_PHRASES = {
+  zh: [OUTER_RING_PHRASE, INNER_RING_PHRASE],
+  en: ["BEIJING–SHANGHAI 1,318 KM · BEIJING–GUANGZHOU 2,298 KM · SHANGHAI–KUNMING 2,252 KM · ", "CR400AF · 350 KM/H · 48,000 KM IN 2024 · 284 CITIES · ZHENGZHOU · FOUR-HOUR NETWORK · "],
+  fr: ["PÉKIN–SHANGHAI 1 318 KM · PÉKIN–CANTON 2 298 KM · SHANGHAI–KUNMING 2 252 KM · ", "CR400AF · 350 KM/H · 48 000 KM EN 2024 · 284 VILLES · ZHENGZHOU · QUATRE HEURES · "],
+};
 
 /**
  * Build proportionally spaced angular tokens around a full 2π circle
@@ -107,7 +115,7 @@ export function initHero(data, chinaGeo) {
   const canvas = document.getElementById("heroCanvas");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reducedMotion = motionPreference().matches;
 
   const { landRings, dashRings } = parseChinaGeo(chinaGeo);
   const macroSpines = HERO_MACRO_CORRIDORS.map((c) => ({
@@ -134,7 +142,7 @@ export function initHero(data, chinaGeo) {
   // Twin counter-rotating 3D orbital text rings framing China ABOVE & BELOW without crossing it
   const orbitalRings = [
     {
-      tokens: buildRingTokens(OUTER_RING_PHRASE, 3),
+      tokens: [],
       radiusScale: 1.15,
       pitch: 33 * DEG, // Front arc arches gracefully ABOVE Northern China
       roll: -5.2 * DEG,
@@ -145,7 +153,7 @@ export function initHero(data, chinaGeo) {
       fontSize: 11.2,
     },
     {
-      tokens: buildRingTokens(INNER_RING_PHRASE, 3),
+      tokens: [],
       radiusScale: 1.10,
       pitch: -11.5 * DEG, // Front arc sweeps cleanly BELOW Southern China
       roll: 4.8 * DEG,
@@ -166,6 +174,8 @@ export function initHero(data, chinaGeo) {
   let tgtLat = BASE_LAT;
   let heroScrollP = 0;
   let heroScrollCurrent = 0;
+  let lastMonumentP = -1;
+  let footerTravel = 0;
   let pulsePhase = 0;
 
   let width = 0;
@@ -174,6 +184,8 @@ export function initHero(data, chinaGeo) {
   let cx = 0;
   let cy = 0;
   let radius = 480;
+  let zoomRange = 0.36;
+  let lift = 0;
   let rafId = null;
   let lastTs = performance.now();
   let visible = true;
@@ -192,11 +204,14 @@ export function initHero(data, chinaGeo) {
     const scrollable = Math.max(1, heroSection.offsetHeight - heroSticky.offsetHeight);
     heroScrollP = Math.max(0, Math.min(1, -rect.top / scrollable));
   }
-  window.addEventListener("scroll", updateHeroScroll, { passive: true });
+  window.addEventListener("scroll", () => {
+    if (visible && !reducedMotion) updateHeroScroll();
+  }, { passive: true });
 
   // Offscreen cache for static monumental Earth sphere + China + 6 sparse macro spines
   const globeCache = document.createElement("canvas");
   const gctx = globeCache.getContext("2d");
+  const hubLabels = [];
   let cachedLon = NaN;
   let cachedLat = NaN;
   let cachedW = 0;
@@ -257,9 +272,11 @@ export function initHero(data, chinaGeo) {
     cachedW = width;
     cachedH = height;
 
-    globeCache.width = Math.max(1, Math.floor(width * dpr));
-    globeCache.height = Math.max(1, Math.floor(height * dpr));
-    gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // On small low-density screens, keep enough samples for the close-up.
+    const cacheDpr = width <= 640 ? Math.min(2, dpr * (1 + zoomRange)) : dpr;
+    globeCache.width = Math.max(1, Math.floor(width * cacheDpr));
+    globeCache.height = Math.max(1, Math.floor(height * cacheDpr));
+    gctx.setTransform(cacheDpr, 0, 0, cacheDpr, 0, 0);
     gctx.clearRect(0, 0, width, height);
 
     // 1. Atmospheric Rayleigh scattering halo rising around northern horizon
@@ -420,7 +437,7 @@ export function initHero(data, chinaGeo) {
     }
 
     // 7. 7 Cleanly Spaced Landmark Hub Anchors
-    gctx.font = '500 10.5px "Space Grotesk", -apple-system, "PingFang SC", sans-serif';
+    hubLabels.length = 0;
     for (const hub of HERO_HUBS) {
       const [x, y, z] = projectSphere(hub.coord[0], hub.coord[1], lon0, lat0);
       if (z <= 0.1) continue;
@@ -434,8 +451,15 @@ export function initHero(data, chinaGeo) {
       gctx.arc(x, y, hub.accent ? 3.4 : 2.6, 0, Math.PI * 2);
       gctx.fillStyle = hub.accent ? "#F4AE60" : "#E6F2EF";
       gctx.fill();
-      gctx.fillStyle = hub.accent ? "rgba(255, 222, 178, 0.96)" : "rgba(222, 240, 236, 0.84)";
-      gctx.fillText(hub.name, x + hub.dx, y + hub.dy);
+      if (radius < 235 && ["哈尔滨", "乌鲁木齐"].includes(hub.name)) continue;
+      const onLeft = hub.dx < 0 || (radius < 245 && hub.accent);
+      hubLabels.push({
+        text: displayCityName(hub.name),
+        x: x + (onLeft ? -8 : hub.dx),
+        y: y + (radius < 245 && hub.name === "成都" ? 10 : hub.dy),
+        align: onLeft ? "right" : "left",
+        color: hub.accent ? "#ffdeb2" : "#d9ebe8",
+      });
     }
 
     // 8. Inner atmospheric limb rim shading + dark southern fade
@@ -483,7 +507,7 @@ export function initHero(data, chinaGeo) {
    * of the twin counter-rotating 3D orbital text rings.
    */
   function drawOrbitalTextRings(frontPass, ringSpread = 1, ringAlphaMul = 1) {
-    if (radius < 150 || ringAlphaMul <= 0.01) return;
+    if (radius < 76 || ringAlphaMul <= 0.01) return;
 
     for (const ring of orbitalRings) {
       const r = radius * ring.radiusScale * ringSpread;
@@ -516,7 +540,7 @@ export function initHero(data, chinaGeo) {
 
       // 2) Individually tangent-aligned Left-to-Right 3D orbiting glyphs
       const [cr, cg, cb] = ring.color;
-      const ringFs = width < 640 ? Math.max(8.5, ring.fontSize * 0.82) : ring.fontSize;
+      const ringFs = width < 640 || radius < 140 ? Math.max(8.5, ring.fontSize * 0.82) : ring.fontSize;
       ctx.save();
       ctx.font = `500 ${ringFs.toFixed(1)}px "JetBrains Mono", "Space Grotesk", "PingFang SC", monospace`;
       ctx.textAlign = "center";
@@ -537,12 +561,14 @@ export function initHero(data, chinaGeo) {
         }
 
         const depthNorm = z / r;
-        const edgeCos = Math.max(0.26, Math.abs(Math.sin(theta)));
+        const edgeCos = Math.abs(Math.sin(theta));
+        if (edgeCos < 0.28) continue;
+        const edgeFade = Math.min(1, (edgeCos - 0.28) / 0.36);
         const scale = 0.86 + (depthNorm + 1) * 0.12;
         const alpha =
           (frontPass
             ? 0.22 + Math.pow(Math.max(0, depthNorm), 0.62) * 0.72
-            : 0.06 + Math.max(0, 1 + depthNorm) * 0.14) * ringAlphaMul;
+            : 0.06 + Math.max(0, 1 + depthNorm) * 0.14) * ringAlphaMul * edgeFade;
 
         ctx.save();
         ctx.translate(cx + x, cy + y);
@@ -565,17 +591,47 @@ export function initHero(data, chinaGeo) {
     canvas.height = Math.max(1, Math.floor(height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Monumental planetary horizon on desktop; centered balanced showcase on portrait phones (zero footer collision!)
+    // Keep the projected network between the masthead and the Chinese title.
     const isPortrait = height > width * 1.15;
+    const footerTop = heroFooter?.offsetTop ?? height - 150;
+    // Keep the original counter-motion without pushing either CTA into the
+    // home indicator or hiding the title while the globe is still pinned.
+    const room = height - footerTop - (heroFooter?.offsetHeight || 0);
+    footerTravel = clamp(room - 24, 0, width <= 960 ? 10 : 18);
+    lastMonumentP = -1;
     cx = width * 0.5;
-    if (isPortrait) {
+    zoomRange = 0.36;
+    lift = 0;
+    if (height <= 500 && width > height) {
+      cy = height * 0.51;
+      radius = Math.min(width * 0.26, height * 0.275);
+    } else if (isPortrait) {
       cy = height * 0.455;
       radius = Math.min(width * 0.41, height * 0.23);
+      zoomRange = Math.min(0.68, height * 0.31 / radius - 1);
+      lift = Math.max(0, cy + radius * (1 + zoomRange) + 10 - footerTop);
     } else {
-      cy = height * 0.76;
-      radius = Math.min(width * 0.39, height * 0.56);
+      // The lower orbit projects about 0.24 radii below the centre. Allow
+      // for the real footer height when a long translated title wraps.
+      const sideRoom = width <= 960 ? -18 : Math.min(48, (width - 800) * 0.1);
+      const orbitBottom = Math.min(height - 100, footerTop + sideRoom);
+      radius = Math.min(width * 0.39, height * 0.56, Math.max(90, (orbitBottom - height * 0.2) / 1.24));
+      cy = Math.min(height * 0.76, orbitBottom - radius * 0.24);
+      lift = (height - cy) * zoomRange * 0.92;
     }
+    // Keep a readable arc length per glyph at small radii, including 320px phones.
+    const phrases = radius < 210
+      ? ["2008 — 2026 · 357 SEGMENTS · 284 CITIES · ", "CR400AF · 350 KM/H · "]
+      : RING_PHRASES[getLang()];
+    orbitalRings.forEach((ring, i) => {
+      const repeats = radius < 210
+        ? (i + 1) * (radius < 100 ? 1 : 2)
+        : radius < 315 ? 1 : radius < 445 ? 2 : 3;
+      ring.tokens = buildRingTokens(phrases[i], repeats);
+    });
     cachedW = 0;
+    updateHeroScroll();
+    heroScrollCurrent = heroScrollP;
     draw(false);
   }
 
@@ -603,29 +659,29 @@ export function initHero(data, chinaGeo) {
       }
     }
 
-    // Sticky Scroll Zoom-In: dives smoothly into China while dispersing twin orbital rings
-    const zoom = 1 + heroScrollCurrent * 0.38;
-    const ringSpread = 1 + heroScrollCurrent * 0.42;
-    const ringAlphaMul = Math.max(0, 1 - heroScrollCurrent * 1.55);
-    const globeAlpha = Math.max(0.18, 1 - Math.max(0, heroScrollCurrent - 0.58) * 2.0);
+    // Open the orbit around the approaching network. The lit globe and the
+    // footer stay readable until the marquee physically scrolls them away.
+    const zoom = 1 + heroScrollCurrent * zoomRange;
+    const ringSpread = 1 + heroScrollCurrent * 0.19;
+    const ringAlphaMul = 1 - smoothstep(0.18, 0.94, heroScrollCurrent);
 
-    if (!reducedMotion && heroMonument) {
-      const mOp = Math.max(0, 1 - heroScrollCurrent * 1.35);
+    if (!reducedMotion && heroMonument && heroScrollCurrent !== lastMonumentP) {
+      lastMonumentP = heroScrollCurrent;
+      const mOp = 1 - smoothstep(0.18, 0.92, heroScrollCurrent);
       heroMonument.style.opacity = mOp.toFixed(3);
-      heroMonument.style.transform = `translate3d(0, ${(-heroScrollCurrent * 36).toFixed(1)}px, 0)`;
-    }
-    if (!reducedMotion && heroFooter) {
-      const fOp = Math.max(0, 1 - heroScrollCurrent * 1.5);
-      heroFooter.style.opacity = fOp.toFixed(3);
-      heroFooter.style.transform = `translate3d(0, ${(heroScrollCurrent * 24).toFixed(1)}px, 0)`;
+      heroMonument.style.transform = `translate3d(0, ${(-heroScrollCurrent * 24).toFixed(1)}px, 0)`;
+      if (heroFooter) {
+        const drift = smoothstep(0.06, 0.96, heroScrollCurrent);
+        heroFooter.style.transform = `translate3d(0, ${(drift * footerTravel).toFixed(1)}px, 0)`;
+        heroFooter.style.opacity = (1 - 0.14 * drift).toFixed(3);
+      }
     }
 
     renderStaticGlobe(curLon, curLat);
     ctx.clearRect(0, 0, width, height);
 
     ctx.save();
-    ctx.globalAlpha = globeAlpha;
-    ctx.translate(cx, cy);
+    ctx.translate(cx, cy - lift * heroScrollCurrent);
     ctx.scale(zoom, zoom);
     ctx.translate(-cx, -cy);
 
@@ -707,6 +763,20 @@ export function initHero(data, chinaGeo) {
       ctx.restore();
     }
 
+    // Draw labels at the final zoom, above the moving light packets.
+    ctx.save();
+    ctx.font = '500 10.5px "Space Grotesk", -apple-system, "PingFang SC", sans-serif';
+    ctx.strokeStyle = "rgba(0,0,0,0.86)";
+    ctx.lineWidth = 2.8;
+    ctx.lineJoin = "round";
+    for (const label of hubLabels) {
+      ctx.textAlign = label.align;
+      ctx.fillStyle = label.color;
+      ctx.strokeText(label.text, label.x, label.y);
+      ctx.fillText(label.text, label.x, label.y);
+    }
+    ctx.restore();
+
     // Pass 4: Front halves of twin 3D orbital text rings (sweeping cleanly ABOVE & BELOW China)
     drawOrbitalTextRings(true, ringSpread, ringAlphaMul);
 
@@ -714,11 +784,12 @@ export function initHero(data, chinaGeo) {
   }
 
   // Gentle 3D globe tilt on pointer move over hero
-  if (heroSection && !reducedMotion) {
+  if (heroSection) {
     heroSection.addEventListener(
       "pointermove",
       (e) => {
-        const rect = heroSection.getBoundingClientRect();
+        if (reducedMotion) return;
+        const rect = (heroSticky || heroSection).getBoundingClientRect();
         const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
         const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
         tgtLon = BASE_LON + nx * 8.0;
@@ -745,9 +816,10 @@ export function initHero(data, chinaGeo) {
 
   const obs = new IntersectionObserver(
     (entries) => {
-      visible = entries[0].isIntersecting;
+      visible = entries.at(-1).isIntersecting;
       if (visible && !reducedMotion && !isPageHidden() && !rafId) {
         updateHeroScroll();
+        heroScrollCurrent = heroScrollP;
         lastTs = performance.now();
         rafId = requestAnimationFrame(loop);
       } else if (!visible) {
@@ -776,7 +848,33 @@ export function initHero(data, chinaGeo) {
     }
   });
 
+  onMotionChange((reduced) => {
+    reducedMotion = reduced;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    lastMonumentP = -1;
+    if (reduced) {
+      heroMonument?.style.removeProperty("opacity");
+      heroMonument?.style.removeProperty("transform");
+      heroFooter?.style.removeProperty("opacity");
+      heroFooter?.style.removeProperty("transform");
+      curLon = tgtLon = BASE_LON;
+      curLat = tgtLat = BASE_LAT;
+    }
+    resize();
+    if (visible && !reduced && !isPageHidden()) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+  });
+  onLanguageChange(resize);
   window.addEventListener("resize", resize);
+  if (typeof ResizeObserver !== "undefined") {
+    // A mobile browser toolbar may finish resizing after window.resize.
+    new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.width !== width || contentRect.height !== height) resize();
+    }).observe(canvas);
+  }
   resize();
   if (!reducedMotion && !isPageHidden()) rafId = requestAnimationFrame(loop);
 

@@ -3,11 +3,12 @@ import {
   buildReachabilityIndex,
   computeTopologyMetrics,
   findShortestRailRoute,
-} from "../algorithms/topology.js?v=20261209d";
-import { shortCityName } from "../data/loader.js?v=20261209d";
-import { sonifier } from "./sonification.js?v=20261209d";
-import { renderSafeBold } from "../utils/safeDom.js?v=20261209d";
-import { getLang, onLanguageChange } from "../utils/i18n.js?v=20261209d";
+} from "../algorithms/topology.js?v=20261216f";
+import { shortCityName } from "../data/loader.js?v=20261216f";
+import { normalizeTrainCode } from "../data/runningSchedule.js?v=20261216f";
+import { sonifier } from "./sonification.js?v=20261216f";
+import { renderSafeBold } from "../utils/safeDom.js?v=20261216f";
+import { displayCityName, getLang, onLanguageChange } from "../utils/i18n.js?v=20261216f";
 
 const QUICK_PROMPTS_BY_LANG = {
   zh: [
@@ -38,6 +39,8 @@ const QUICK_PROMPTS_BY_LANG = {
 
 // Multilingual aliases for major hubs & international cities (EN / FR / Pinyin)
 const INTL_CITY_ALIASES = {
+  changzhou: "常州市",
+  dalian: "大连市",
   beijing: "北京市",
   peking: "北京市",
   pékin: "北京市",
@@ -91,7 +94,7 @@ const INTL_CITY_ALIASES = {
 /**
  * 「智艺共生」AI Curatorial Narrator, 284-City Live Pathfinder & Co-Creation Drawer
  * Deterministic 100% offline engine combining:
- * - 32×32 minimum travel-time matrix (official provincial capital index)
+ * - 32×32 travel-time matrix (estimated hub-to-hub travel)
  * - 284-city weighted Dijkstra shortest rail pathfinder (data.C + data.L + data.SC)
  * - Full ZH / EN / FR trilingual query recognition & curatorial responses
  */
@@ -111,6 +114,171 @@ export function initAiCurator(data, hooks = {}) {
   const formEl = document.getElementById("aiCuratorForm");
   const inputEl = document.getElementById("aiCuratorInput");
 
+  const answerQuery = createCuratorResponses(data, hooks);
+  const exchanges = [];
+
+  function appendExchange(question, res) {
+    if (!feedEl) return;
+    const card = document.createElement("article");
+    card.className = "ai-msg";
+    const qEl = document.createElement("div");
+    qEl.className = "ai-msg-q";
+    const badge = document.createElement("span");
+    badge.textContent = "Q";
+    qEl.append(badge, document.createTextNode(question));
+    const aEl = document.createElement("div");
+    aEl.className = "ai-msg-a";
+    const tag = document.createElement("div");
+    tag.className = "mono ai-msg-tag";
+    tag.textContent = res.tag;
+    const title = document.createElement("h4");
+    title.textContent = res.title;
+    const body = document.createElement("p");
+    renderSafeBold(body, res.body);
+    const actions = document.createElement("div");
+    actions.className = "ai-msg-actions";
+    for (const action of res.actions || []) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ai-action-btn mono";
+      btn.textContent = action.label;
+      btn.addEventListener("click", () => {
+        closeDrawer();
+        action.run?.();
+      });
+      actions.append(btn);
+    }
+    aEl.append(tag, title, body, actions);
+    card.append(qEl, aEl);
+    feedEl.append(card);
+    // Start at the question when an answer is taller than the feed.
+    if (feedEl.clientHeight) feedEl.scrollTop += card.getBoundingClientRect().top - feedEl.getBoundingClientRect().top;
+  }
+
+  function runQuestion(query) {
+    const clean = String(query || "").trim();
+    if (!clean) return;
+    switchTab("narrator");
+    exchanges.push(clean);
+    appendExchange(clean, answerQuery(clean));
+    sonifier.playHubLock(10);
+  }
+
+  function switchTab(key) {
+    tabBtns.forEach((btn) => {
+      const on = btn.dataset.aiTab === key;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", String(on));
+      btn.tabIndex = on ? 0 : -1;
+    });
+    Object.entries(tabPanels).forEach(([name, el]) => {
+      if (el) el.hidden = name !== key;
+    });
+  }
+
+  function renderChips() {
+    if (!chipsHost) return;
+    const prompts = QUICK_PROMPTS_BY_LANG[getLang()] || QUICK_PROMPTS_BY_LANG.zh;
+    chipsHost.replaceChildren();
+    prompts.forEach((prompt) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ai-chip";
+      btn.textContent = prompt.label;
+      btn.addEventListener("click", () => runQuestion(prompt.query));
+      chipsHost.appendChild(btn);
+    });
+  }
+
+  function welcome() {
+    const examples = {
+      zh: ["示例", "成都到重庆"],
+      en: ["Example", "Chengdu to Chongqing"],
+      fr: ["Exemple", "Chengdu à Chongqing"],
+    };
+    const [label, question] = examples[getLang()];
+    appendExchange(`${label} · ${question}`, answerQuery(question));
+  }
+
+  function openDrawer() {
+    window.dispatchEvent(new CustomEvent("crh:open-panel", { detail: "curator" }));
+    drawer.inert = false;
+    drawer.classList.add("open");
+    drawer.setAttribute("aria-hidden", "false");
+    openBtn.classList.add("active");
+    openBtn.setAttribute("aria-expanded", "true");
+    if (!feedEl?.children.length) welcome();
+    const onPhone = window.matchMedia("(pointer: coarse)").matches;
+    const first = !onPhone && !tabPanels.narrator?.hidden ? inputEl : closeBtn;
+    first?.focus({ preventScroll: true });
+  }
+
+  function closeDrawer(restoreFocus = true) {
+    if (!drawer.classList.contains("open")) return;
+    if (restoreFocus) openBtn.focus({ preventScroll: true });
+    else if (drawer.contains(document.activeElement)) document.activeElement.blur();
+    drawer.inert = true;
+    drawer.classList.remove("open");
+    drawer.setAttribute("aria-hidden", "true");
+    openBtn.classList.remove("active");
+    openBtn.setAttribute("aria-expanded", "false");
+  }
+
+  drawer.inert = true;
+  switchTab("narrator");
+  renderChips();
+  onLanguageChange(() => {
+    renderChips();
+    if (!feedEl?.children.length) return;
+    const bottom = feedEl.scrollHeight - feedEl.clientHeight - feedEl.scrollTop;
+    feedEl.replaceChildren();
+    welcome();
+    for (const query of exchanges) appendExchange(query, answerQuery(query));
+    feedEl.scrollTop = feedEl.scrollHeight - feedEl.clientHeight - bottom;
+  });
+
+  tabBtns.forEach((btn, i) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.aiTab));
+    btn.addEventListener("keydown", (event) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1, Home: -i, End: tabBtns.length - i - 1 }[event.key];
+      if (step == null) return;
+      event.preventDefault();
+      const next = tabBtns[(i + step + tabBtns.length) % tabBtns.length];
+      switchTab(next.dataset.aiTab);
+      next.focus({ preventScroll: true });
+    });
+  });
+
+  formEl?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const value = inputEl?.value.trim();
+    if (!value) return;
+    inputEl.value = "";
+    if (window.matchMedia("(pointer: coarse)").matches) inputEl.blur();
+    runQuestion(value);
+  });
+
+  openBtn.addEventListener("click", () => drawer.classList.contains("open") ? closeDrawer() : openDrawer());
+  closeBtn?.addEventListener("click", () => closeDrawer());
+  window.addEventListener("crh:open-panel", (event) => {
+    if (event.detail !== "curator") closeDrawer(false);
+  });
+  document.addEventListener("click", (event) => {
+    if (drawer.contains(event.target) || openBtn.contains(event.target) ||
+        event.target.closest?.('#btnLangToggle, [data-proxy-click="btnAiCurator"]')) return;
+    closeDrawer(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && drawer.classList.contains("open") && !document.querySelector("dialog[open]")) {
+      event.preventDefault();
+      closeDrawer();
+    }
+  });
+  return { open: openDrawer, close: closeDrawer, ask: runQuestion };
+}
+
+// Keep answer content, model selection and action targets testable without a browser.
+export function createCuratorResponses(data, hooks = {}) {
   const reachIndex = buildReachabilityIndex(data);
   const railGraph = buildRailGraph(data);
   const cityMetaByName = new Map((data.C || []).map((c) => [c.n, c]));
@@ -149,11 +317,13 @@ export function initAiCurator(data, hooks = {}) {
     const found = [];
     const seen = new Set();
     const raw = String(text || "");
-    const lower = raw.toLowerCase();
+    const lower = raw.toLowerCase().replace(/[’‘]/g, "'");
+    const spans = [];
 
     for (const k of zhKeysSorted) {
       const pos = raw.indexOf(k);
-      if (pos >= 0) {
+      if (pos >= 0 && !spans.some(([left, right]) => pos < right && pos + k.length > left)) {
+        spans.push([pos, pos + k.length]);
         const fullName = zhAliases.get(k);
         if (!seen.has(fullName)) {
           seen.add(fullName);
@@ -188,6 +358,7 @@ export function initAiCurator(data, hooks = {}) {
     }
 
     found.sort((a, b) => a.pos - b.pos);
+    for (const city of found) city.short = displayCityName(city.short);
     return found;
   }
 
@@ -196,115 +367,81 @@ export function initAiCurator(data, hooks = {}) {
     const q = String(rawQuery || "").trim();
     const mentioned = findMentionedCities(q);
 
-    // 1. Two-city pair: official 32×32 matrix + 284-city real-time Dijkstra pathfinder
+    // A matrix estimate and a shortest path on the segment graph are different models.
     if (mentioned.length >= 2) {
-      const a = mentioned[0];
-      const b = mentioned[1];
-      const matrixH =
-        a.capIdx >= 0 && b.capIdx >= 0 ? reachIndex.matrix[a.capIdx]?.[b.capIdx] : null;
+      const [a, b] = mentioned;
+      const matrixH = reachIndex.matrix[a.capIdx]?.[b.capIdx];
+      const hasMatrix = Number.isFinite(matrixH);
       const route = findShortestRailRoute(railGraph, a.name, b.name);
-
-      const corridorPreview =
-        route.found && route.corridors.length
-          ? route.corridors.slice(0, 5).join(" → ") + (route.corridors.length > 5 ? " …" : "")
-          : "";
-      const cityChain =
-        route.found && route.cities.length
-          ? route.cities.map(shortCityName).slice(0, 7).join(" → ") + (route.cities.length > 7 ? ` … → ${b.short}` : "")
-          : "";
-
+      const pair = `${a.short} → ${b.short}`;
+      const tr = (zh, en, fr) => lang === "en" ? en : lang === "fr" ? fr : zh;
       const actions = [];
-      if (route.found && route.cities.length > 1) {
-        const routeLabel =
-          lang === "zh"
-            ? `${a.short} → ${b.short} · ${route.totalKm} km · 约 ${route.estHours} 小时`
-            : `${a.short} → ${b.short} · ${route.totalKm} km · ~${route.estHours} h`;
+      if (!hasMatrix && !route.found) {
+        return {
+          tag: tr("资料覆盖范围", "DATA COVERAGE", "COUVERTURE DES DONNÉES"),
+          title: pair,
+          body: tr(
+            "当前区段台账和时间矩阵缺少这组城市的完整连接。实际车次与换乘请查阅列车时刻表。",
+            "The segment ledger and time matrix lack a complete connection for this pair. Check a timetable for services and transfers.",
+            "Les données disponibles ne couvrent pas cette liaison. Consultez les horaires pour les trains et les correspondances."
+          ),
+          actions: [
+            { label: tr("查看运行图 ↗", "Train map ↗", "Carte des trains ↗"), run: () => hooks.openRunningMap?.() },
+            { label: tr("查看区段台账 →", "Segment ledger →", "Registre des tronçons →"), run: () => hooks.scrollToSection?.("ledger") },
+          ],
+        };
+      }
+
+      const hours = hasMatrix ? matrixH : route.estHours;
+      const mins = Math.round(hours * 60);
+      const duration = hasMatrix
+        ? tr(`${mins >= 60 ? Math.floor(mins / 60) + " 小时" : ""}${mins % 60 ? (mins >= 60 ? " " : "") + (mins % 60) + " 分" : ""}`,
+          `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`,
+          `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, "0")} min`)
+        : tr(`${hours.toFixed(1)} 小时`, `${hours.toFixed(1)} h`, `${hours.toFixed(1).replace(".", ",")} h`);
+      const title = `${pair} · ${tr("约 ", "~", "≈ ")}${duration}`;
+      if (hasMatrix && matrixH <= 4 && ["郑州市", "北京市", "上海市", "武汉市", "成都市", "广州市"].includes(a.name)) {
         actions.push({
-          label:
-            lang === "en"
-              ? "Light up this route on the national map →"
-              : lang === "fr"
-              ? "Illuminer l'itinéraire sur la carte →"
-              : "在全国地图上点亮该路径 →",
-          run: () =>
-            hooks.highlightRoute?.(route, {
-              label: routeLabel,
-              clearLabel: lang === "en" ? "Clear route" : lang === "fr" ? "Effacer l'itinéraire" : "清除路径高亮",
-            }),
+          label: tr("生活圈定位抵达时刻 →", "Show arrival in the simulation →", "Voir l’arrivée simulée →"),
+          run: () => hooks.focusLivingOrigin?.(a.name, matrixH, false, b.name),
+        });
+      }
+      if (route.found) {
+        actions.push({
+          label: tr("在地图上点亮路径示意 →", "Show schematic route →", "Voir le tracé indicatif →"),
+          run: () => hooks.highlightRoute?.(route, {
+            label: title,
+            clearLabel: tr("清除路径高亮", "Clear route", "Effacer le tracé"),
+            refresh: () => answerQuery(q).title,
+          }),
         });
       }
       if (a.capIdx >= 0) {
         actions.push({
-          label: lang === "en" ? `Lock ${a.short} on Astrolabe →` : lang === "fr" ? `Cibler ${a.short} (Astrolabe) →` : `星轮锁定 ${a.short} →`,
+          label: tr(`星轮锁定${a.short} →`, `Focus on ${a.short} →`, `Cibler ${a.short} →`),
           run: () => hooks.focusReachHub?.(a.name, "wheel", true, false),
         });
       }
-      actions.push({
-        label: lang === "en" ? "Explore 19-Year Network →" : lang === "fr" ? "Voir la Genèse 19 ans →" : "前往 19 年路网演进 →",
-        run: () => hooks.jumpEvolutionYear?.(2026),
-      });
-
-      if (matrixH != null || route.found) {
-        const displayH = matrixH != null ? matrixH.toFixed(1) : route.estHours.toFixed(1);
-        if (lang === "en") {
-          return {
-            tag: matrixH != null ? "32×32 MATRIX + 284-CITY DIJKSTRA" : "284-CITY LIVE DIJKSTRA PATHFINDER",
-            title: `${a.short} ↔ ${b.short}: ~${displayH}h${route.found ? ` · ${route.totalKm} km` : ""}`,
-            body:
-              (matrixH != null
-                ? `Official 32-capital shortest travel time is **${matrixH.toFixed(1)} hours** (${matrixH <= 4 ? "within the 4h golden living circle" : matrixH <= 8 ? "same-day cross-regional express" : "trans-continental trunk corridor"}). `
-                : `Computed across all 284 HSR cities via weighted Dijkstra: **~${route.estHours} hours** over **${route.totalKm} km** (peak design speed **${route.maxSpeed} km/h**, ${route.hops} hops). `) +
-              (corridorPreview ? `Primary rail lines: **${corridorPreview}**. ` : "") +
-              (cityChain ? `Key nodes: ${cityChain}.` : ""),
-            actions,
-          };
-        }
-        if (lang === "fr") {
-          return {
-            tag: matrixH != null ? "MATRICE 32×32 + DIJKSTRA 284 VILLES" : "ITINÉRAIRE DIJKSTRA 284 VILLES",
-            title: `${a.short} ↔ ${b.short} : ~${displayH} h${route.found ? ` · ${route.totalKm} km` : ""}`,
-            body:
-              (matrixH != null
-                ? `Temps minimal officiel (matrice des 32 capitales) : **${matrixH.toFixed(1)} h**. `
-                : `Calculé en direct sur le graphe des 284 villes LGV : **~${route.estHours} h** pour **${route.totalKm} km** (vitesse max **${route.maxSpeed} km/h**, ${route.hops} tronçons). `) +
-              (corridorPreview ? `Lignes clés : **${corridorPreview}**. ` : "") +
-              (cityChain ? `Étapes : ${cityChain}.` : ""),
-            actions,
-          };
-        }
-        return {
-          tag: matrixH != null ? "32×32 矩阵 + 284 城实时路径规划" : "284 城实时 DIJKSTRA 路径规划",
-          title: `${a.short} ↔ ${b.short}：约 ${displayH} 小时${route.found ? ` · ${route.totalKm} km` : ""}`,
-          body:
-            (matrixH != null
-              ? `据 32 省会最短旅行时间矩阵，${a.short}至${b.short}最快约 **${matrixH.toFixed(1)} 小时**${matrixH <= 4 ? "（已落入 4 小时黄金生活圈）" : matrixH <= 8 ? "（可实现当日跨区往返）" : "（跨阶梯长距干线联程）"}；`
-              : `基于全网 284 城加权最短路径实时推算，总轨距约 **${route.totalKm} km**、估算耗时约 **${route.estHours} 小时**（沿线最高设计时速 **${route.maxSpeed} km/h**，经 **${route.hops}** 段衔接）。`) +
-            (corridorPreview ? `核心干线：**${corridorPreview}**。` : "") +
-            (cityChain ? `途经关键节点：${cityChain}。` : ""),
-          actions,
-        };
-      }
-
+      const lines = route.found ? route.corridors.slice(0, 3).join(" · ") : "";
+      const note = hasMatrix
+        ? tr(`按城市间旅行时间矩阵估算，${matrixH <= 4 ? "在" : "超出"}四小时生活圈${matrixH <= 4 ? "内" : ""}。`,
+             `The city time matrix places this trip ${matrixH <= 4 ? "within" : "outside"} four hours. `,
+             `La matrice estime ce trajet à ${matrixH <= 4 ? "quatre heures ou moins" : "plus de quatre heures"}. `)
+        : tr("用时按区段里程和设计时速估算。", "Time is estimated from segment lengths and design speeds. ", "Durée estimée selon les longueurs des tronçons et les vitesses de conception. ");
+      const detail = route.found
+        ? tr(`地图按区段连接关系绘制示意路径${lines ? "，涉及 **" + lines + "** 等线路" : ""}。实际班次与换乘以时刻表为准。`,
+             "The map shows a schematic network path. Check the timetable for services and transfers.",
+             "Le tracé est indicatif. Consultez les horaires pour les trains et les correspondances.")
+        : tr("区段台账缺少完整路径，当前仅展示估算用时。", "A complete route is unavailable in the ledger.", "Le registre ne permet pas de tracer cet itinéraire.");
       return {
-        tag: "PAIR TELEMETRY // PLATEAU OR ISLAND",
-        title:
-          lang === "en"
-            ? `${a.short} ↔ ${b.short}: Not directly bridged in mainland HSR graph`
-            : lang === "fr"
-            ? `${a.short} ↔ ${b.short} : Hors maillage continental direct`
-            : `${a.short} ↔ ${b.short}：暂未并入大陆高铁直联主网`,
-        body:
-          lang === "en"
-            ? "Lhasa (Qinghai–Tibet plateau) and Haikou (Qiongzhou Strait island loop) are marked independently outside the mainland HSR contiguous graph."
-            : lang === "fr"
-            ? "Lhassa (plateau tibétain) et Haikou (boucle insulaire de Hainan) figurent hors du graphe continental continu."
-            : "拉萨（青藏高原电气化铁路）与海口（海南环岛高铁，隔琼州海峡）在大陆连续高铁路网图中独立标注。",
-        actions: [{ label: lang === "en" ? "View Frontiers →" : lang === "fr" ? "Voir les Confins →" : "查看疆域与四极 →", run: () => hooks.focusFrontiersBeat?.(0) }],
+        tag: hasMatrix ? tr("枢纽时间矩阵", "HUB TIME MATRIX", "MATRICE DES DURÉES")
+          : tr("区段网络估算", "NETWORK ESTIMATE", "ESTIMATION DU RÉSEAU"),
+        title, body: note + detail, actions,
       };
     }
 
     // 2. Human × AI Co-Creation ("智艺共生")
-    if (/(ai|智艺|共创|人工智能|模型|创作|艺术|声景|声音|展览|东盟年会|co-creat|symbiosis|collaborat|co-aut|auteurs)/i.test(q)) {
+    if (/(\bai\b|\bia\b|智艺|共创|人工智能|模型|创作|艺术|声景|声音|展览|东盟年会|co-creat|symbiosis|collaborat|co-aut|auteurs)/i.test(q)) {
       if (lang === "en") {
         return {
           tag: "SYMBIOSIS // DUAL-AUTHOR × AI CO-CREATION",
@@ -425,6 +562,23 @@ export function initAiCurator(data, hooks = {}) {
       };
     }
 
+    // An explicit service number opens the existing timetable at that service.
+    // Do not infer whether it is running until the selected day's schedule loads.
+    const service = q.normalize("NFKC").match(/(?:^|[^a-z0-9])([GDC]\s*\d{1,5})(?![a-z0-9])/i);
+    if (service) {
+      const code = normalizeTrainCode(service[1]);
+      const live = /实况|正晚点|晚点|延误|live|delay|retard/i.test(q);
+      const language = {
+        zh: ["车次查询", "按所选日期查询时刻表。在途车次可定位，未发车或已终到的车次显示起终站和线路。", live ? "查询正晚点" : "查看图定线路"],
+        en: ["Train lookup", "Check the selected day’s timetable. Trains in transit have a position marker. Other services show their route and terminals.", live ? "Check delays" : "Show scheduled route"],
+        fr: ["Recherche de train", "Consultez les horaires du jour choisi. Les trains en circulation ont un repère de position. Les autres affichent leur trajet et leurs terminus.", live ? "Voir les retards" : "Voir le trajet prévu"],
+      }[lang];
+      return {
+        tag: language[0], title: code, body: language[1],
+        actions: [{ label: language[2] + " →", run: () => hooks.openRunningMap?.(live ? "live" : "plan", code) }],
+      };
+    }
+
     // 6. Live Running Trains Map
     if (/(实时|实况|晚点|列车|运行图|动车|此刻|现在|live|radar|delay|retard|train)/i.test(q)) {
       return {
@@ -455,8 +609,8 @@ export function initAiCurator(data, hooks = {}) {
         const top4 = s.destinations
           .filter((d) => d.hours <= 4.0)
           .slice(0, 6)
-          .map((d) => `${d.shortName} ${d.hours.toFixed(1)}h`)
-          .join("、");
+          .map((d) => `${displayCityName(d.shortName)} ${d.hours.toFixed(2)} h`)
+          .join(lang === "zh" ? "、" : ", ");
         const actions = [
           {
             label: lang === "en" ? `Lock ${target.short} on Astrolabe →` : lang === "fr" ? `Cibler ${target.short} →` : `星轮锁定 ${target.short} →`,
@@ -469,20 +623,30 @@ export function initAiCurator(data, hooks = {}) {
             run: () => hooks.focusLivingOrigin?.(target.name, 4.0, true),
           });
         }
+        if (!s.destinations.length) {
+          return {
+            tag: "HUB DOSSIER",
+            title: target.short,
+            body: lang === "zh" ? "该枢纽在时间矩阵中缺少跨城记录，暂不计算排名和可达数量。"
+              : lang === "en" ? "No intercity times are available for this hub. Its rank and reach are unknown."
+              : "Aucune durée disponible pour ce pôle. Le classement et la portée restent indéterminés.",
+            actions,
+          };
+        }
         return {
-          tag: `HUB DOSSIER // RANK #${s.rank} OF 32`,
+          tag: `HUB DOSSIER // RANK #${s.rank} OF ${reachIndex.rankCount}`,
           title:
             lang === "en"
-              ? `${target.short}: ${s.c4} Capitals in 4h · ${s.c8} in 8h`
+              ? `${target.short}: ${s.c4} hubs in 4h · ${s.c8} in 8h`
               : lang === "fr"
-              ? `${target.short} : ${s.c4} Capitales en 4 h · ${s.c8} en 8 h`
-              : `${target.name}：4 小时直达 ${s.c4} 座省会 · 8 小时覆盖 ${s.c8} 座`,
+              ? `${target.short} : ${s.c4} pôles en 4 h · ${s.c8} en 8 h`
+              : `${target.name}：4 小时可达 ${s.c4} 个枢纽 · 8 小时覆盖 ${s.c8} 个`,
           body:
             lang === "en"
               ? `First HSR year **${meta?.y0 || "—"}**, **${meta?.st || 0}** HSR stations, mean reach **${s.avgHours != null ? s.avgHours.toFixed(1) + "h" : "—"}**. ${top4 ? `4h peers: **${top4}**.` : ""}`
               : lang === "fr"
               ? `Première LGV en **${meta?.y0 || "—"}**, **${meta?.st || 0}** gares, durée moyenne **${s.avgHours != null ? s.avgHours.toFixed(1) + " h" : "—"}**. ${top4 ? `Pôles à ≤4 h : **${top4}**.` : ""}`
-              : `首通年份 **${meta?.y0 || "—"}**，高铁客运站 **${meta?.st || 0}** 座。${top4 ? `4 小时黄金圈覆盖：**${top4}**${s.c4 > 6 ? ` 等共 ${s.c4} 座省会` : ""}。` : "暂未形成 4 小时省会直达圈。"}全网省会平均可达耗时 **${s.avgHours != null ? s.avgHours.toFixed(1) + " 小时" : "—"}**。`,
+              : `首通年份 **${meta?.y0 || "—"}**，高铁客运站 **${meta?.st || 0}** 座。${top4 ? `4 小时黄金圈覆盖：**${top4}**${s.c4 > 6 ? ` 等共 ${s.c4} 个枢纽` : ""}。` : "4 小时内暂无其他枢纽可达。"}到其他已记录枢纽平均用时 **${s.avgHours != null ? s.avgHours.toFixed(1) + " 小时" : "—"}**。`,
           actions,
         };
       }
@@ -501,10 +665,10 @@ export function initAiCurator(data, hooks = {}) {
             : `${target.name}（${meta?.p || ""}）：${meta?.y0 || "—"} 年迈入高铁时代`,
         body:
           lang === "en"
-            ? `Administrative tier: **${meta?.lvl || "Prefecture"}**, **${meta?.st || 0}** HSR stations. Direct graph neighbors: **${neighborNames.join(", ") || "regional feeder"}**. Primary lines: **${lineNames.join(", ") || "—"}**. Tip: type two cities (e.g. "${target.short} to Chengdu") for instant Dijkstra route planning.`
+            ? `Administrative tier: **${meta?.lvl || "Prefecture"}**, **${meta?.st || 0}** HSR stations. Direct graph neighbors: **${neighborNames.join(", ") || "—"}**. Primary lines: **${lineNames.join(", ") || "—"}**. Tip: type two cities (e.g. "${target.short} to Chengdu") for instant Dijkstra route planning.`
             : lang === "fr"
             ? `Rang : **${meta?.lvl || "Préfecture"}**, **${meta?.st || 0}** gares LGV. Voisins directs : **${neighborNames.join(", ") || "—"}**. Lignes : **${lineNames.join(", ") || "—"}**. Astuce : saisissez deux villes pour calculer l'itinéraire Dijkstra.`
-            : `行政级别 **${meta?.lvl || "地级市"}**，拥有高铁站 **${meta?.st || 0}** 座。路网图直连邻接城市：**${neighborNames.join("、") || "区域支线衔接"}**；接入干线：**${lineNames.join("、") || "区域联络线"}**。输入任意第二座城市（如「${target.short}到成都」）即可实时规划跨网最短铁路路径。`,
+            : `名录收录高铁站 **${meta?.st ?? "—"}** 座。${neighborNames.length ? `图中相邻城市有 **${neighborNames.join("、")}**。` : "图中暂无可用的邻接记录。"}${lineNames.length ? `相关线路有 **${lineNames.join("、")}**。` : ""}输入第二座城市可查询两地的连接情况。`,
         actions: [
           {
             label: lang === "en" ? `Jump to ${meta?.y0 || 2026} Network →` : lang === "fr" ? `Voir l'Année ${meta?.y0 || 2026} →` : `定位 ${meta?.y0 || 2026} 年入网帧 →`,
@@ -518,12 +682,12 @@ export function initAiCurator(data, hooks = {}) {
       };
     }
 
-    // Fallback poetic overview
+    // Give examples of supported questions when no city, service or topic matches.
     if (lang === "en") {
       return {
         tag: "CURATORIAL GUIDE // 284-CITY PATHFINDER",
-        title: "19-Year Compression · 48,000 km · 284 Connected Cities",
-        body: "Ask any city or pair among all **284 HSR cities** (e.g. \"Chengdu to Suzhou\", \"Beijing to Shanghai\", \"Guilin\"), or explore the **Hu Line & ASEAN bridge**, **CR400AF 3D**, **Live Radar**, or **Dual-Author × AI Co-Creation**.",
+        title: "Explore the rail network",
+        body: "Enter a city, a pair such as **Beijing to Shanghai**, or a train number such as **G1**. The guide uses local records. Some routes are incomplete.",
         actions: [
           { label: "32-Hub Radial Astrolabe →", run: () => hooks.focusReachHub?.("郑州市", "wheel", true, false) },
           { label: "Start Kiosk Tour", run: () => hooks.startExhibition?.() },
@@ -533,8 +697,8 @@ export function initAiCurator(data, hooks = {}) {
     if (lang === "fr") {
       return {
         tag: "GUIDE CURATORIAL // 284 VILLES LGV",
-        title: "19 Ans de Compression · 48 000 km · 284 Villes",
-        body: "Interrogez n'importe quelle ville ou paire parmi les **284 villes LGV** (ex. « Pékin à Chengdu », « Chengdu à Suzhou »), ou explorez la **ligne Hu & ASEAN**, le **CR400AF 3D** et la **co-création IA**.",
+        title: "Explorer le réseau ferroviaire",
+        body: "Saisissez une ville, un trajet comme **Pékin à Shanghai** ou un numéro de train comme **G1**. Les données locales ne couvrent pas tous les trajets.",
         actions: [
           { label: "Astrolabe des 32 Pôles →", run: () => hooks.focusReachHub?.("郑州市", "wheel", true, false) },
           { label: "Lancer le Mode Expo", run: () => hooks.startExhibition?.() },
@@ -543,8 +707,8 @@ export function initAiCurator(data, hooks = {}) {
     }
     return {
       tag: "CURATORIAL GUIDE // 284-CITY PATHFINDER",
-      title: "19 年时空压缩 · 4.8 万公里 · 284 城实时路径检索",
-      body: "支持检索全网 **284 座高铁城市** 的任意单城档案或两城最短铁路路径（如「成都到苏州」「武汉到桂林」「北京到成都」），也可探索「胡焕庸线与东盟陆桥」「复兴号 3D」「实时运行图」或「双作者 × AI 智艺共创」。",
+      title: "查询城市、行程或车次",
+      body: "可输入城市名、两座城市（如 **成都到重庆**）或车次号（如 **G1**）。城市名录收录 284 城，部分区段缺少完整路径。",
       actions: [
         { label: "查看 32 枢纽放射星轮 →", run: () => hooks.focusReachHub?.("郑州市", "wheel", true, false) },
         { label: "开启展厅巡航", run: () => hooks.startExhibition?.() },
@@ -552,133 +716,5 @@ export function initAiCurator(data, hooks = {}) {
     };
   }
 
-  function appendExchange(question, res) {
-    if (!feedEl) return;
-    const card = document.createElement("article");
-    card.className = "ai-msg";
-
-    const qEl = document.createElement("div");
-    qEl.className = "ai-msg-q";
-    const qBadge = document.createElement("span");
-    qBadge.textContent = "Q";
-    qEl.append(qBadge, document.createTextNode(String(question ?? "")));
-
-    const aEl = document.createElement("div");
-    aEl.className = "ai-msg-a";
-
-    const tagEl = document.createElement("div");
-    tagEl.className = "mono ai-msg-tag";
-    tagEl.textContent = String(res.tag ?? "");
-
-    const titleEl = document.createElement("h4");
-    titleEl.textContent = String(res.title ?? "");
-
-    const bodyEl = document.createElement("p");
-    renderSafeBold(bodyEl, res.body);
-
-    const actHost = document.createElement("div");
-    actHost.className = "ai-msg-actions";
-    for (const act of res.actions || []) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "ai-action-btn mono";
-      btn.textContent = String(act.label ?? "");
-      btn.addEventListener("click", () => {
-        act.run?.();
-        if (window.innerWidth <= 960) closeDrawer();
-      });
-      actHost.appendChild(btn);
-    }
-
-    aEl.append(tagEl, titleEl, bodyEl, actHost);
-    card.append(qEl, aEl);
-
-    feedEl.appendChild(card);
-    feedEl.scrollTop = feedEl.scrollHeight;
-  }
-
-  function runQuestion(q) {
-    const clean = String(q || "").trim();
-    if (!clean) return;
-    switchTab("narrator");
-    const res = answerQuery(clean);
-    appendExchange(clean, res);
-    sonifier.playHubLock(10);
-  }
-
-  function switchTab(key) {
-    tabBtns.forEach((b) => {
-      const on = b.dataset.aiTab === key;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-selected", String(on));
-    });
-    Object.entries(tabPanels).forEach(([k, el]) => {
-      if (el) el.hidden = k !== key;
-    });
-  }
-
-  function renderChips() {
-    if (!chipsHost) return;
-    const prompts = QUICK_PROMPTS_BY_LANG[getLang()] || QUICK_PROMPTS_BY_LANG.zh;
-    chipsHost.textContent = "";
-    prompts.forEach((p) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "ai-chip";
-      btn.textContent = p.label;
-      btn.addEventListener("click", () => runQuestion(p.query));
-      chipsHost.appendChild(btn);
-    });
-  }
-
-  function openDrawer() {
-    drawer.classList.add("open");
-    drawer.setAttribute("aria-hidden", "false");
-    openBtn.classList.add("active");
-    openBtn.setAttribute("aria-expanded", "true");
-    if (feedEl && feedEl.children.length === 0) {
-      const lang = getLang();
-      const welcomeQ =
-        lang === "en" ? "Symbiosis · Welcome" : lang === "fr" ? "Symbiose · Bienvenue" : "智艺共生 · 导览启幕";
-      appendExchange(welcomeQ, answerQuery("AI co-creation"));
-    }
-  }
-
-  function closeDrawer() {
-    drawer.classList.remove("open");
-    drawer.setAttribute("aria-hidden", "true");
-    openBtn.classList.remove("active");
-    openBtn.setAttribute("aria-expanded", "false");
-  }
-
-  renderChips();
-  onLanguageChange(() => renderChips());
-
-  tabBtns.forEach((btn) => {
-    btn.addEventListener("click", () => switchTab(btn.dataset.aiTab));
-  });
-
-  if (formEl && inputEl) {
-    formEl.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const val = inputEl.value.trim();
-      if (!val) return;
-      inputEl.value = "";
-      runQuestion(val);
-    });
-  }
-
-  openBtn.addEventListener("click", () => {
-    if (drawer.classList.contains("open")) closeDrawer();
-    else openDrawer();
-  });
-  if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && drawer.classList.contains("open")) {
-      closeDrawer();
-    }
-  });
-
-  return { open: openDrawer, close: closeDrawer, ask: runQuestion };
+  return answerQuery;
 }

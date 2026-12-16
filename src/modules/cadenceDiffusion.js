@@ -2,12 +2,12 @@ import {
   DARK_AXIS_LABEL,
   DARK_AXIS_LINE,
   DARK_SPLIT_LINE,
-  DARK_TOOLTIP,
   FONT_MONO,
   FONT_SANS,
   THEME,
-} from "../data/loader.js?v=20261209d";
-import { observeOnce } from "./scrollEngine.js?v=20261209d";
+} from "../data/loader.js?v=20261216f";
+import { bindChartSwitch, chartMotion, chartTooltip, yearLabels } from "../utils/chartControls.js?v=20261216f";
+import { observeOnce } from "./scrollEngine.js?v=20261216f";
 
 /**
  * Act 8: Engineering Cadence & Urban Diffusion Dynamics (100% live from hsr-data.json)
@@ -62,8 +62,7 @@ export function initCadenceDiffusion(data) {
     polarChart.setOption({
       backgroundColor: "transparent",
       textStyle: { fontFamily: FONT_SANS },
-      animationDuration: 860,
-      animationEasing: "cubicOut",
+      ...chartMotion(620),
       title: {
         text: `${decSharePct}%`,
         subtext: `DEC · ${decCount} 条`,
@@ -78,17 +77,20 @@ export function initCadenceDiffusion(data) {
         },
         subtextStyle: {
           fontFamily: FONT_MONO,
-          fontSize: compact ? 8.5 : 9.5,
+          fontSize: compact ? 9.5 : 10.5,
           color: "#7AD8C5",
           letterSpacing: 1,
         },
       },
       tooltip: {
-        ...DARK_TOOLTIP,
-        formatter: (p) =>
-          `<b>${p.name} 开通区段</b><br>累计投运 <b style="color:${THEME.amberBright}">${p.value} 条</b>（占 ${((p.value / totalWithMonth) * 100).toFixed(1)}%）`,
+        ...chartTooltip,
+        trigger: "axis",
+        axisPointer: { axis: "angle", type: "shadow", shadowStyle: { color: "rgba(122,216,197,.09)" } },
+        formatter: ([p]) => p
+          ? `<b>${p.axisValue} 开通区段</b><br>累计投运 <b style="color:${THEME.amberBright}">${p.value} 条</b>（占 ${((p.value / totalWithMonth) * 100).toFixed(1)}%）`
+          : "",
       },
-      polar: { radius: ["34%", "78%"] },
+      polar: { radius: ["36%", compact ? "75%" : "78%"] },
       angleAxis: {
         type: "category",
         data: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
@@ -96,7 +98,7 @@ export function initCadenceDiffusion(data) {
         axisLine: { lineStyle: { color: "rgba(226,240,236,0.18)" } },
         axisTick: { show: true, length: 5, lineStyle: { color: "rgba(226,240,236,0.24)" } },
         splitLine: { show: true, lineStyle: { color: "rgba(226,240,236,0.05)" } },
-        axisLabel: { color: THEME.sub, fontSize: compact ? 9.5 : 10.5, fontFamily: FONT_MONO, margin: 10 },
+        axisLabel: { color: THEME.sub, fontSize: 11, fontFamily: FONT_MONO, margin: 10 },
       },
       radiusAxis: {
         max: 200,
@@ -114,18 +116,6 @@ export function initCadenceDiffusion(data) {
           roundCap: true,
           data: monthCounts.map((v, i) => ({
             value: v,
-            label:
-              i === 11
-                ? {
-                    show: true,
-                    position: "end",
-                    formatter: `${v}`,
-                    color: "#FFE3BD",
-                    fontSize: 10,
-                    fontFamily: FONT_MONO,
-                    fontWeight: 600,
-                  }
-                : { show: false },
             itemStyle: {
               color:
                 i === 11
@@ -154,28 +144,77 @@ export function initCadenceDiffusion(data) {
   }
 
   const heatChart = window.echarts.init(heatEl);
+  const heatGrid = { left: 34, right: 14, top: 10, bottom: 32 };
+  const heatColors = ["#080e10", "#13292C", "#2C6B67", "#7AD8C5", "#E58D35", "#FFE0AE"];
+  const colorLimit = Math.min(14, maxYM);
+  const reading = document.getElementById("cadenceReading");
+  const yearSteps = [...document.querySelectorAll("#cadence [data-year-step]")];
+  const scale = document.getElementById("cadScaleMax");
+  scale.textContent = maxYM > colorLimit ? `${colorLimit}+` : String(colorLimit);
+  scale.parentElement.style.setProperty("--cad-gradient", `linear-gradient(90deg, ${heatColors.join(",")})`);
+
+  // Keep the exact cell reading outside the plot, unobstructed by the finger.
+  // A single year step is finer than the width of a fingertip on phones.
+  let selectedCell = Math.max(0, heatPoints.findIndex(([, , n]) => n === maxYM));
+  function positionCell() {
+    const [yi, mi] = heatPoints[selectedCell];
+    const [x, y] = heatChart.convertToPixel({ seriesIndex: 0 }, [yi, mi]);
+    // Keep all four sides above the adjoining cell strokes. An in-series
+    // border can be overpainted by the next column or row.
+    heatEl.style.setProperty("--cell-x", `${x}px`);
+    heatEl.style.setProperty("--cell-y", `${y}px`);
+    heatEl.style.setProperty("--cell-w", `${(heatChart.getWidth() - heatGrid.left - heatGrid.right) / years.length}px`);
+    heatEl.style.setProperty("--cell-h", `${(heatChart.getHeight() - heatGrid.top - heatGrid.bottom) / 12}px`);
+  }
+  function inspectCell(index) {
+    if (!heatPoints[index]) return;
+    const [yi, mi, value] = heatPoints[index];
+    selectedCell = index;
+    positionCell();
+    reading.innerHTML = `${years[yi]} / ${String(mi + 1).padStart(2, "0")} · <b>${value} 条</b>`;
+    yearSteps.forEach((button) => {
+      button.disabled = !years[yi + Number(button.dataset.yearStep)];
+    });
+  }
+
+  yearSteps.forEach((button) => button.addEventListener("click", () => {
+    showHeat();
+    inspectCell(selectedCell + 12 * Number(button.dataset.yearStep));
+  }));
+  heatEl.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const [yi, mi] = heatPoints[selectedCell];
+    const last = years.length - 1;
+    const next = {
+      ArrowLeft: Math.max(0, yi - 1) * 12 + mi,
+      ArrowRight: Math.min(last, yi + 1) * 12 + mi,
+      ArrowUp: yi * 12 + Math.min(11, mi + 1),
+      ArrowDown: yi * 12 + Math.max(0, mi - 1),
+      Home: mi,
+      End: last * 12 + mi,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    showHeat();
+    inspectCell(next);
+  });
+  heatChart.on("mouseover", ({ dataIndex, event }) => {
+    if (!event?.event?.zrByTouch && dataIndex !== selectedCell) inspectCell(dataIndex);
+  });
+  heatChart.on("click", ({ dataIndex }) => inspectCell(dataIndex));
+
   function renderHeat() {
     heatChart.setOption({
       backgroundColor: "transparent",
       textStyle: { fontFamily: FONT_SANS },
-      animation: true,
-      animationDuration: 520,
-      tooltip: {
-        ...DARK_TOOLTIP,
-        formatter: (p) => {
-          const y = years[p.value[0]];
-          const m = p.value[1] + 1;
-          const v = p.value[2];
-          return `<b>${y} 年 ${m} 月</b><br>新通区段 <b style="color:${v > 0 ? THEME.amberBright : THEME.muted}">${v} 条</b>`;
-        },
-      },
-      grid: { left: 42, right: 16, top: 14, bottom: 28 },
+      ...chartMotion(420),
+      grid: heatGrid,
       xAxis: {
         type: "category",
-        data: years.map((y) => String(y).slice(2)),
+        data: years.map(String),
         axisLine: DARK_AXIS_LINE,
         axisTick: { show: false },
-        axisLabel: { ...DARK_AXIS_LABEL, interval: 0 },
+        axisLabel: yearLabels(heatChart, years.length, heatGrid.left + heatGrid.right),
       },
       yAxis: {
         type: "category",
@@ -187,10 +226,8 @@ export function initCadenceDiffusion(data) {
       visualMap: {
         show: false,
         min: 0,
-        max: Math.min(14, maxYM),
-        inRange: {
-          color: ["#060A0C", "#13292C", "#2C6B67", "#7AD8C5", "#E58D35", "#FFE0AE"],
-        },
+        max: colorLimit,
+        inRange: { color: heatColors },
       },
       series: [
         {
@@ -201,12 +238,11 @@ export function initCadenceDiffusion(data) {
             borderWidth: 2,
             borderRadius: 2,
           },
-          emphasis: {
-            itemStyle: { borderColor: "#FFFFFF", borderWidth: 1.2 },
-          },
+          emphasis: { disabled: true },
         },
       ],
     });
+    inspectCell(selectedCell);
   }
 
   // Chart C: 284-City Tier Diffusion Stacked Area (2008-2026)
@@ -240,10 +276,9 @@ export function initCadenceDiffusion(data) {
       backgroundColor: "transparent",
       color: ["#E6F2EF", "#7AD8C5", "#E58D35", "#FFE0AE"],
       textStyle: { fontFamily: FONT_SANS },
-      animationDuration: 840,
-      animationEasing: "cubicOut",
+      ...chartMotion(620),
       tooltip: {
-        ...DARK_TOOLTIP,
+        ...chartTooltip,
         trigger: "axis",
         axisPointer: { type: "line", lineStyle: { color: "rgba(229,141,53,0.4)" } },
       },
@@ -255,14 +290,14 @@ export function initCadenceDiffusion(data) {
         itemGap: 12,
         textStyle: { color: THEME.sub, fontSize: 10.5 },
       },
-      grid: { left: 42, right: 16, top: 44, bottom: 26 },
+      grid: { left: 34, right: 16, top: 60, bottom: 26 },
       xAxis: {
         type: "category",
         boundaryGap: false,
         data: years.map(String),
         axisLine: DARK_AXIS_LINE,
         axisTick: { show: false },
-        axisLabel: { ...DARK_AXIS_LABEL, interval: 2 },
+        axisLabel: yearLabels(diffChart, years.length, 50, false),
       },
       yAxis: {
         type: "value",
@@ -347,21 +382,22 @@ export function initCadenceDiffusion(data) {
         {
           backgroundColor: "transparent",
           textStyle: { fontFamily: FONT_SANS },
-          animationDuration: 680,
+          ...chartMotion(),
+          animationDelay: (i) => i * 26,
           tooltip: {
-            ...DARK_TOOLTIP,
+            ...chartTooltip,
             trigger: "axis",
             axisPointer: { type: "shadow", shadowStyle: { color: "rgba(229,141,53,0.06)" } },
             formatter: (ps) =>
               `<b>耗时区间 ${ps[0].axisValue}</b><br>覆盖省会对 <b style="color:${THEME.amberBright}">${ps[0].value} 对</b>`,
           },
-          grid: { left: 42, right: 16, top: 28, bottom: 28 },
+          grid: { left: 32, right: 4, top: 28, bottom: 28 },
           xAxis: {
             type: "category",
             data: ["≤2h", "2–4h", "4–6h", "6–8h", "8–12h", ">12h"],
             axisLine: DARK_AXIS_LINE,
             axisTick: { show: false },
-            axisLabel: DARK_AXIS_LABEL,
+            axisLabel: { ...DARK_AXIS_LABEL, color: THEME.sub, fontSize: 10, interval: 0 },
           },
           yAxis: {
             type: "value",
@@ -392,9 +428,10 @@ export function initCadenceDiffusion(data) {
         {
           backgroundColor: "transparent",
           textStyle: { fontFamily: FONT_SANS },
-          animationDuration: 680,
+          ...chartMotion(),
+          animationDelay: (i) => (9 - i) * 18,
           tooltip: {
-            ...DARK_TOOLTIP,
+            ...chartTooltip,
             trigger: "axis",
             axisPointer: { type: "shadow", shadowStyle: { color: "rgba(229,141,53,0.06)" } },
             formatter: (ps) => {
@@ -438,36 +475,27 @@ export function initCadenceDiffusion(data) {
   }
 
   let activeDistMode = "pairs";
-  let chartsRendered = false;
-  function renderAllCharts() {
-    if (chartsRendered) return;
-    chartsRendered = true;
+  let polarRendered = false;
+  observeOnce(polarEl, () => {
+    polarRendered = true;
     renderPolar();
-    renderHeat();
-    renderDiff();
-    renderDistMode(activeDistMode);
-  }
+  });
+  const showHeat = observeOnce(heatEl, renderHeat);
+  observeOnce(diffEl, renderDiff);
+  const showDist = observeOnce(distEl, () => renderDistMode(activeDistMode));
 
-  const triggerCadence = observeOnce(document.getElementById("cadence") || polarEl, renderAllCharts);
-
-  document.querySelectorAll("#distHubSwitch .pill").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("#distHubSwitch .pill").forEach((b) => {
-        const on = b === btn;
-        b.classList.toggle("active", on);
-        b.setAttribute("aria-selected", String(on));
-      });
-      activeDistMode = btn.dataset.dist;
-      triggerCadence();
-      renderDistMode(activeDistMode);
-    });
+  bindChartSwitch(document.getElementById("distHubSwitch"), distEl, (button) => {
+    activeDistMode = button.dataset.dist;
+    if (distChart.getOption()) renderDistMode(activeDistMode);
+    else showDist();
   });
 
   return {
     resize: () => {
-      if (chartsRendered) renderPolar();
       polarChart.resize();
+      if (polarRendered) renderPolar();
       heatChart.resize();
+      if (heatChart.getOption()) positionCell();
       diffChart.resize();
       distChart.resize();
     },

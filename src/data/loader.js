@@ -85,7 +85,7 @@ export function shortCityName(name) {
   return raw.replace(/(特别行政区|自治州|地区|市)$/, "");
 }
 
-export const DATA_VERSION = "20261209d";
+export const DATA_VERSION = "20261216f";
 
 export async function loadDatasets() {
   if (window.__HSR_OFFLINE_BUNDLE__) {

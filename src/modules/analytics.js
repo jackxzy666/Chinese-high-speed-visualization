@@ -2,13 +2,13 @@ import {
   DARK_AXIS_LABEL,
   DARK_AXIS_LINE,
   DARK_SPLIT_LINE,
-  DARK_TOOLTIP,
   FONT_MONO,
   FONT_SANS,
   THEME,
   fmtNum,
-} from "../data/loader.js?v=20261209d";
-import { observeOnce } from "./scrollEngine.js?v=20261209d";
+} from "../data/loader.js?v=20261216f";
+import { bindChartSwitch, chartMotion, chartTooltip, yearLabels } from "../utils/chartControls.js?v=20261216f";
+import { observeOnce } from "./scrollEngine.js?v=20261216f";
 
 function formatHours(v) {
   const n = Math.round(v * 10) / 10;
@@ -42,15 +42,16 @@ export function initAnalytics(data) {
   const peakCut = sortedNew[1] || sortedNew[0];
 
   function renderMacro(mode) {
+    const motion = { ...chartMotion(480), animationDelay: (index) => index * 10 };
     if (mode === "trend") {
       macroUnitEl.textContent = "万 km / %";
       cMacro.setOption(
         {
           backgroundColor: "transparent",
           textStyle: { fontFamily: FONT_SANS },
-          animationDuration: 720,
+          ...motion,
           tooltip: {
-            ...DARK_TOOLTIP,
+            ...chartTooltip,
             trigger: "axis",
             axisPointer: { type: "line", lineStyle: { color: "rgba(229,141,53,0.4)" } },
           },
@@ -62,13 +63,13 @@ export function initAnalytics(data) {
             itemGap: 16,
             textStyle: { color: THEME.sub, fontSize: 11 },
           },
-          grid: { left: 42, right: 44, top: 44, bottom: 26 },
+          grid: { left: 25, right: 34, top: 44, bottom: 26 },
           xAxis: {
             type: "category",
             data: years,
             axisLine: DARK_AXIS_LINE,
             axisTick: { show: false },
-            axisLabel: { ...DARK_AXIS_LABEL, interval: 1 },
+            axisLabel: yearLabels(cMacro, years.length, 59),
           },
           yAxis: [
             {
@@ -91,7 +92,8 @@ export function initAnalytics(data) {
             {
               name: "营业里程（万 km）",
               type: "bar",
-              barWidth: 12,
+              barWidth: "62%",
+              barMaxWidth: 16,
               data: A.map((d) => d.km),
               itemStyle: {
                 borderRadius: [2, 2, 0, 0],
@@ -122,9 +124,9 @@ export function initAnalytics(data) {
         {
           backgroundColor: "transparent",
           textStyle: { fontFamily: FONT_SANS },
-          animationDuration: 720,
+          ...motion,
           tooltip: {
-            ...DARK_TOOLTIP,
+            ...chartTooltip,
             trigger: "axis",
             axisPointer: { type: "shadow", shadowStyle: { color: "rgba(229,141,53,0.06)" } },
             formatter: (ps) =>
@@ -136,7 +138,7 @@ export function initAnalytics(data) {
             data: years,
             axisLine: DARK_AXIS_LINE,
             axisTick: { show: false },
-            axisLabel: { ...DARK_AXIS_LABEL, interval: 1 },
+            axisLabel: yearLabels(cMacro, years.length, 66),
           },
           yAxis: {
             type: "value",
@@ -168,6 +170,8 @@ export function initAnalytics(data) {
                   fontSize: 10.5,
                   fontFamily: FONT_MONO,
                   position: "insideStartTop",
+                  backgroundColor: "rgba(3,5,6,.88)",
+                  padding: [3, 5],
                 },
                 lineStyle: { color: THEME.mint, type: "dashed", width: 1 },
                 data: [{ yAxis: Math.round(avgNew) }],
@@ -179,13 +183,22 @@ export function initAnalytics(data) {
       );
     } else {
       macroUnitEl.textContent = "条 / 年";
+      // Grow the entire stack from zero. Independent entry animations leave
+      // the upper two segments suspended above the lower bar mid-transition.
+      const totals = BT.map((d) => d.a + d.b + d.c);
+      const values = ["a", "b", "c"].map((key) => BT.map((d) => d[key]));
+      const initial = motion.animation ? values.map((v) => v.map(() => 0)) : values;
       cMacro.setOption(
         {
           backgroundColor: "transparent",
           textStyle: { fontFamily: FONT_SANS },
-          animationDuration: 720,
+          ...motion,
+          animationDuration: 0,
+          animationDelay: 0,
+          animationDelayUpdate: motion.animationDelay,
+          animationEasingUpdate: "cubicOut",
           tooltip: {
-            ...DARK_TOOLTIP,
+            ...chartTooltip,
             trigger: "axis",
             axisPointer: { type: "shadow", shadowStyle: { color: "rgba(229,141,53,0.06)" } },
           },
@@ -203,10 +216,11 @@ export function initAnalytics(data) {
             data: BT.map((d) => d.y),
             axisLine: DARK_AXIS_LINE,
             axisTick: { show: false },
-            axisLabel: DARK_AXIS_LABEL,
+            axisLabel: yearLabels(cMacro, BT.length, 56),
           },
           yAxis: {
             type: "value",
+            max: Math.ceil(Math.max(...totals) / 5) * 5,
             axisLine: { show: false },
             axisTick: { show: false },
             axisLabel: DARK_AXIS_LABEL,
@@ -218,75 +232,82 @@ export function initAnalytics(data) {
               type: "bar",
               stack: "t",
               barWidth: "40%",
-              data: BT.map((d) => d.a),
+              data: initial[0],
               itemStyle: { color: THEME.mint },
             },
             {
               name: "区域连接",
               type: "bar",
               stack: "t",
-              data: BT.map((d) => d.b),
+              data: initial[1],
               itemStyle: { color: THEME.amberBright },
             },
             {
               name: "城际",
               type: "bar",
               stack: "t",
-              data: BT.map((d) => d.c),
+              data: initial[2],
               itemStyle: { color: "#465756", borderRadius: [2, 2, 0, 0] },
             },
           ],
         },
         true
       );
+      if (motion.animation) cMacro.setOption({ series: values.map((data) => ({ data })) });
     }
   }
 
-  document.querySelectorAll("#macroChartSwitch .pill").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("#macroChartSwitch .pill").forEach((b) => {
-        const on = b === btn;
-        b.classList.toggle("active", on);
-        b.setAttribute("aria-selected", String(on));
-      });
-      activeMacroMode = btn.dataset.macro;
-      triggerAnalytics();
-      renderMacro(activeMacroMode);
-    });
+  const showMacro = observeOnce(cMacro.getDom(), () => renderMacro(activeMacroMode));
+  bindChartSwitch(document.getElementById("macroChartSwitch"), cMacro.getDom(), (button) => {
+    activeMacroMode = button.dataset.macro;
+    if (cMacro.getOption()) renderMacro(activeMacroMode);
+    else showMacro();
   });
 
   // 2. 12 City Pairs Time Compression Dumbbell (Sortable)
-  const cPair = window.echarts.init(document.getElementById("cPair"));
+  const pairEl = document.getElementById("cPair");
+  const cPair = window.echarts.init(pairEl);
+  const pairReading = document.getElementById("pairReading");
   let pairSortKey = "rate";
+  let compactPairs = false;
+  let rows = [];
+  let rowIndex = 0;
 
   function renderPairChart() {
-    const rows = data.T.slice().sort((a, b) => {
+    rows = data.T.slice().sort((a, b) => {
       if (pairSortKey === "aft") return a.aft - b.aft;
       if (pairSortKey === "cut") return b.cut - a.cut;
       return b.rate - a.rate;
     });
 
-    const narrow = window.innerWidth < 760;
-
+    compactPairs = cPair.getWidth() < 464;
+    const byHours = pairSortKey === "cut";
+    document.getElementById("pairMeasure").textContent = byHours ? "节省时长" : "压缩率";
     cPair.setOption({
       backgroundColor: "transparent",
       textStyle: { fontFamily: FONT_SANS },
-      animationDuration: 650,
+      ...chartMotion(480),
       tooltip: {
-        ...DARK_TOOLTIP,
+        ...chartTooltip,
         trigger: "item",
+        position: (point, params, _dom, _rect, size) => {
+          const y = cPair.convertToPixel({ yAxisIndex: 0 }, params.dataIndex);
+          const [w, h] = size.contentSize;
+          const x = Math.max(0, Math.min(size.viewSize[0] - w, point[0] - w / 2));
+          return [x, y > size.viewSize[1] / 2 ? y - h - 23 : y + 23];
+        },
         formatter: (p) => {
           const d = rows[p.dataIndex];
           if (!d) return "";
           return (
             `<b>${d.n}</b><br>` +
-            `<span style="color:${THEME.muted}">${d.line}（${d.ym}）</span><br>` +
+            `<span style="color:${THEME.sub}">${d.line}（${d.ym}）</span><br>` +
             `开通前 <b>${formatHours(d.bef)}</b>　开通后 <b style="color:${THEME.mint}">${formatHours(d.aft)}</b><br>` +
             `缩短 <b style="color:${THEME.amberBright}">${d.cut} 小时</b>（−${d.rate}%）`
           );
         },
       },
-      grid: { left: narrow ? 92 : 112, right: narrow ? 64 : 78, top: 16, bottom: 26 },
+      grid: { left: compactPairs ? 12 : 96, right: compactPairs ? 12 : 176, top: 4, bottom: 29 },
       xAxis: {
         type: "value",
         min: 0,
@@ -294,93 +315,70 @@ export function initAnalytics(data) {
         interval: 4,
         axisLine: DARK_AXIS_LINE,
         axisTick: { show: false },
-        axisLabel: { ...DARK_AXIS_LABEL, formatter: "{value}h" },
+        axisLabel: { ...DARK_AXIS_LABEL, color: THEME.sub, formatter: "{value}h" },
         splitLine: DARK_SPLIT_LINE,
       },
       yAxis: {
         type: "category",
         inverse: true,
         data: rows.map((d) => d.n),
-        axisLine: DARK_AXIS_LINE,
-        axisTick: { show: false },
-        axisLabel: { color: THEME.ink, fontSize: narrow ? 11 : 11.5 },
+        show: false,
       },
       series: [
         {
           type: "custom",
           encode: { x: [1, 2], y: 0 },
-          data: rows.map((d, i) => [i, d.bef, d.aft]),
+          // Keep the text in its own row throughout sorting. Only the two
+          // endpoints and the connecting line travel to the new durations.
+          data: rows.map((d, i) => ({ id: String(i), name: d.n, value: [i, d.bef, d.aft] })),
           renderItem: (params, api) => {
-            const i = api.value(0);
-            const a = api.coord([api.value(1), i]);
-            const b = api.coord([api.value(2), i]);
-            const right = params.coordSys.x + params.coordSys.width;
-            const d = rows[i];
-
+            const index = api.value(0);
+            const d = rows[index];
+            const [before, center] = api.coord([d.bef, index]);
+            const [after] = api.coord([d.aft, index]);
+            const width = api.getWidth();
+            const height = params.coordSys.height / rows.length;
+            const lineY = compactPairs ? 8 : 0;
+            const labelY = compactPairs ? -8 : 0;
+            // Match the three fixed columns in .pair-columns. Separating the
+            // labels from the dots also works for very short trips.
+            const label = (text, x, fill, city = false) => ({
+              type: "text", silent: true,
+              style: {
+                text, x, y: labelY, fill,
+                align: city ? "left" : "right", verticalAlign: "middle",
+                font: city ? `11.5px ${FONT_SANS}` : `11px ${FONT_MONO}`,
+              },
+            });
+            const radius = compactPairs ? 3.2 : 4;
             return {
-              type: "group",
+              type: "group", y: center,
               children: [
                 {
-                  type: "line",
-                  silent: true,
-                  shape: { x1: b[0], y1: b[1], x2: a[0], y2: a[1] },
-                  style: {
-                    stroke: "rgba(122, 216, 197, 0.34)",
-                    lineWidth: 2.8,
-                    lineCap: "round",
-                  },
+                  type: "rect",
+                  shape: { x: 0, y: -height / 2, width, height },
+                  style: { fill: "transparent" },
+                  emphasis: { style: { fill: "rgba(122,216,197,.09)" } },
                 },
                 {
-                  type: "circle",
-                  silent: true,
-                  shape: { cx: a[0], cy: a[1], r: 4.2 },
-                  style: { fill: "#070B0D", stroke: "#6B7E7B", lineWidth: 1.4 },
+                  type: "line", silent: true, transition: ["shape"],
+                  shape: { x1: after, y1: lineY, x2: before, y2: lineY },
+                  style: { stroke: "rgba(122,216,197,.52)", lineWidth: 2, lineCap: "round" },
                 },
                 {
-                  type: "circle",
-                  silent: true,
-                  shape: { cx: b[0], cy: b[1], r: 4.8 },
-                  style: { fill: THEME.mint, shadowBlur: 8, shadowColor: THEME.mint },
+                  type: "circle", silent: true, transition: ["shape"],
+                  shape: { cx: before, cy: lineY, r: radius },
+                  style: { fill: "#070b0d", stroke: THEME.sub, lineWidth: 1.4 },
                 },
                 {
-                  type: "text",
-                  silent: true,
-                  style: {
-                    text: formatHours(d.bef),
-                    x: a[0] + 9,
-                    y: a[1],
-                    textAlign: "left",
-                    textVerticalAlign: "middle",
-                    fill: THEME.muted,
-                    font: `10.5px ${FONT_MONO}`,
-                  },
+                  type: "circle", silent: true, transition: ["shape"],
+                  shape: { cx: after, cy: lineY, r: radius },
+                  style: { fill: THEME.mint },
                 },
-                {
-                  type: "text",
-                  silent: true,
-                  style: {
-                    text: formatHours(d.aft),
-                    x: b[0],
-                    y: b[1] - 10,
-                    textAlign: "center",
-                    textVerticalAlign: "bottom",
-                    fill: THEME.mint,
-                    font: `600 10px ${FONT_MONO}`,
-                  },
-                },
-                {
-                  type: "text",
-                  silent: true,
-                  style: {
-                    text: `−${Math.round(d.rate)}%`,
-                    x: right + 12,
-                    y: a[1],
-                    textAlign: "left",
-                    textVerticalAlign: "middle",
-                    fill: THEME.amberBright,
-                    font: `600 11.5px ${FONT_MONO}`,
-                  },
-                },
+                label(d.n, 3, THEME.frost, true),
+                label(formatHours(d.bef), width - 111, THEME.sub),
+                label(formatHours(d.aft), width - 57, THEME.mint),
+                label(byHours ? formatHours(d.cut) : `−${Math.round(d.rate)}%`, width - 3, THEME.amberBright),
               ],
             };
           },
@@ -389,15 +387,50 @@ export function initAnalytics(data) {
     });
   }
 
-  document.querySelectorAll("#pairSortSwitch .pill").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("#pairSortSwitch .pill").forEach((b) =>
-        b.classList.toggle("active", b === btn)
-      );
-      pairSortKey = btn.dataset.sort;
-      triggerAnalytics();
-      renderPairChart();
-    });
+  const showPair = observeOnce(pairEl, renderPairChart);
+  bindChartSwitch(document.getElementById("pairSortSwitch"), pairEl, (button) => {
+    pairSortKey = button.dataset.sort;
+    rowIndex = 0;
+    if (rows.length) renderPairChart();
+    else showPair();
+  });
+
+  let keyboardPair = false;
+  function clearPairFocus() {
+    if (!keyboardPair) return;
+    keyboardPair = false;
+    cPair.dispatchAction({ type: "downplay", seriesIndex: 0 });
+    cPair.dispatchAction({ type: "hideTip" });
+  }
+  function inspectPair(index) {
+    showPair();
+    keyboardPair = true;
+    rowIndex = index;
+    const d = rows[index];
+    pairReading.textContent = `${d.n}，开通前 ${d.bef} 小时，开通后 ${d.aft} 小时，节省 ${d.cut} 小时，压缩率 ${d.rate}%`;
+    cPair.dispatchAction({ type: "downplay", seriesIndex: 0 });
+    cPair.dispatchAction({ type: "highlight", seriesIndex: 0, dataIndex: index });
+    cPair.dispatchAction({ type: "showTip", seriesIndex: 0, dataIndex: index });
+  }
+  pairEl.addEventListener("focus", () => {
+    if (pairEl.matches(":focus-visible")) inspectPair(rowIndex);
+  });
+  pairEl.addEventListener("blur", clearPairFocus);
+  pairEl.addEventListener("pointermove", clearPairFocus);
+  pairEl.addEventListener("pointerdown", clearPairFocus);
+  pairEl.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key === "Escape") return clearPairFocus();
+    const last = data.T.length - 1;
+    const next = {
+      ArrowUp: Math.max(0, rowIndex - 1),
+      ArrowDown: Math.min(last, rowIndex + 1),
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    inspectPair(next);
   });
 
   // 3. EMU Fleet vs Passenger Volume
@@ -405,119 +438,109 @@ export function initAnalytics(data) {
   const cFlow = window.echarts.init(document.getElementById("cFlow"));
   function renderFlowChart() {
     cFlow.setOption({
-    backgroundColor: "transparent",
-    textStyle: { fontFamily: FONT_SANS },
-    animationDuration: 780,
-    tooltip: {
-      ...DARK_TOOLTIP,
-      trigger: "axis",
-      axisPointer: { type: "line", lineStyle: { color: "rgba(229,141,53,0.35)" } },
-      formatter: (ps) => {
-        const d = flowRows[ps[0].dataIndex];
-        if (!d) return "";
-        return (
-          `<b>${d.y} 年</b><br>` +
-          `动车组保有量 <b>${fmtNum(d.emu)} 组</b><br>` +
-          `铁路旅客发送量 <b style="color:${THEME.mint}">${d.railPax} 亿人次</b>` +
-          (d.paxShare ? `<br>高铁客运占比 <b style="color:${THEME.amberBright}">${d.paxShare}%</b>` : "")
-        );
-      },
-    },
-    legend: {
-      right: 0,
-      top: 0,
-      itemWidth: 10,
-      itemHeight: 10,
-      itemGap: 14,
-      textStyle: { color: THEME.sub, fontSize: 11 },
-    },
-    grid: { left: 46, right: 40, top: 44, bottom: 26 },
-    xAxis: {
-      type: "category",
-      boundaryGap: false,
-      data: flowRows.map((d) => String(d.y)),
-      axisLine: DARK_AXIS_LINE,
-      axisTick: { show: false },
-      axisLabel: DARK_AXIS_LABEL,
-    },
-    yAxis: [
-      {
-        type: "value",
-        max: 5000,
-        interval: 1000,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: DARK_AXIS_LABEL,
-        splitLine: DARK_SPLIT_LINE,
-      },
-      {
-        type: "value",
-        max: 50,
-        interval: 10,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: DARK_AXIS_LABEL,
-        splitLine: { show: false },
-      },
-    ],
-    series: [
-      {
-        name: "动车组保有量（组）",
-        type: "line",
-        smooth: true,
-        data: flowRows.map((d) => d.emu),
-        lineStyle: { width: 2, color: THEME.frost },
-        itemStyle: { color: THEME.frost },
-        symbol: "circle",
-        symbolSize: 4.5,
-        areaStyle: { color: "rgba(230, 242, 239, 0.05)" },
-        markArea: {
-          silent: true,
-          itemStyle: { color: "rgba(209, 67, 56, 0.11)" },
-          label: {
-            show: true,
-            position: "insideTop",
-            color: THEME.crimson,
-            fontSize: 10,
-            fontFamily: FONT_MONO,
-            formatter: "2020—2022",
-          },
-          data: [[{ xAxis: "2020" }, { xAxis: "2022" }]],
+      backgroundColor: "transparent",
+      textStyle: { fontFamily: FONT_SANS },
+      ...chartMotion(640),
+      tooltip: {
+        ...chartTooltip,
+        trigger: "axis",
+        axisPointer: { type: "line", lineStyle: { color: "rgba(229,141,53,0.35)" } },
+        formatter: (ps) => {
+          const d = flowRows[ps[0]?.dataIndex];
+          if (!d) return "";
+          return (
+            `<b>${d.y} 年</b><br>` +
+            `动车组保有量 <b>${fmtNum(d.emu)} 组</b><br>` +
+            `铁路旅客发送量 <b style="color:${THEME.mint}">${d.railPax} 亿人次</b>` +
+            (d.paxShare ? `<br>高铁客运占比 <b style="color:${THEME.amberBright}">${d.paxShare}%</b>` : "")
+          );
         },
       },
-      {
-        name: "铁路旅客发送量（亿人次）",
-        type: "line",
-        yAxisIndex: 1,
-        smooth: true,
-        data: flowRows.map((d) => d.railPax),
-        lineStyle: { width: 2.2, color: THEME.mint },
-        itemStyle: { color: THEME.mint },
-        symbol: "circle",
-        symbolSize: 4.5,
+      legend: {
+        right: 0,
+        top: 0,
+        itemWidth: 10,
+        itemHeight: 10,
+        itemGap: 12,
+        formatter: (name) => name.replace("动车组保有量", "动车组").replace("铁路旅客发送量", "铁路客运量"),
+        textStyle: { color: THEME.sub, fontSize: 11 },
       },
-    ],
-  });
+      grid: { left: 46, right: 28, top: 44, bottom: 26 },
+      xAxis: {
+        type: "category",
+        boundaryGap: false,
+        data: flowRows.map((d) => String(d.y)),
+        axisLine: DARK_AXIS_LINE,
+        axisTick: { show: false },
+        axisLabel: yearLabels(cFlow, flowRows.length, 74, false),
+      },
+      yAxis: [
+        {
+          type: "value",
+          max: 5000,
+          interval: 1000,
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: DARK_AXIS_LABEL,
+          splitLine: DARK_SPLIT_LINE,
+        },
+        {
+          type: "value",
+          max: 50,
+          interval: 10,
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: DARK_AXIS_LABEL,
+          splitLine: { show: false },
+        },
+      ],
+      series: [
+        {
+          name: "动车组保有量（组）",
+          type: "line",
+          smooth: true,
+          data: flowRows.map((d) => d.emu),
+          lineStyle: { width: 2, color: THEME.frost },
+          itemStyle: { color: THEME.frost },
+          symbol: "circle",
+          symbolSize: 4.5,
+          areaStyle: { color: "rgba(230, 242, 239, 0.05)" },
+          markArea: {
+            silent: true,
+            itemStyle: { color: "rgba(209, 67, 56, 0.11)" },
+            label: {
+              show: true,
+              position: "insideTop",
+              color: THEME.crimson,
+              fontSize: 10,
+              fontFamily: FONT_MONO,
+              formatter: "2020—2022",
+            },
+            data: [[{ xAxis: "2020" }, { xAxis: "2022" }]],
+          },
+        },
+        {
+          name: "铁路旅客发送量（亿人次）",
+          type: "line",
+          yAxisIndex: 1,
+          smooth: true,
+          data: flowRows.map((d) => d.railPax),
+          lineStyle: { width: 2.2, color: THEME.mint },
+          itemStyle: { color: THEME.mint },
+          symbol: "circle",
+          symbolSize: 4.5,
+        },
+      ],
+    });
   }
 
-  let analyticsRendered = false;
-  function renderAllAnalytics() {
-    if (analyticsRendered) return;
-    analyticsRendered = true;
-    renderMacro(activeMacroMode);
-    renderPairChart();
-    renderFlowChart();
-  }
-
-  const triggerAnalytics = observeOnce(
-    document.getElementById("analytics") || document.getElementById("cMacro"),
-    renderAllAnalytics
-  );
+  observeOnce(cFlow.getDom(), renderFlowChart);
 
   return {
     resize: () => {
       cMacro.resize();
       cPair.resize();
+      if (rows.length && compactPairs !== (cPair.getWidth() < 464)) renderPairChart();
       cFlow.resize();
     },
   };

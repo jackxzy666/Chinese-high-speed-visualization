@@ -1,6 +1,6 @@
-import { atlasCenter, atlasViewport, prepareSeaInset } from "./atlasGeometry.js?v=20261209d";
-import { drawMapLabel } from "./mapLabels.js?v=20261209d";
-import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261209d";
+import { atlasCenter, atlasViewport, prepareSeaInset } from "./atlasGeometry.js?v=20261216f";
+import { drawMapLabel } from "./mapLabels.js?v=20261216f";
+import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261216f";
 
 const COLOR_ON_TIME = "#7AD8C5";
 const COLOR_DELAY_MED = "#F4AE60";
@@ -103,40 +103,7 @@ export function createRunningMap(feed, china, cities, choose) {
 
     const pos = selected && active.find((p) => p.run === selected);
 
-    // 1. Highlight selected train's full route
-    if (pos) {
-      const calls = pos.calls || selected.calls;
-      const routeColor =
-        liveMode && pos.isLive && pos.delayMin >= 15
-          ? COLOR_DELAY_HIGH
-          : liveMode && pos.isLive && pos.delayMin >= 6
-          ? COLOR_DELAY_MED
-          : "#F4AE60";
-      ctx.lineJoin = "round";
-      ctx.lineWidth = 2.0;
-      ctx.strokeStyle = routeColor;
-      for (let i = 0; i < calls.length - 1; i++) {
-        const [station, , , id] = calls[i];
-        const start = feed.stations[station];
-        ctx.beginPath();
-        ctx.moveTo(start[1] * sx + tx, start[2] * sy + ty);
-        if (id) {
-          const flat = feed.paths[Math.abs(id) - 1];
-          const step = id > 0 ? 2 : -2;
-          for (let j = id > 0 ? 0 : flat.length - 2; j >= 0 && j < flat.length; j += step) {
-            ctx.lineTo(flat[j] * sx + tx, flat[j + 1] * sy + ty);
-          }
-        } else {
-          const end = feed.stations[calls[i + 1][0]];
-          ctx.setLineDash([3, 4]);
-          ctx.lineTo(end[1] * sx + tx, end[2] * sy + ty);
-        }
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    }
-
-    // 2. Bucket dots by semantic priority so delayed trains render cleanly ON TOP
+    // 1. Bucket dots by semantic priority so delayed trains render cleanly ON TOP
     const baseR = Math.min(3.3, Math.max(1.3, Math.abs(sx) * 84));
     const buckets = {
       sched: [],
@@ -180,6 +147,37 @@ export function createRunningMap(feed, china, cities, choose) {
     drawBucket(buckets.high, COLOR_DELAY_HIGH, baseR * 1.48, 0.98);
     ctx.globalAlpha = 1;
 
+    // 2. Keep the route available for a scheduled or completed service. Only an
+    // active service gets a train beacon, so the timetable cannot imply a location.
+    if (selected) {
+      const calls = pos?.calls || selected.calls;
+      const routeColor = liveMode && pos?.isLive && pos.delayMin >= 15 ? COLOR_DELAY_HIGH : COLOR_DELAY_MED;
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineWidth = pos ? 2.0 : 2.6;
+      ctx.strokeStyle = routeColor;
+      for (let i = 0; i < calls.length - 1; i++) {
+        const [station, , , id] = calls[i];
+        const start = feed.stations[station];
+        ctx.beginPath();
+        ctx.moveTo(start[1] * sx + tx, start[2] * sy + ty);
+        if (id) {
+          const flat = feed.paths[Math.abs(id) - 1];
+          const step = id > 0 ? 2 : -2;
+          for (let j = id > 0 ? 0 : flat.length - 2; j >= 0 && j < flat.length; j += step) {
+            ctx.lineTo(flat[j] * sx + tx, flat[j + 1] * sy + ty);
+          }
+        } else {
+          const end = feed.stations[calls[i + 1][0]];
+          ctx.setLineDash([3, 4]);
+          ctx.lineTo(end[1] * sx + tx, end[2] * sy + ty);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+
     // 3. Reserve selected callout tag box, then draw non-overlapping city labels
     const occupied = [];
     let trainTag = null;
@@ -218,6 +216,20 @@ export function createRunningMap(feed, china, cities, choose) {
     ctx.fillStyle = "rgba(196, 214, 210, 0.84)";
     ctx.shadowColor = "#000000";
     ctx.shadowBlur = 4;
+    if (selected && !pos) {
+      ctx.fillStyle = COLOR_DELAY_MED;
+      ctx.font = `600 ${labelSize + 1}px ${FONT_SANS}`;
+      for (const call of [selected.calls[0], selected.calls.at(-1)]) {
+        const [station, lon, lat] = feed.stations[call[0]];
+        const x = lon * sx + tx;
+        const y = lat * sy + ty;
+        if (x < 0 || x > w || y < 0 || y > h) continue;
+        ctx.fillRect(x - 3, y - 3, 6, 6);
+        drawMapLabel(ctx, occupied, [w, h], [x, y], station, [7, -6]);
+      }
+      ctx.font = `${labelSize}px ${FONT_SANS}`;
+      ctx.fillStyle = "rgba(196, 214, 210, 0.84)";
+    }
     for (const city of labels.slice(0, w < 500 ? 7 : labels.length)) {
       const x = city.x * 1000 * sx + tx;
       const y = city.yy * 1000 * sy + ty;
@@ -300,8 +312,7 @@ export function createRunningMap(feed, china, cities, choose) {
   if (btnOut) btnOut.onclick = () => zoom(1 / 1.55);
   if (btnReset) {
     btnReset.onclick = () => {
-      const isNarrow = host.clientWidth < 540;
-      chart.setOption({ geo: { center: isNarrow ? [110.5, 34.8] : atlasCenter, zoom: isNarrow ? 1.65 : 1 } });
+      chart.setOption({ geo: { center: atlasCenter, zoom: 1 } });
       redraw();
     };
   }
@@ -328,6 +339,22 @@ export function createRunningMap(feed, china, cities, choose) {
       selected = run;
       liveMode = Boolean(isLiveMode);
       paint();
+    },
+    fitRoute(run) {
+      const stations = run.calls.map(([id]) => feed.stations[id]);
+      const xs = stations.map(s => s[1] / 1000);
+      const ys = stations.map(s => s[2] / 1000);
+      const left = Math.min(...xs), right = Math.max(...xs);
+      const bottom = Math.min(...ys), top = Math.max(...ys);
+      const a = chart.convertToPixel({ geoIndex: 0 }, [left, bottom]);
+      const b = chart.convertToPixel({ geoIndex: 0 }, [right, top]);
+      const fit = Math.min(
+        host.clientWidth * 0.68 / Math.max(1, Math.abs(b[0] - a[0])),
+        host.clientHeight * 0.62 / Math.max(1, Math.abs(b[1] - a[1]))
+      );
+      const zoom = Math.min(14, Math.max(0.85, chart.getOption().geo[0].zoom * fit));
+      chart.setOption({ geo: { center: [(left + right) / 2, (bottom + top) / 2], zoom } });
+      redraw();
     },
     locate(point) {
       chart.setOption({

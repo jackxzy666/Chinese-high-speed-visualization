@@ -1,7 +1,8 @@
-import { beijingClock, formatCall, makeSchedule } from "../data/runningSchedule.js?v=20261209d";
-import { createLiveDelayClient } from "../data/liveDelayClient.js?v=20261209d";
-import { createRunningMap } from "./runningMap.js?v=20261209d";
-import { sonifier } from "./sonification.js?v=20261209d";
+import { beijingClock, formatCall, makeSchedule, normalizeTrainCode, suggestTrainRuns } from "../data/runningSchedule.js?v=20261216f";
+import { getLang, onLanguageChange, t } from "../utils/i18n.js?v=20261216f";
+import { createLiveDelayClient } from "../data/liveDelayClient.js?v=20261216f";
+import { createRunningMap } from "./runningMap.js?v=20261216f";
+import { sonifier } from "./sonification.js?v=20261216f";
 
 const displayDate = (iso) => iso.replaceAll("-", ".");
 const snapshotDate = (version) =>
@@ -29,6 +30,13 @@ export function initRunningTrains(china, cities) {
   const replay = el("runReplay");
   const liveBanner = el("runLiveBanner");
   const filterGroup = el("runFilterGroup");
+  const query = el("runQuery");
+  const matches = el("runMatches");
+  const sidebar = dialog.querySelector(".run-sidebar");
+  const tr = (zh, en, fr) => ({ zh, en, fr })[getLang()];
+  let suggestions = [];
+  let activeOption = -1;
+  let searchMiss = false;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   let feed = null;
@@ -50,8 +58,8 @@ export function initRunningTrains(china, cities) {
 
   function notice(node, value) {
     if (!node) return;
-    node.textContent = value;
-    node.hidden = !value;
+    if (node.textContent !== value) node.textContent = value;
+    if (node.hidden !== !value) node.hidden = !value;
   }
 
   const liveClient = createLiveDelayClient(() => {
@@ -65,7 +73,7 @@ export function initRunningTrains(china, cities) {
       loading = (
         embedded
           ? Promise.resolve().then(() => JSON.parse(embedded.textContent))
-          : fetch("./public/data/running-trains.json?v=20261209d").then((response) => {
+          : fetch("./public/data/running-trains.json?v=20261216f").then((response) => {
               if (!response.ok) throw new Error("Timetable unavailable");
               return response.json();
             })
@@ -92,8 +100,19 @@ export function initRunningTrains(china, cities) {
     const refreshBtn = el("btnRunRefresh");
     if (refreshBtn) refreshBtn.hidden = mode !== "live" || useSnapshot;
 
-    if (mode !== "live" || useSnapshot) {
-      if (obsEl) obsEl.textContent = "图定模式 · 离线时刻表";
+    const scheduled = mode !== "live" || useSnapshot;
+    dialog.classList.toggle("is-scheduled", scheduled);
+    const legendTitle = dialog.querySelector(".run-legend em");
+    const legendLabel = t(scheduled ? "run.legSched" : "run.legOnTime");
+    if (legendTitle && legendTitle.textContent !== legendLabel) legendTitle.textContent = legendLabel;
+    const title = scheduled ? tr("全国动车组图定运行图", "Scheduled train map", "Carte des horaires") : t("run.title");
+    if (el("runHeading").textContent !== title) el("runHeading").textContent = title;
+    if (el("runMap").getAttribute("aria-label") !== title) el("runMap").setAttribute("aria-label", title);
+    const kicker = dialog.querySelector(".run-head-kicker");
+    const source = scheduled ? "GTFS // SCHEDULED POSITIONS" : "LIVE TELEMETRY // REAL-TIME RAIL RADAR";
+    if (kicker && kicker.textContent !== source) kicker.textContent = source;
+    if (scheduled) {
+      if (obsEl) obsEl.textContent = tr("图定模式 · 离线时刻表", "Scheduled · Offline timetable", "Prévisions · Horaires hors ligne");
       notice(liveBanner, "");
       return;
     }
@@ -226,17 +245,121 @@ export function initRunningTrains(china, cities) {
   }
 
   function choose(run, locate = false) {
+    hideMatches();
+    searchMiss = false;
     selectedCode = run.code;
     preferBack = run.back;
     selectedRun = run;
-    el("runQuery").value = run.code;
+    query.value = run.code;
     notice(formStatus, "");
     const point = allPoints.find((p) => p.run === run);
-    if (point && locate && map) map.locate(point);
+    if (locate && map) {
+      if (point) map.locate(point);
+      else map.fitRoute(run);
+    }
     if (map) map.render(visiblePoints, run, isLiveActive());
     displayRun(point, run);
+    if (window.matchMedia("(pointer: coarse)").matches) query.blur();
+    revealInSidebar(el("runDetail"));
     sonifier.playHubLock(12);
   }
+
+  function revealInSidebar(node) {
+    if (!sidebar || !node) return;
+    const outer = sidebar.getBoundingClientRect();
+    const rect = node.getBoundingClientRect();
+    if (rect.top < outer.top) {
+      sidebar.scrollTop += rect.top - outer.top - 6;
+    } else if (rect.bottom > outer.bottom) {
+      sidebar.scrollTop += Math.min(rect.top - outer.top - 6, rect.bottom - outer.bottom + 8);
+    }
+  }
+
+  function setFilter(key) {
+    filterKey = key;
+    filterGroup?.querySelectorAll("[data-run-filter]").forEach((button) => {
+      const active = button.dataset.runFilter === key;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    visiblePoints = applyFilter(allPoints);
+  }
+
+  function hideMatches() {
+    suggestions = [];
+    activeOption = -1;
+    matches.hidden = true;
+    query.setAttribute("aria-expanded", "false");
+    query.removeAttribute("aria-activedescendant");
+  }
+
+  function chooseMatch(run) {
+    if (!run) return;
+    if (filterKey !== "all") setFilter("all");
+    choose(run, true);
+  }
+
+  function showMatches() {
+    hideMatches();
+    if (searchMiss && !query.value.trim()) {
+      searchMiss = false;
+      update(true);
+    }
+    notice(formStatus, "");
+    if (!feed || !map) return;
+    suggestions = suggestTrainRuns(currentRuns, query.value, allPoints);
+    if (!suggestions.length) return;
+    matches.replaceChildren(...suggestions.map((run, index) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.tabIndex = -1;
+      option.id = "run-match-" + index;
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", "false");
+      const code = document.createElement("b");
+      code.textContent = run.code;
+      const start = feed.stations[run.calls[0][0]][0];
+      const end = feed.stations[run.calls.at(-1)[0]][0];
+      option.append(code, document.createTextNode(`${start} → ${end}`));
+      option.addEventListener("mousedown", (event) => event.preventDefault());
+      option.addEventListener("click", () => chooseMatch(run));
+      return option;
+    }));
+    matches.hidden = false;
+    query.setAttribute("aria-expanded", "true");
+    const room = sidebar?.clientHeight || 0;
+    const row = matches.firstElementChild.offsetHeight;
+    // Preserve the query field while revealing as many complete choices as fit.
+    const n = Math.min(matches.children.length, Math.max(1, Math.floor((room - query.offsetHeight - 22) / row)));
+    revealInSidebar(matches.children[n - 1]);
+  }
+
+  query.addEventListener("input", showMatches);
+  query.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Tab") return hideMatches();
+    if (event.key === "Escape" && !matches.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      hideMatches();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (matches.hidden) showMatches();
+    if (!suggestions.length) return;
+    event.preventDefault();
+    const count = suggestions.length;
+    const forward = event.key === "ArrowDown";
+    activeOption = activeOption < 0 ? (forward ? 0 : count - 1) : (activeOption + (forward ? 1 : -1) + count) % count;
+    [...matches.children].forEach((node, i) => node.setAttribute("aria-selected", String(i === activeOption)));
+    const option = matches.children[activeOption];
+    query.setAttribute("aria-activedescendant", option.id);
+    revealInSidebar(option);
+  });
+  dialog.addEventListener("click", (event) => {
+    if (!matches.contains(event.target) && !event.target.closest("#runSearch")) hideMatches();
+  });
+  setFilter("all");
 
   function update(force = false) {
     if (document.hidden || !dialog.open || !feed || !map) return;
@@ -290,39 +413,48 @@ export function initRunningTrains(china, cities) {
     if (delayCountEl) delayCountEl.textContent = liveActive ? String(runningDelayed) : "—";
     if (stopCountEl) stopCountEl.textContent = liveActive ? String(liveStats.stoppedCount) : "—";
 
-    if (filterGroup) filterGroup.hidden = !liveActive;
+    if (filterGroup && filterGroup.hidden !== !liveActive) filterGroup.hidden = !liveActive;
 
     let message = "";
     if (!allPoints.length) {
       message = schedule.todayCount ? "此刻没有在途动车组" : "时刻表未收录这一天的班次";
     } else if (!visiblePoints.length && filterKey === "delayed") {
       message = "当前在途实况车次均未达 6 分钟以上晚点";
+    } else if (!visiblePoints.length && filterKey === "liveOnly") {
+      message = tr("暂无在途实况车次", "No observed trains in transit", "Aucun train observé en circulation");
     }
     notice(mapStatus, message);
 
     replay.hidden = Boolean(schedule.todayCount || allPoints.length) && !useSnapshot;
     replay.textContent = useSnapshot ? "返回今天" : `回看 ${displayDate(snapshotDate(feed.version))}`;
 
-    // Preserve user selection or auto-select an interesting active train (delayed train in live mode, or flagship G train)
-    let chosen =
-      allPoints.find((p) => p.run.code === selectedCode && p.run.back === preferBack) ??
-      allPoints.find((p) => p.run.code === selectedCode);
+    if (searchMiss) {
+      displayRun(null, null);
+      map.render(visiblePoints, null, liveActive);
+      return;
+    }
 
-    if (!selectedCode && allPoints.length) {
+    // Preserve user selection or auto-select an interesting active train (delayed train in live mode, or flagship G train)
+    const filtering = liveActive && filterKey !== "all";
+    let chosen =
+      visiblePoints.find((p) => p.run.code === selectedCode && p.run.back === preferBack) ??
+      visiblePoints.find((p) => p.run.code === selectedCode);
+
+    if ((!selectedCode || (filtering && !chosen)) && visiblePoints.length) {
       if (liveActive && runningDelayed > 0) {
-        chosen = allPoints.find((p) => p.isLive && p.delayMin >= 10) ?? allPoints.find((p) => p.isLive && p.delayMin >= 6);
+        chosen = visiblePoints.find((p) => p.isLive && p.delayMin >= 10) ?? visiblePoints.find((p) => p.isLive && p.delayMin >= 6);
       }
       if (!chosen) {
         const flagship = ["G1", "G2", "G3", "G4", "G5", "G6", "G79", "G80"];
         chosen =
-          flagship.map((code) => allPoints.find((p) => p.run.code === code)).find(Boolean) ??
-          allPoints.find((p) => p.run.code.startsWith("G")) ??
-          allPoints[0];
+          flagship.map((code) => visiblePoints.find((p) => p.run.code === code)).find(Boolean) ??
+          visiblePoints.find((p) => p.run.code.startsWith("G")) ??
+          visiblePoints[0];
       }
       if (chosen) selectedCode = chosen.run.code;
     }
 
-    selectedRun = chosen?.run ?? currentRuns.find((r) => r.code === selectedCode && r.back === 0) ?? null;
+    selectedRun = chosen?.run ?? (filtering ? null : currentRuns.find((r) => r.code === selectedCode && !r.back)) ?? null;
     if (selectedRun) preferBack = selectedRun.back;
 
     displayRun(chosen, selectedRun);
@@ -343,6 +475,8 @@ export function initRunningTrains(china, cities) {
 
   async function setMode(nextMode) {
     mode = nextMode === "plan" ? "plan" : "live";
+    if (mode === "plan") setFilter("all");
+    updateLiveBanner();
     el("runLiveButton")?.setAttribute("aria-pressed", String(mode === "live"));
     el("runPlanButton")?.setAttribute("aria-pressed", String(mode === "plan"));
     el("runLiveButton")?.classList.toggle("active", mode === "live");
@@ -363,10 +497,12 @@ export function initRunningTrains(china, cities) {
     }
   }
 
-  function openMap(initialMode = "live") {
+  async function openMap(initialMode = "live", code = "") {
     if (dialog.open) return;
     dialog.showModal();
-    setMode(initialMode === "plan" ? "plan" : navigator.onLine ? "live" : "plan");
+    if (code) query.value = code;
+    await setMode(initialMode === "plan" || !navigator.onLine ? "plan" : "live");
+    if (code && dialog.open && map && query.value === code) el("runSearch").requestSubmit();
   }
 
   // Trigger bindings
@@ -386,10 +522,14 @@ export function initRunningTrains(china, cities) {
   if (filterGroup) {
     filterGroup.querySelectorAll("[data-run-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        filterKey = btn.dataset.runFilter || "all";
-        filterGroup.querySelectorAll("[data-run-filter]").forEach((b) => {
-          b.classList.toggle("active", b === btn);
-        });
+        searchMiss = false;
+        notice(formStatus, "");
+        setFilter(btn.dataset.runFilter || "all");
+        if (!visiblePoints.some((point) => point.run === selectedRun)) {
+          selectedCode = visiblePoints[0]?.run.code || "";
+          preferBack = visiblePoints[0]?.run.back ?? null;
+          query.value = "";
+        }
         update(true);
       });
     });
@@ -398,47 +538,60 @@ export function initRunningTrains(china, cities) {
   el("runSearch")?.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!feed || !map) return;
-    const code = el("runQuery").value.normalize("NFKC").trim().toUpperCase();
+    if (activeOption >= 0) return chooseMatch(suggestions[activeOption]);
+    const code = normalizeTrainCode(query.value);
     const point = allPoints.find((p) => p.run.code === code);
     const run = point?.run ?? currentRuns.find((r) => r.code === code && !r.back) ?? currentRuns.find((r) => r.code === code);
-    if (run) {
-      if (filterKey !== "all") {
-        filterKey = "all";
-        filterGroup?.querySelectorAll("[data-run-filter]").forEach((b) =>
-          b.classList.toggle("active", b.dataset.runFilter === "all")
-        );
-        visiblePoints = allPoints;
-      }
-      choose(run, true);
-      return;
-    }
+    if (run) return chooseMatch(run);
+    hideMatches();
+    searchMiss = true;
+    selectedCode = "";
+    selectedRun = preferBack = null;
+    displayRun(null, null);
+    map.render(visiblePoints, null, isLiveActive());
     const listed = feed.trips.some(([name]) => name === code);
-    notice(formStatus, !code ? "请输入车次号" : listed ? "所选日期无此班次" : "未收录该车次");
+    notice(formStatus, !code ? tr("请输入车次号", "Enter a train number", "Indiquez le numéro du train")
+      : listed ? tr("所选日期无此班次", "No service on this date", "Aucun service à cette date")
+      : tr("时刻表未收录该车次", "Train not in the timetable", "Train absent des horaires"));
+    revealInSidebar(formStatus);
   });
 
   replay?.addEventListener("click", () => {
+    hideMatches();
+    query.value = "";
+    setFilter("all");
+    searchMiss = false;
     useSnapshot = !useSnapshot;
     selectedCode = "";
     notice(formStatus, "");
     if (useSnapshot) liveClient.stop();
-    else if (mode === "live") liveClient.start(beijingClock().date);
+    else if (mode === "live") liveClient.start(() => beijingClock().date);
     update(true);
   });
 
   document.addEventListener("visibilitychange", syncClock);
   reduced.addEventListener("change", syncClock);
   window.addEventListener("online", () => {
-    if (dialog.open && mode === "live" && !useSnapshot) liveClient.start(beijingClock().date);
+    if (dialog.open && mode === "live" && !useSnapshot) liveClient.start(() => beijingClock().date);
   });
   window.addEventListener("offline", () => {
     if (dialog.open && mode === "live") update(true);
   });
 
   dialog.addEventListener("close", () => {
+    hideMatches();
+    notice(formStatus, "");
+    if (useSnapshot || searchMiss) {
+      searchMiss = false;
+      selectedCode = "";
+      query.value = "";
+    }
+    setFilter("all");
     stopClock();
     liveClient.stop();
     useSnapshot = false;
   });
+  onLanguageChange(() => { if (dialog.open) update(true); });
 
   // Auto-open if URL carries ?view=running
   const params = new URLSearchParams(window.location.search);

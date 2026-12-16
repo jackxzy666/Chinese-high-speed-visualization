@@ -1,8 +1,9 @@
-import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261209d";
-import { clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261209d";
-import { sonifier } from "./sonification.js?v=20261209d";
-import { escapeHtml } from "../utils/safeDom.js?v=20261209d";
-import { isPageHidden, observeRenderActivity } from "../utils/lifecycle.js?v=20261209d";
+import { FONT_MONO, FONT_SANS, shortCityName } from "../data/loader.js?v=20261216f";
+import { motionPreference, onMotionChange, clamp, damp, easeOutExpo, lerp, smoothstep } from "./scrollEngine.js?v=20261216f";
+import { sonifier } from "./sonification.js?v=20261216f";
+import { escapeHtml } from "../utils/safeDom.js?v=20261216f";
+import { getLang, t, displayCityName, onLanguageChange } from "../utils/i18n.js?v=20261216f";
+import { isPageHidden, observeRenderActivity } from "../utils/lifecycle.js?v=20261216f";
 
 const TAU = Math.PI * 2;
 const FOCUS_ANGLE = (-28 * Math.PI) / 180; // Top-right golden reading angle
@@ -68,7 +69,7 @@ export function createHubWheel(data, index, onSelect) {
   if (!canvas) return null;
 
   const ctx = canvas.getContext("2d");
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reducedMotion = motionPreference().matches;
 
   const btnCCW = document.getElementById("btnWheelCCW");
   const btnCW = document.getElementById("btnWheelCW");
@@ -82,6 +83,31 @@ export function createHubWheel(data, index, onSelect) {
   const yearEl = document.getElementById("wheelYear");
   const avgEl = document.getElementById("wheelAvg");
   const linksListEl = document.getElementById("wheelLinksList");
+  const regionNames = {
+    A: ["North & Northeast", "Nord et Nord-Est"],
+    B: ["East Coast", "Littoral est"],
+    C: ["Central Plains", "Plaine centrale"],
+    D: ["South & Southwest", "Sud et Sud-Ouest"],
+    E: ["Northwest", "Nord-Ouest"],
+  };
+  const regionName = (id, zh) => getLang() === "zh" ? zh : regionNames[id][getLang() === "en" ? 0 : 1];
+  function translateWheel() {
+    const tr = (zh, en, fr) => ({ zh, en, fr })[getLang()];
+    canvas.setAttribute("aria-label", tr("全国 32 座省会高铁枢纽可旋转放射星轮图", "Radial chart of 32 hubs", "Diagramme radial des 32 pôles"));
+    btnCCW.setAttribute("aria-label", tr("逆时针旋转", "Rotate anticlockwise", "Tourner à gauche"));
+    btnCW.setAttribute("aria-label", tr("顺时针旋转", "Rotate clockwise", "Tourner à droite"));
+    btnReset.setAttribute("aria-label", tr("定位当前枢纽", "Centre on selected hub", "Centrer sur le pôle choisi"));
+    const labels = [
+      tr("星轮同心轨道编码", "Ring key", "Légende des anneaux"),
+      tr("外弧括号：五大地理板块分区", "Outer arcs · 5 regions", "Arcs extérieurs · 5 régions"),
+      tr("中环长条：4h 可达省会数（c4）", "Long bars · hubs within 4 h", "Barres longues · pôles à 4 h ou moins"),
+      tr("内环细条：高铁客运站数（st）", "Short bars · HSR stations", "Barres courtes · gares LGV"),
+      tr("内芯弧弦：≤2h / 2–4h 可达连线", "Chords · ≤2 h / 2–4 h", "Cordes · ≤2 h / 2–4 h"),
+    ];
+    document.querySelectorAll(".wheel-ring-legend > div").forEach((line, i) => {
+      line.lastChild.textContent = labels[i];
+    });
+  }
 
   const cityMetaByName = new Map((data.C || []).map((c) => [c.n, c]));
   const labelToIdx = new Map(index.labels.map((lbl, i) => [lbl, i]));
@@ -118,7 +144,7 @@ export function createHubWheel(data, index, onSelect) {
         c4: summary?.c4 ?? 0,
         c8: summary?.c8 ?? 0,
         avgHours: summary?.avgHours ?? null,
-        rank: summary?.rank ?? 32,
+        rank: summary?.rank ?? null,
         st: meta?.st ?? 0,
         y0: meta?.y0 ?? null,
         destinations: (summary?.destinations || []).filter((d) => d.hours <= 4.0),
@@ -193,10 +219,12 @@ export function createHubWheel(data, index, onSelect) {
   function updateSidebar() {
     const sp = spokeByIdx.get(activeIdx);
     if (!sp) return;
-    if (cityNameEl) cityNameEl.textContent = sp.fullName;
-    if (regionTagEl) regionTagEl.textContent = `${sp.regionId} // ${sp.regionName}板块 · 全国可达 #${sp.rank}`;
-    if (c4El) c4El.textContent = `${sp.c4} 城`;
-    if (stEl) stEl.textContent = sp.st > 0 ? `${sp.st} 座` : "—";
+    const zh = getLang() === "zh";
+    if (cityNameEl) cityNameEl.textContent = zh ? sp.fullName : displayCityName(sp.fullName);
+    const rank = sp.rank == null ? t("reach.noData") : `${t("reach.rank")} #${sp.rank} / ${index.rankCount}`;
+    if (regionTagEl) regionTagEl.textContent = `${sp.regionId} // ${regionName(sp.regionId, sp.regionName)}${zh ? "板块" : ""} · ${rank}`;
+    if (c4El) c4El.textContent = sp.rank == null ? "—" : `${sp.c4}${zh ? " 城" : ""}`;
+    if (stEl) stEl.textContent = sp.st > 0 ? `${sp.st}${zh ? " 座" : ""}` : "—";
     if (yearEl) yearEl.textContent = sp.y0 ? String(sp.y0) : "—";
     if (avgEl) avgEl.textContent = sp.avgHours != null ? `${sp.avgHours.toFixed(1)}h` : "—";
 
@@ -206,14 +234,14 @@ export function createHubWheel(data, index, onSelect) {
             .map((d) => {
               const dotColor = d.hours <= 2 ? "#E6F4F1" : "#7AD8C5";
               return (
-                `<li data-wheel-idx="${d.idx}">` +
-                `<span class="dest-city"><i class="dest-dot" style="background:${dotColor}"></i>${escapeHtml(d.shortName)}</span>` +
+                `<li data-wheel-idx="${d.idx}"><button type="button" class="dest-choice">` +
+                `<span class="dest-city"><i class="dest-dot" style="background:${dotColor}"></i>${escapeHtml(displayCityName(d.name))}</span>` +
                 `<span class="dest-time">${d.hours.toFixed(1)}h</span>` +
-                `</li>`
+                `</button></li>`
               );
             })
             .join("")
-        : `<li style="color:#5d726e;cursor:default">4 小时圈内暂无其他省会直达</li>`;
+        : `<li class="dest-empty">${t(sp.rank == null ? "reach.noData" : "reach.noNearby")}</li>`;
 
       linksListEl.querySelectorAll("li[data-wheel-idx]").forEach((li) => {
         const destIdx = Number(li.dataset.wheelIdx);
@@ -225,10 +253,13 @@ export function createHubWheel(data, index, onSelect) {
           hoveredLinkIdx = null;
           draw();
         });
-        li.addEventListener("click", () => {
+        li.addEventListener("focusin", () => { hoveredLinkIdx = destIdx; draw(); });
+        li.addEventListener("focusout", () => { hoveredLinkIdx = null; draw(); });
+        li.addEventListener("click", (event) => {
           hoveredLinkIdx = null;
           if (typeof onSelect === "function") onSelect(destIdx);
           else setOrigin(destIdx, true);
+          if (event.detail === 0) linksListEl.querySelector("button")?.focus({ preventScroll: true });
         });
       });
     }
@@ -240,22 +271,22 @@ export function createHubWheel(data, index, onSelect) {
 
     const cx = w * 0.5;
     const cy = h * 0.5;
-    const compact = Math.min(w, h) < 440;
+    const compact = Math.min(w, h) < 480;
     const S = Math.min(w, h) * 0.5;
 
     // Strict SCMP outer -> inner radial hierarchy (guaranteed zero bracket/label overlap)
-    const rRegionLabel = S * 0.95;
     const rBracket = S * 0.895;
     const rNode = S * 0.835;
-    const rNameOuter = S * 0.795;
-    const rC4Outer = S * 0.575;
-    const rC4Inner = S * 0.455;
-    const rStOuter = S * 0.44;
-    const rStInner = S * 0.365;
+    const rNameOuter = S * 0.8;
+    const rC4Outer = S * (compact ? 0.535 : 0.575);
+    const rC4Inner = S * (compact ? 0.423 : 0.455);
+    const rStOuter = S * (compact ? 0.41 : 0.44);
+    const rStInner = S * 0.36;
     const rGaugeOuter = S * 0.35;
     const rGaugeInner = S * 0.32;
     const rChord = S * 0.312;
-    const rCore = S * 0.115;
+    const rCore = Math.max(22, S * (compact ? 0.13 : 0.115));
+    let highlightPill = null;
 
     const focusSpoke = spokeByIdx.get(hoveredIdx ?? activeIdx) || spokeByIdx.get(activeIdx);
     const activeSpoke = spokeByIdx.get(activeIdx);
@@ -358,15 +389,20 @@ export function createHubWheel(data, index, onSelect) {
         ctx.stroke();
       }
 
-      // Region badge centered cleanly on rRegionLabel
-      const bx = cx + Math.cos(aMid) * rRegionLabel;
-      const by = cy + Math.sin(aMid) * rRegionLabel;
+      // Reserve the label's projected half-width along the spoke at every rotation.
+      const dx = Math.cos(aMid), dy = Math.sin(aMid);
       ctx.globalAlpha = (isActiveGrp ? 1 : 0.72) * grpP;
-      ctx.font = `600 ${compact ? 8.5 : 10}px ${FONT_MONO}`;
+      ctx.font = `600 ${compact ? 10 : 11}px ${FONT_MONO}`;
       ctx.fillStyle = grp.color;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(compact ? grp.id : `${grp.id} · ${grp.name}`, bx, by);
+      const label = `${grp.id} · ${regionName(grp.id, grp.name)}`;
+      const halfWidth = ctx.measureText(label).width / 2;
+      const radius = rBracket + 4 + Math.abs(dx) * halfWidth + Math.abs(dy) * 6;
+      const fits = !compact && Math.abs(dx) * radius + halfWidth + 2 < cx &&
+        Math.abs(dy) * radius + 8 < cy;
+      const r = fits ? radius : rBracket + 9;
+      ctx.fillText(fits ? label : grp.id, cx + dx * r, cy + dy * r);
     }
     ctx.restore();
 
@@ -382,7 +418,6 @@ export function createHubWheel(data, index, onSelect) {
       const dests = focusSpoke.destinations;
 
       ctx.save();
-      let highlightPill = null;
       for (let dIdx = 0; dIdx < dests.length; dIdx++) {
         const dest = dests[dIdx];
         const target = spokeByIdx.get(dest.idx);
@@ -458,13 +493,7 @@ export function createHubWheel(data, index, onSelect) {
         }
 
         if (isHot) {
-          const mx = 0.25 * sx + 0.5 * cpx + 0.25 * dx;
-          const my = 0.25 * sy + 0.5 * cpy + 0.25 * dy;
-          highlightPill = {
-            x: mx,
-            y: my,
-            text: `${focusSpoke.shortName} ↔ ${target.shortName} · ${dest.hours.toFixed(1)}h`,
-          };
+          highlightPill = `${displayCityName(focusSpoke.fullName)} ↔ ${displayCityName(target.fullName)} · ${dest.hours.toFixed(1)}h`;
         }
       }
 
@@ -477,21 +506,6 @@ export function createHubWheel(data, index, onSelect) {
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      if (highlightPill) {
-        ctx.font = `600 10.5px ${FONT_MONO}`;
-        const tw = ctx.measureText(highlightPill.text).width + 14;
-        const px = clamp(highlightPill.x - tw * 0.5, 10, w - tw - 10);
-        const py = clamp(highlightPill.y - 11, 10, h - 28);
-        ctx.fillStyle = "rgba(4, 8, 10, 0.94)";
-        ctx.strokeStyle = "#F4AE60";
-        ctx.lineWidth = 1;
-        ctx.fillRect(px, py, tw, 22);
-        ctx.strokeRect(px, py, tw, 22);
-        ctx.fillStyle = "#FFF3D6";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        ctx.fillText(highlightPill.text, px + 7, py + 11);
-      }
       ctx.restore();
     }
 
@@ -601,7 +615,8 @@ export function createHubWheel(data, index, onSelect) {
 
       // Right-side-up Rotating Radial City Label gliding smoothly into rNameOuter
       const flip = cosA < 0;
-      const labelR = rNameOuter - (1 - spP) * 8;
+      const labelR = Math.min(rNameOuter, rNode - nodeR - (isFocused || isSelected || isHotLink ? 5.5 : 2.5))
+        - (1 - spP) * 8;
       const tx = cx + cosA * labelR;
       const ty = cy + sinA * labelR;
       ctx.save();
@@ -610,16 +625,18 @@ export function createHubWheel(data, index, onSelect) {
       ctx.rotate(flip ? a + Math.PI : a);
       ctx.textAlign = flip ? "left" : "right";
       ctx.textBaseline = "middle";
-      const labelFont = compact ? 8.5 : 10.5;
+      const labelFont = compact ? 10.5 : 11;
       ctx.font = `${isSelected || isFocused ? "600" : "500"} ${labelFont}px ${FONT_SANS}`;
       ctx.fillStyle = isSelected || isFocused || isHotLink
         ? "#FFFFFF"
         : isConnected
         ? "#E6F2EF"
-        : "rgba(155, 176, 172, 0.76)";
-      const shortLbl = compact && sp.shortName.length > 3 ? sp.shortName.slice(0, 2) : sp.shortName;
-      const labelText = compact ? shortLbl : `${shortLbl} ${sp.c4 > 0 ? sp.c4 : ""}`.trim();
-      ctx.fillText(labelText, 0, 0);
+        : "rgba(178, 201, 196, 0.88)";
+      const available = Math.max(20, labelR - rC4Outer - 5);
+      const name = getLang() === "zh" ? sp.shortName : displayCityName(sp.fullName);
+      const fullLabel = `${name} ${sp.rank == null ? "—" : sp.c4}`;
+      const label = !compact && ctx.measureText(fullLabel).width <= available ? fullLabel : name;
+      ctx.fillText(label, 0, 0, available);
       ctx.restore();
     }
 
@@ -641,11 +658,29 @@ export function createHubWheel(data, index, onSelect) {
       ctx.textBaseline = "middle";
       ctx.font = `600 ${compact ? 10 : 12.5}px ${FONT_SANS}`;
       ctx.fillStyle = "#F2F7F5";
-      ctx.fillText(activeSpoke.shortName, 0, -(compact ? 6 : 7.5));
+      ctx.fillText(displayCityName(activeSpoke.fullName), 0, -(compact ? 6 : 7.5), rCore * 1.75);
 
       ctx.font = `600 ${compact ? 8 : 9.5}px ${FONT_MONO}`;
       ctx.fillStyle = "#F4AE60";
-      ctx.fillText(`4H · ${activeSpoke.c4} 城`, 0, compact ? 6 : 7.5);
+      ctx.fillText(`4H · ${activeSpoke.rank == null ? "—" : activeSpoke.c4}`, 0, compact ? 6 : 7.5);
+      ctx.restore();
+    }
+
+    // Place the comparison after the centre seal, which used to obscure the travel time.
+    if (highlightPill) {
+      ctx.save();
+      ctx.font = `600 11px ${FONT_MONO}`;
+      const width = Math.min(w - 20, ctx.measureText(highlightPill).width + 18);
+      const y = cy - rCore - 18;
+      ctx.fillStyle = "rgba(4, 8, 10, 0.96)";
+      ctx.strokeStyle = "#F4AE60";
+      ctx.lineWidth = 1;
+      ctx.fillRect(cx - width / 2, y - 12, width, 24);
+      ctx.strokeRect(cx - width / 2, y - 12, width, 24);
+      ctx.fillStyle = "#FFF3D6";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(highlightPill, cx, y, width - 12);
       ctx.restore();
     }
   }
@@ -754,7 +789,10 @@ export function createHubWheel(data, index, onSelect) {
   function setOrigin(idx, snap = true) {
     if (!spokeByIdx.has(idx)) return;
     const changed = idx !== activeIdx;
+    if (autoSpin) setAutoSpin(false);
+    hoveredLinkIdx = null;
     activeIdx = idx;
+    if (changed && linksListEl) linksListEl.scrollTop = 0;
     updateSidebar();
     if (changed && introStarted && !reducedMotion) {
       chordElapsed = 0;
@@ -774,7 +812,7 @@ export function createHubWheel(data, index, onSelect) {
   let wheelOriginY = 0;
 
   canvas.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 && e.pointerType !== "touch") return;
+    if (!e.isPrimary || (e.button !== 0 && e.pointerType !== "touch")) return;
     if (introStarted && introElapsed < INTRO_DUR * 0.75) {
       introElapsed = INTRO_DUR * 0.75;
     } else if (!introStarted) {
@@ -797,12 +835,14 @@ export function createHubWheel(data, index, onSelect) {
       return;
     }
     isDragging = true;
-    canvas.setPointerCapture(e.pointerId);
+    if (autoSpin) setAutoSpin(false);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
     canvas.style.cursor = "grabbing";
     ensureAnim();
   });
 
   canvas.addEventListener("pointermove", (e) => {
+    if (!e.isPrimary) return;
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -818,6 +858,8 @@ export function createHubWheel(data, index, onSelect) {
       if (Math.abs(tdx) > 10 && Math.abs(tdx) > Math.abs(tdy) * 1.3) {
         wheelTouchPending = false;
         isDragging = true;
+        dragMoved = true;
+        if (autoSpin) setAutoSpin(false);
         dragStartPointerAngle = Math.atan2(y - h * 0.5, x - w * 0.5);
         dragStartTargetAngle = targetAngle;
         try { canvas.setPointerCapture(e.pointerId); } catch {}
@@ -849,6 +891,7 @@ export function createHubWheel(data, index, onSelect) {
   });
 
   function endWheelPointer(e) {
+    if (!e.isPrimary) return;
     const wasTap = (wheelTouchPending || isDragging) && !dragMoved;
     wheelTouchPending = false;
     wheelTouchId = -1;
@@ -877,34 +920,35 @@ export function createHubWheel(data, index, onSelect) {
     }
   });
 
-  const STEP_24 = (24 * Math.PI) / 180;
-  if (btnCCW) {
-    btnCCW.addEventListener("click", () => {
-      targetAngle -= STEP_24;
-      ensureAnim();
-    });
-  }
-  if (btnCW) {
-    btnCW.addEventListener("click", () => {
-      targetAngle += STEP_24;
-      ensureAnim();
-    });
-  }
-  if (btnAuto) {
-    btnAuto.addEventListener("click", () => {
-      autoSpin = !autoSpin && !reducedMotion;
-      btnAuto.classList.toggle("active", autoSpin);
-      btnAuto.setAttribute("aria-pressed", String(autoSpin));
-      btnAuto.textContent = autoSpin ? "暂停缓旋" : "自动缓旋";
-      if (autoSpin) ensureAnim();
-    });
-  }
-  if (btnReset) {
-    btnReset.addEventListener("click", () => {
-      snapToIdx(activeIdx, false);
-    });
-  }
+  onMotionChange((reduced) => {
+    reducedMotion = reduced;
+    if (btnAuto) btnAuto.hidden = reduced;
+    if (!reduced) return;
+    setAutoSpin(false);
+    currentAngle = targetAngle;
+    playIntro();
+  });
 
+  const STEP_24 = (24 * Math.PI) / 180;
+  btnCCW?.addEventListener("click", () => rotateBy(-STEP_24));
+  btnCW?.addEventListener("click", () => rotateBy(STEP_24));
+  if (btnAuto) {
+    btnAuto.hidden = reducedMotion;
+    btnAuto.addEventListener("click", () => setAutoSpin(!autoSpin));
+  }
+  btnReset?.addEventListener("click", () => {
+    setAutoSpin(false);
+    snapToIdx(activeIdx, false);
+  });
+
+  onLanguageChange(() => {
+    translateWheel();
+    setAutoSpin(autoSpin);
+    updateSidebar();
+    draw();
+  });
+
+  translateWheel();
   snapToIdx(activeIdx, true);
   updateSidebar();
   resize();
@@ -914,7 +958,7 @@ export function createHubWheel(data, index, onSelect) {
     if (btnAuto) {
       btnAuto.classList.toggle("active", autoSpin);
       btnAuto.setAttribute("aria-pressed", String(autoSpin));
-      btnAuto.textContent = autoSpin ? "暂停缓旋" : "自动缓旋";
+      btnAuto.textContent = t(autoSpin ? "reach.pauseSpin" : "reach.autoSpin");
     }
     if (autoSpin) ensureAnim();
   }

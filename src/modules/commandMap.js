@@ -5,26 +5,31 @@ import {
   matchSpeedTier,
   shortCityName,
   speedWidth,
-} from "../data/loader.js?v=20261209d";
+} from "../data/loader.js?v=20261216f";
 import {
   computeTopologyMetrics,
   getMilestoneTag,
-} from "../algorithms/topology.js?v=20261209d";
-import { scrambleText } from "./motion.js?v=20261209d";
-import { sonifier } from "./sonification.js?v=20261209d";
+} from "../algorithms/topology.js?v=20261216f";
+import { makeLabelPlacer, pickMapCity, traceRailCurve } from "./atlasGeometry.js?v=20261216f";
+import { scrambleText } from "./motion.js?v=20261216f";
+import { sonifier } from "./sonification.js?v=20261216f";
 import {
   adaptiveDamp,
   clamp,
   easeOutExpo,
   indexToWeightedScroll,
+  motionPreference,
+  onMotionChange,
   lerp,
   weightedScrollToContinuous,
-} from "./scrollEngine.js?v=20261209d";
-import { escapeHtml } from "../utils/safeDom.js?v=20261209d";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
-import { onLanguageChange, t } from "../utils/i18n.js?v=20261209d";
+} from "./scrollEngine.js?v=20261216f";
+import { escapeHtml } from "../utils/safeDom.js?v=20261216f";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261216f";
+import { displayCityName, getLang, onLanguageChange, t } from "../utils/i18n.js?v=20261216f";
 
 const MAJOR_LEVELS = new Set(["直辖市", "省会"]);
+// Favor the six origins readers can investigate again in the travel-time chapter.
+const TRAVEL_HUBS = new Set(["郑州市", "北京市", "上海市", "武汉市", "成都市", "广州市"]);
 const GAUGE_CIRC = 2 * Math.PI * 40; // 251.327
 const MIN_YEAR = 2008;
 const MAX_YEAR = 2026;
@@ -74,7 +79,7 @@ const YEAR_CHRONICLE = {
   2023: { era: 4, code: "PHASE 05 // 2023 高原", title: "沪宁沿江 · 挺进阿坝", summary: "沪宁沿江、福漳高铁与川青铁路接入四川阿坝藏族羌族自治州，268 城入网。" },
   2024: { era: 4, code: "PHASE 05 // 2024 跃升", title: "突破四万八 · 杭温兰张", summary: "杭温与兰张兰武段通车，全国高铁营业里程突破 4.8 万公里，占全球总程超七成。" },
   2025: { era: 4, code: "PHASE 05 // 2025 补链", title: "包银广湛 · 黔省全通", summary: "包银包惠段、广湛高铁及黔西南州接入，贵州实现全部地州市通高铁，281 城联网。" },
-  2026: { era: 4, code: "PHASE 05 // 2026 定格", title: "雄商北极 · 全网自由探索", summary: "京港雄商段、十西段及最北端伊春入网，284 城最大连通率达 93.7%，可自由操控交互。" },
+  2026: { era: 4, code: "PHASE 05 // 2026 定格", title: "雄商北极 · 全网自由探索", summary: "台账收录 357 个区段、284 座城市。可按设计时速与线路类型查看不同网络。" },
 };
 
 const ERA_TARGET_YEARS = [2010, 2012, 2016, 2019, 2026];
@@ -84,6 +89,12 @@ const YEAR_WEIGHTS = [
   1.35, 1.20, 1.40, 1.45, 1.35, 1.50,
   1.35, 0.90, 0.95, 0.90, 1.00, 0.95, 1.05,
 ];
+
+// Quantize from the start of the month, never to the nearest half month.
+// Rounding could cache June's readout while the map had already entered July.
+export function evolutionTimeSlot(year) {
+  return Math.floor(year * 24 + 1e-8);
+}
 
 function quadPoint(ax, ay, cx, cy, bx, by, t) {
   const inv = 1 - t;
@@ -120,7 +131,7 @@ export function initCommandMap(data) {
   const storySummaryEl = document.getElementById("evoStorySummary");
   const sparkEl = document.getElementById("evoSparkline");
   const scrollProgressEl = document.getElementById("evoScrollProgress");
-  const resumeBtn = document.getElementById("btnEvoResumeScroll");
+  const resumeBtns = [...evoStage.querySelectorAll(".evo-resume-btn")];
   const storyStepBtns = [...document.querySelectorAll("[data-evo-beat]")];
 
   const slider = document.getElementById("yearSlider");
@@ -133,7 +144,7 @@ export function initCommandMap(data) {
   const resetBtn = document.getElementById("btnResetMap");
   const milestoneBtns = [...document.querySelectorAll("#milestoneRail button")];
 
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reducedMotion = motionPreference().matches;
   const chart = window.echarts.init(mapEl);
 
   const cityByName = new Map(data.C.map((c) => [c.n, c]));
@@ -255,7 +266,7 @@ export function initCommandMap(data) {
 
   function syncMapTouchAction() {
     const allowDrag = !isTouchViewport() || mapPanUnlocked;
-    const ta = allowDrag ? "none" : "pan-y";
+    const ta = allowDrag ? "none" : "pan-y pinch-zoom";
     mapEl.style.touchAction = ta;
     mapEl.querySelectorAll("canvas, div").forEach((el) => {
       el.style.touchAction = ta;
@@ -309,6 +320,7 @@ export function initCommandMap(data) {
   let focusedHub = null;
   let playing = false;
   let scrollDriven = !reducedMotion;
+  let followOnResume = true;
   let mapZoom = getDefaultZoom();
   let inView = false;
   let rafId = 0;
@@ -332,8 +344,16 @@ export function initCommandMap(data) {
     projDirty = true;
   }
 
+  const visibleCities = [];
+  let cityTargets = [];
+  let hubLabels = [];
+  let focusLabel = null;
+  let labelLayoutKey = "";
+  const mapOverlays = [...evoStage.querySelectorAll(".hud-island, .hud-map-zoom")];
+
   function reprojectAll() {
     projDirty = false;
+    labelLayoutKey = "";
     for (const seg of allSegs) {
       const pa = chart.convertToPixel("geo", seg.a);
       const pb = chart.convertToPixel("geo", seg.b);
@@ -375,6 +395,7 @@ export function initCommandMap(data) {
   chart.on("georoam", () => {
     projDirty = true;
     hideTooltip();
+    if (resetBtn) resetBtn.hidden = false;
     drawFlowCanvas(performance.now() / 1000);
   });
 
@@ -442,7 +463,9 @@ export function initCommandMap(data) {
     if (storyTitleEl) storyTitleEl.textContent = info.title;
     if (storySummaryEl) storySummaryEl.textContent = info.summary;
     storyStepBtns.forEach((btn) => {
-      btn.classList.toggle("active", Number(btn.dataset.evoBeat) === info.era);
+      const current = Number(btn.dataset.evoBeat) === info.era;
+      btn.classList.toggle("active", current);
+      btn.setAttribute("aria-pressed", String(current));
     });
     if (storyInitDone && storyCardEl && !reducedMotion) {
       storyCardEl.classList.remove("is-updating");
@@ -486,7 +509,11 @@ export function initCommandMap(data) {
     for (const btn of milestoneBtns) {
       if (Number(btn.dataset.y) <= displayYear) activeM = btn;
     }
-    milestoneBtns.forEach((b) => b.classList.toggle("active", b === activeM));
+    milestoneBtns.forEach((b) => {
+      b.classList.toggle("active", b === activeM);
+      if (b === activeM) b.setAttribute("aria-current", "step");
+      else b.removeAttribute("aria-current");
+    });
 
     // Annual delta counts
     const newCountEl = document.getElementById("hudNewCount");
@@ -553,17 +580,21 @@ export function initCommandMap(data) {
     const y0 = clamp(Math.floor(tFloat), MIN_YEAR, MAX_YEAR);
     const y1 = Math.min(MAX_YEAR, y0 + 1);
     const frac = clamp(tFloat - y0, 0, 1);
-    const monthNum = Math.min(12, Math.floor(frac * 12) + 1);
+    const slot = evolutionTimeSlot(tFloat);
+    const monthNum = Math.min(12, Math.floor((slot - y0 * 24) / 2) + 1);
 
-    const contKey = `${Math.round(tFloat * 24)}|${speedFilter}|${typeFilter}`;
+    const contKey = `${slot}|${speedFilter}|${typeFilter}`;
     if (!force && contKey === lastContinuousKey) return;
     lastContinuousKey = contKey;
 
     if (monthEl) {
       monthEl.textContent = `.${String(monthNum).padStart(2, "0")}`;
     }
-    if (slider && document.activeElement !== slider) {
-      slider.value = clamp(tFloat, MIN_YEAR, 2026.95).toFixed(2);
+    if (slider) {
+      if (document.activeElement !== slider || playing || scrollDriven || force) {
+        slider.value = clamp(tFloat, MIN_YEAR, 2026.95).toFixed(2);
+      }
+      slider.setAttribute("aria-valuetext", `${y0}-${String(monthNum).padStart(2, "0")}`);
     }
 
     const series = getTopoSeries(speedFilter, typeFilter);
@@ -585,7 +616,10 @@ export function initCommandMap(data) {
 
     if (totalKmEl) totalKmEl.textContent = `${(totalKm / 10000).toFixed(2)} 万 km`;
     if (cityCountEl) cityCountEl.textContent = `${cityCount} 座`;
-    if (giantEl) giantEl.textContent = `${giantRatio.toFixed(1)}%`;
+    if (giantEl) {
+      giantEl.textContent = `${giantRatio.toFixed(1)}%`;
+      giantEl.title = `${y0} · ${t0.giantSize} / ${t0.nodeCount}`;
+    }
     setGauge("gaugeGiantArc", giantRatio);
     if (hsEl) hsEl.textContent = `${hsRatio.toFixed(1)}%`;
     setGauge("gaugeSpeedArc", hsRatio);
@@ -600,6 +634,78 @@ export function initCommandMap(data) {
     if (seg.isSC) return typeFilter === "all";
     if (typeFilter !== "all" && seg.t !== typeFilter) return false;
     return true;
+  }
+
+  function drawHubNames(tFloat) {
+    // Openings are cumulative for a fixed filter. Reuse measured text boxes
+    // until the projected dots, language, filter or overlay geometry changes.
+    const key = [visibleCities.length, speedFilter, typeFilter, getLang()].join("|");
+    flowCtx.save();
+    flowCtx.font = `500 ${w < 540 ? 10.5 : 11}px ${FONT_SANS}`;
+    flowCtx.textBaseline = "alphabetic";
+    flowCtx.textAlign = "left";
+    if (labelLayoutKey !== key) {
+      labelLayoutKey = key;
+      cityTargets = visibleCities.map((d) => ({ d, destPt: [d.px, d.py] }));
+      const rect = flowCanvas.getBoundingClientRect();
+      const reserved = [];
+      for (const overlay of mapOverlays) {
+        const r = overlay.getBoundingClientRect();
+        if (!r.width || !r.height || (overlay === filterPanel && compactControls.matches && !overlay.classList.contains("is-open"))) continue;
+        reserved.push([r.left - rect.left - 3, r.top - rect.top - 3, r.right - rect.left + 3, r.bottom - rect.top + 3]);
+      }
+      const frame = { left: 0, width: w, height: h };
+      const place = makeLabelPlacer(frame, cityTargets.map((node) => node.destPt), reserved);
+      hubLabels = [];
+      const hubs = cityTargets.filter(({ d }) => d.isMajor && d.px >= 0 && d.py >= 0 && d.px <= w && d.py <= h);
+      hubs.sort((a, b) => Number(TRAVEL_HUBS.has(b.d.name)) - Number(TRAVEL_HUBS.has(a.d.name)));
+      for (const { d, destPt } of hubs) {
+        const text = displayCityName(d.shortName);
+        const width = Math.ceil(flowCtx.measureText(text).width);
+        const left = d.px < w * 0.58;
+        const alternatives = [];
+        if (TRAVEL_HUBS.has(d.name)) {
+          // A short leader can reach open space at the edge of a dense cluster.
+          // These positions still have to clear every marker and control.
+          for (const distance of [24, 36, 48]) {
+            for (const side of left ? [-1, 1] : [1, -1]) {
+              const offset = side === 1 ? distance : -distance - width;
+              alternatives.push([offset, 4], [offset, -distance * 0.7], [offset, distance * 0.7 + 8]);
+            }
+            alternatives.push([-width / 2, -distance], [-width / 2, distance + 8]);
+          }
+        }
+        const spot = place(destPt, width, [left ? -8 : 9, 4], false, alternatives);
+        if (!spot) continue;
+        const [x, y] = spot;
+        const box = { x0: x - 2, y0: y - 11, x1: x + width + 2, y1: y + 3 };
+        hubLabels.push({ d, text, x, y, box });
+      }
+    }
+    if (!focusedHub && !customRoute) {
+      for (const { d, box } of hubLabels) {
+        const dx = clamp(d.px, box.x0, box.x1) - d.px;
+        const dy = clamp(d.py, box.y0, box.y1) - d.py;
+        const length = Math.hypot(dx, dy);
+        if (length < 19) continue;
+        flowCtx.globalAlpha = reducedMotion ? 1 : lerp(0.36, 1, clamp((tFloat - d.tOpen) / 0.3, 0, 1));
+        flowCtx.beginPath();
+        flowCtx.moveTo(d.px + dx * 5 / length, d.py + dy * 5 / length);
+        flowCtx.lineTo(d.px + dx, d.py + dy);
+        flowCtx.strokeStyle = "rgba(180, 201, 199, 0.77)";
+        flowCtx.lineWidth = 0.8;
+        flowCtx.stroke();
+      }
+      flowCtx.lineWidth = 3.2;
+      flowCtx.strokeStyle = "rgba(3, 5, 6, 0.92)";
+      for (const { d, text, x, y } of hubLabels) {
+        flowCtx.fillStyle = TRAVEL_HUBS.has(d.name) ? "#e6f2ef" : "#c1d4d1";
+        flowCtx.globalAlpha = reducedMotion ? 1 : lerp(0.36, 1, clamp((tFloat - d.tOpen) / 0.3, 0, 1));
+        flowCtx.strokeText(text, x, y);
+        flowCtx.fillText(text, x, y);
+      }
+    }
+    flowCtx.restore();
   }
 
   function drawFlowCanvas(nowSec) {
@@ -650,46 +756,29 @@ export function initCommandMap(data) {
         lw = seg.baseW + 0.85 * (1 - cool);
       }
 
-      // Subtle warm glow halo while newly opening or hub-focused
+      // Reuse one curve for both passes so the head, halo and rail agree
+      // even at high map zoom or when the reader rolls the year backwards.
+      let tip;
+      if (grow === 1) {
+        flowCtx.beginPath();
+        flowCtx.moveTo(seg.ax, seg.ay);
+        flowCtx.quadraticCurveTo(seg.cx, seg.cy, seg.bx, seg.by);
+      } else {
+        tip = traceRailCurve(flowCtx, seg.ax, seg.ay, seg.cx, seg.cy, seg.bx, seg.by, grow);
+      }
       if ((cool < 0.55 && !focusedHub) || isHubLink || isHovered) {
         const glowAlpha = isHovered ? 0.32 : isHubLink ? 0.28 : (1 - cool / 0.55) * 0.22;
         flowCtx.strokeStyle = `rgba(229, 141, 53, ${glowAlpha.toFixed(3)})`;
         flowCtx.lineWidth = lw + 3.2;
-        flowCtx.beginPath();
-        if (grow >= 0.995) {
-          flowCtx.moveTo(seg.ax, seg.ay);
-          flowCtx.quadraticCurveTo(seg.cx, seg.cy, seg.bx, seg.by);
-        } else {
-          const steps = 10;
-          for (let s = 0; s <= steps; s++) {
-            const [x, y] = quadPoint(seg.ax, seg.ay, seg.cx, seg.cy, seg.bx, seg.by, (s / steps) * grow);
-            if (s === 0) flowCtx.moveTo(x, y);
-            else flowCtx.lineTo(x, y);
-          }
-        }
         flowCtx.stroke();
       }
-
-      // Core rail line
       flowCtx.strokeStyle = strokeColor;
       flowCtx.lineWidth = lw;
-      flowCtx.beginPath();
-      if (grow >= 0.995) {
-        flowCtx.moveTo(seg.ax, seg.ay);
-        flowCtx.quadraticCurveTo(seg.cx, seg.cy, seg.bx, seg.by);
-      } else {
-        const steps = 10;
-        for (let s = 0; s <= steps; s++) {
-          const [x, y] = quadPoint(seg.ax, seg.ay, seg.cx, seg.cy, seg.bx, seg.by, (s / steps) * grow);
-          if (s === 0) flowCtx.moveTo(x, y);
-          else flowCtx.lineTo(x, y);
-        }
-      }
       flowCtx.stroke();
 
       // Leading construction spark while actively drawing in
       if (!reducedMotion && grow > 0.03 && grow < 0.99 && !focusedHub) {
-        const [tx, ty] = quadPoint(seg.ax, seg.ay, seg.cx, seg.cy, seg.bx, seg.by, grow);
+        const [tx, ty] = tip;
         flowCtx.beginPath();
         flowCtx.arc(tx, ty, 5.2, 0, Math.PI * 2);
         flowCtx.fillStyle = "rgba(244, 174, 96, 0.28)";
@@ -703,13 +792,13 @@ export function initCommandMap(data) {
     }
 
     // Pass 2: Clean city dots + single crisp ignition ring (zero muddy orange blobs!)
-    const placedLabels = [];
-    flowCtx.font = `500 9.5px ${FONT_SANS}`;
+    visibleCities.length = 0;
     flowCtx.textBaseline = "middle";
 
     for (const c of allCities) {
       if (!c.valid || c.tOpen > tFloat) continue;
       if (activeCityNames && !activeCityNames.has(c.name)) continue;
+      visibleCities.push(c);
 
       const age = tFloat - c.tOpen;
       const isFocused = focusedHub === c.name;
@@ -762,48 +851,28 @@ export function initCommandMap(data) {
           flowCtx.stroke();
         }
       }
-
-      // Major hub label with smooth fade-in and bounding-box collision culling
-      // While a custom route is lit, its own station labels take over; hub labels would collide with them
-      if (c.isMajor && !focusedHub && !customRoute) {
-        const labelAlpha = clamp(age / 0.3, 0, 1) * 0.82;
-        if (labelAlpha > 0.05) {
-          const lx = c.px + 6;
-          const ly = c.py;
-          const tw = flowCtx.measureText(c.shortName).width;
-          const box = [lx - 2, ly - 7, lx + tw + 3, ly + 7];
-          let collides = false;
-          for (const b of placedLabels) {
-            if (box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]) {
-              collides = true;
-              break;
-            }
-          }
-          if (!collides) {
-            placedLabels.push(box);
-            flowCtx.fillStyle = `rgba(152, 171, 167, ${labelAlpha.toFixed(3)})`;
-            flowCtx.fillText(c.shortName, lx, ly);
-          }
-        }
-      }
     }
+    drawHubNames(tFloat);
 
     // Pass 3: Focused hub dark pill label on top
+    focusLabel = null;
     if (focusedHub) {
-      const fc = allCities.find((c) => c.name === focusedHub && c.valid);
+      const fc = visibleCities.find((c) => c.name === focusedHub);
       if (fc) {
         flowCtx.font = `600 11.5px ${FONT_SANS}`;
-        const tw = flowCtx.measureText(fc.shortName).width + 14;
+        const focusedName = displayCityName(fc.shortName);
+        const tw = flowCtx.measureText(focusedName).width + 14;
         const bx = clamp(fc.px - tw * 0.5, 8, w - tw - 8);
         const by = clamp(fc.py - 30, 8, h - 28);
         flowCtx.fillStyle = "rgba(6, 10, 12, 0.88)";
         flowCtx.strokeStyle = "rgba(229, 141, 53, 0.65)";
         flowCtx.lineWidth = 1;
+        focusLabel = { d: fc, box: { x0: bx, y0: by, x1: bx + tw, y1: by + 20 } };
         flowCtx.fillRect(bx, by, tw, 20);
         flowCtx.strokeRect(bx, by, tw, 20);
         flowCtx.fillStyle = "#FFFFFF";
         flowCtx.textAlign = "center";
-        flowCtx.fillText(fc.shortName, bx + tw * 0.5, by + 10.5);
+        flowCtx.fillText(focusedName, bx + tw * 0.5, by + 10.5);
         flowCtx.textAlign = "left";
       }
     }
@@ -814,15 +883,84 @@ export function initCommandMap(data) {
 
   // ===== Round 3: 284-city shortest-route light trail (AI curator <-> national map linkage) =====
   let customRoute = null;
-  let routeTimers = [];
+  let previousView = null;
   let routeClearBtn = null;
 
+  const filterButtons = [...document.querySelectorAll("#speedFilter .pill, #typeFilter .pill")];
+  const filterToggle = document.getElementById("btnEvoFilters");
+  const filterPanel = document.getElementById("evoFilterPanel");
+  const filterCount = document.getElementById("evoFilterCount");
+  const clearFilters = document.getElementById("btnEvoResetFilters");
+  const compactControls = window.matchMedia("(max-width: 1180px)");
+  const head = filterToggle.closest(".hud-tl");
+  function placeControls() {
+    evoStage.style.setProperty("--evo-head-end", (head.offsetTop + head.offsetHeight + 7) + "px");
+  }
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(placeControls).observe(head);
+  placeControls();
+  function setFiltersOpen(open) {
+    labelLayoutKey = "";
+    filterToggle.setAttribute("aria-expanded", String(open));
+    filterPanel.classList.toggle("is-open", open);
+    if (open) placeControls();
+    if (reducedMotion && inView) drawFlowCanvas(performance.now() / 1000);
+  }
+  filterToggle.addEventListener("click", () => setFiltersOpen(!filterPanel.classList.contains("is-open")));
+  compactControls.addEventListener("change", () => setFiltersOpen(false));
+  function dismissFilters(event) {
+    if (filterPanel.classList.contains("is-open") && !filterPanel.contains(event.target) && !filterToggle.contains(event.target)) {
+      setFiltersOpen(false);
+    }
+  }
+  document.addEventListener("pointerdown", dismissFilters, { passive: true });
+  document.addEventListener("focusin", dismissFilters);
+  evoStage.addEventListener("keydown", event => {
+    if (event.key === "Escape" && filterPanel.classList.contains("is-open")) {
+      setFiltersOpen(false);
+      filterToggle.focus({ preventScroll: true });
+    }
+  });
+  clearFilters.addEventListener("click", () => {
+    clearCustomRoute();
+    speedFilter = typeFilter = "all";
+    syncFilters();
+    renderAll(true);
+    setFiltersOpen(false);
+    filterToggle.focus({ preventScroll: true });
+  });
+  filterPanel.querySelector("[data-open-running]")?.addEventListener("click", () => setFiltersOpen(false));
+  function syncFilters() {
+    const count = Number(speedFilter !== "all") + Number(typeFilter !== "all");
+    filterCount.hidden = !count;
+    filterCount.textContent = String(count);
+    clearFilters.disabled = !count;
+    filterButtons.forEach((button) => {
+      const active = button.dataset.speed != null ? button.dataset.speed === speedFilter : button.dataset.type === typeFilter;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  }
+
   function clearCustomRoute() {
-    routeTimers.forEach((id) => clearTimeout(id));
-    routeTimers = [];
+    if (!customRoute) return;
     customRoute = null;
     if (routeClearBtn) routeClearBtn.hidden = true;
-    drawFlowCanvas(performance.now() / 1000);
+    if (previousView) {
+      const previous = previousView;
+      previousView = null;
+      focusedHub = previous.hub;
+      mapZoom = previous.zoom;
+      speedFilter = previous.speed;
+      typeFilter = previous.type;
+      syncFilters();
+      timeCurrent = timeTarget = previous.time;
+      setScrollControl(previous.scroll);
+      if (resetBtn) resetBtn.hidden = previous.resetHidden;
+      chart.setOption({ geo: { center: previous.center, zoom: mapZoom } });
+      projDirty = true;
+      if (scrollDriven) syncTimeFromScroll(true);
+    }
+    renderAll(true);
   }
 
   function ensureRouteClearBtn(label) {
@@ -844,12 +982,17 @@ export function initCommandMap(data) {
     const pts = route.cities
       .map((n) => cityByName.get(n))
       .filter(Boolean)
-      .map((c) => ({ name: c.n, short: shortCityName(c.n), x: c.x, y: c.yy }));
+      .map((c) => ({ name: c.n, short: displayCityName(shortCityName(c.n)), x: c.x, y: c.yy }));
     if (pts.length < 2) return false;
-    routeTimers.forEach((id) => clearTimeout(id));
-    routeTimers = [];
+    previousView ??= {
+      center: chart.getOption().geo?.[0]?.center?.slice() || getDefaultCenter(),
+      zoom: mapZoom, hub: focusedHub, speed: speedFilter, type: typeFilter,
+      time: timeCurrent, scroll: scrollDriven, resetHidden: resetBtn?.hidden,
+    };
+    speedFilter = typeFilter = "all";
+    syncFilters();
     stopPlay();
-    releaseScrollControl();
+    setScrollControl(false);
     focusedHub = null;
     setTargetTime(MAX_TIME, true);
 
@@ -873,17 +1016,12 @@ export function initCommandMap(data) {
     if (resetBtn) resetBtn.hidden = false;
 
     const dur = reducedMotion ? 1 : clamp(1800 + n * 320, 2600, 6200);
-    customRoute = { pts, cum, total, dur, t0: performance.now(), label: String(opts.label || "") };
+    customRoute = {
+      pts, cum, total, dur, t0: null, lastChime: -1,
+      label: String(opts.label || ""), refresh: opts.refresh,
+    };
     ensureRouteClearBtn(opts.clearLabel);
-
-    const chimeStep = Math.max(1, Math.ceil(n / 12));
-    for (let i = 0; i < n; i++) {
-      if (i % chimeStep !== 0 && i !== n - 1) continue;
-      const rank = Math.round((i / (n - 1)) * 7);
-      routeTimers.push(
-        setTimeout(() => sonifier.playArrivalChime(pts[i].x, rank), reducedMotion ? 0 : (cum[i] / total) * dur)
-      );
-    }
+    if (routeClearBtn) routeClearBtn.title = customRoute.label;
     renderAll(true);
     ensureLoop();
     return true;
@@ -899,8 +1037,18 @@ export function initCommandMap(data) {
       px.push(q);
     }
     const last = px.length - 1;
-    const prog = reducedMotion ? 1 : clamp((performance.now() - r.t0) / r.dur, 0, 1);
+    const now = performance.now();
+    if (r.t0 == null && inView) r.t0 = now;
+    const prog = reducedMotion ? 1 : clamp((now - (r.t0 ?? now)) / r.dur, 0, 1);
     const reach = prog * r.total;
+    if (inView && !isPageHidden() && !reducedMotion) {
+      let stop = last;
+      while (stop > 0 && r.cum[stop] > reach) stop--;
+      if (stop !== r.lastChime && (stop % Math.ceil(px.length / 12) === 0 || stop === last)) {
+        r.lastChime = stop;
+        sonifier.playArrivalChime(r.pts[stop].x, Math.round((stop / last) * 7));
+      }
+    }
     let tip = px[0];
     const trace = () => {
       flowCtx.beginPath();
@@ -1009,7 +1157,7 @@ export function initCommandMap(data) {
     if (r.label && prog > 0.85) {
       const a = clamp((prog - 0.85) / 0.15, 0, 1);
       flowCtx.font = `600 11px ${FONT_SANS}`;
-      const tw = flowCtx.measureText(r.label).width + 18;
+      const tw = Math.min(w - 16, flowCtx.measureText(r.label).width + 18);
       const bx = clamp(px[last][0] - tw / 2, 8, Math.max(8, w - tw - 8));
       const by = clamp(px[last][1] + 18, 8, Math.max(8, h - 34));
       flowCtx.globalAlpha = a;
@@ -1019,7 +1167,7 @@ export function initCommandMap(data) {
       flowCtx.fillRect(bx, by, tw, 24);
       flowCtx.strokeRect(bx, by, tw, 24);
       flowCtx.fillStyle = "#FFF3D6";
-      flowCtx.fillText(r.label, bx + 9, by + 12.5);
+      flowCtx.fillText(r.label, bx + 9, by + 12.5, Math.max(1, tw - 18));
       flowCtx.globalAlpha = 1;
     }
     flowCtx.restore();
@@ -1033,7 +1181,7 @@ export function initCommandMap(data) {
   }
 
   function ensureLoop() {
-    if (!rafId && !isPageHidden() && (inView || playing)) {
+    if (!rafId && !isPageHidden() && inView) {
       lastTs = performance.now();
       rafId = requestAnimationFrame(tick);
     }
@@ -1045,7 +1193,7 @@ export function initCommandMap(data) {
         cancelAnimationFrame(rafId);
         rafId = 0;
       }
-    } else if (inView || playing) {
+    } else if (inView) {
       ensureLoop();
     }
   });
@@ -1078,16 +1226,8 @@ export function initCommandMap(data) {
     drawFlowCanvas(now / 1000);
 
     const settling = Math.abs(timeTarget - timeCurrent) > 0.0015;
-    const animatingSparks = !reducedMotion && (inView || playing);
-    if (inView || playing || settling) {
-      if (animatingSparks || settling || focusedHub) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        rafId = 0;
-      }
-    } else {
-      rafId = 0;
-    }
+    const needsFrame = inView && (playing || settling || !reducedMotion);
+    rafId = needsFrame ? requestAnimationFrame(tick) : 0;
   }
 
   // Hover Tooltip & Click-to-Focus Hub (attached to #cMap while preserving roam:"move" drag!)
@@ -1124,21 +1264,16 @@ export function initCommandMap(data) {
     );
   }
 
-  function hitTest(mx, my) {
+  function hitTest(mx, my, touch = false) {
     const tFloat = timeCurrent;
-    let bestCity = null;
-    let bestCityD2 = 121; // 11px radius
-    for (const c of allCities) {
-      if (!c.valid || c.tOpen > tFloat) continue;
-      const dx = mx - c.px;
-      const dy = my - c.py;
-      const d2 = dx * dx + dy * dy;
-      if (d2 < bestCityD2) {
-        bestCityD2 = d2;
-        bestCity = c;
-      }
+    // The focused badge is opaque. Tapping it again, including its padding,
+    // must release focus rather than land on a station behind it.
+    const badge = focusLabel?.box;
+    if (badge && mx >= badge.x0 && mx <= badge.x1 && my >= badge.y0 && my <= badge.y1) {
+      return { type: "city", item: focusLabel.d };
     }
-    if (bestCity) return { type: "city", item: bestCity };
+    const city = pickMapCity(cityTargets, focusedHub || customRoute ? [] : hubLabels, mx, my, touch);
+    if (city) return { type: "city", item: city };
 
     let bestSeg = null;
     let bestSegD2 = 49; // 7px radius
@@ -1168,10 +1303,52 @@ export function initCommandMap(data) {
 
   let dragDownX = 0;
   let dragDownY = 0;
+  const fingers = new Map();
+  let multiTouch = false;
+  let pinchSpan = 0;
   mapEl.addEventListener("pointerdown", (e) => {
     dragDownX = e.clientX;
     dragDownY = e.clientY;
+    if (e.isPrimary) multiTouch = false;
+    if (e.pointerType !== "touch") return;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size > 1) multiTouch = true;
+    pinchSpan = fingers.size === 2 ? fingerSpacing() : 0;
   });
+
+  function fingerSpacing() {
+    const [a, b] = fingers.values();
+    return Math.hypot(a[0] - b[0], a[1] - b[1]);
+  }
+
+  function removeFinger(e) {
+    if (!fingers.delete(e.pointerId)) return;
+    pinchSpan = fingers.size === 2 ? fingerSpacing() : 0;
+  }
+  mapEl.addEventListener("pointerup", removeFinger);
+  mapEl.addEventListener("pointercancel", removeFinger);
+  mapEl.addEventListener("lostpointercapture", removeFinger);
+  // The ordinary reading mode retains browser zoom and vertical page scroll.
+  // Only the explicit map mode scales the map about the two-finger midpoint.
+  mapEl.addEventListener("pointermove", (event) => {
+    if (!mapPanUnlocked || !fingers.has(event.pointerId)) return;
+    fingers.set(event.pointerId, [event.clientX, event.clientY]);
+    if (fingers.size !== 2 || !pinchSpan) return;
+    const span = fingerSpacing();
+    if (span < 18 || Math.abs(span - pinchSpan) < 1) return;
+    const [a, b] = fingers.values();
+    const rect = mapEl.getBoundingClientRect();
+    const nextZoom = clamp(mapZoom * span / pinchSpan, 0.85, 5.5);
+    pinchSpan = span;
+    if (nextZoom === mapZoom) return;
+    chart.dispatchAction({
+      type: "geoRoam", componentType: "geo", geoIndex: 0,
+      zoom: nextZoom / mapZoom,
+      originX: (a[0] + b[0]) / 2 - rect.left,
+      originY: (a[1] + b[1]) / 2 - rect.top,
+    });
+    mapZoom = nextZoom;
+  }, { passive: true });
 
   mapEl.addEventListener(
     "pointermove",
@@ -1208,15 +1385,17 @@ export function initCommandMap(data) {
   mapEl.addEventListener("pointerleave", hideTooltip);
 
   mapEl.addEventListener("click", (e) => {
+    if (multiTouch) return;
     if (Math.hypot(e.clientX - dragDownX, e.clientY - dragDownY) > 5) return;
     const rect = mapEl.getBoundingClientRect();
-    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top, e.pointerType === "touch");
     if (hit && hit.type === "city") {
       toggleFocusHub(hit.item.name);
     }
   });
 
   function toggleFocusHub(target) {
+    clearCustomRoute();
     if (focusedHub === target) {
       resetCamera();
       return;
@@ -1242,6 +1421,7 @@ export function initCommandMap(data) {
   }
 
   function resetCamera() {
+    clearCustomRoute();
     focusedHub = null;
     mapZoom = getDefaultZoom();
     if (resetBtn) resetBtn.hidden = true;
@@ -1258,26 +1438,52 @@ export function initCommandMap(data) {
   const panToggleBtn = document.getElementById("btnEvoMapPan");
   const mobEvoHint = document.getElementById("mobEvoHint");
   function syncEvoHintUi() {
-    if (!mobEvoHint) return;
-    mobEvoHint.textContent = t(mapPanUnlocked ? "mob.zoneEvoPan" : "mob.zoneEvoScroll");
-    mobEvoHint.classList.toggle("is-pan-active", mapPanUnlocked);
+    if (panToggleBtn) {
+      panToggleBtn.title = t(mapPanUnlocked ? "evo.panOff" : "evo.panOn");
+      panToggleBtn.setAttribute("aria-label", panToggleBtn.title);
+    }
+    playBtn?.setAttribute("aria-label", t(playing ? "lc.pause" : "lc.play"));
+    if (mobEvoHint) {
+      mobEvoHint.textContent = t(mapPanUnlocked ? "mob.zoneEvoPan" : scrollDriven ? "mob.zoneEvoScroll" : "mob.zoneEvoManual");
+      mobEvoHint.classList.toggle("is-pan-active", mapPanUnlocked);
+    }
   }
   if (zoomInBtn) zoomInBtn.addEventListener("click", () => applyMapZoom(mapZoom * 1.28));
   if (zoomOutBtn) zoomOutBtn.addEventListener("click", () => applyMapZoom(mapZoom / 1.28));
   if (zoomResetBtn) zoomResetBtn.addEventListener("click", resetCamera);
   if (panToggleBtn) {
     panToggleBtn.addEventListener("click", () => {
+      fingers.clear();
+      pinchSpan = 0;
       mapPanUnlocked = !mapPanUnlocked;
       panToggleBtn.classList.toggle("active", mapPanUnlocked);
       panToggleBtn.setAttribute("aria-pressed", String(mapPanUnlocked));
-      panToggleBtn.title = mapPanUnlocked ? "点击锁定地图，恢复单指滑屏" : "点击解锁自由拖动地图";
       chart.setOption({ geo: { roam: mapPanUnlocked ? "move" : false } });
       syncMapTouchAction();
       syncEvoHintUi();
     });
   }
-  onLanguageChange(syncEvoHintUi);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && mapPanUnlocked && inView && !event.defaultPrevented &&
+        !document.querySelector("dialog[open], .inspector-drawer.open, #chapterMenuPopover:not([hidden])")) {
+      panToggleBtn?.click();
+    }
+  });
+  onLanguageChange(() => {
+    syncEvoHintUi();
+    if (!customRoute) renderAll(true);
+    if (customRoute) {
+      const r = customRoute;
+      r.pts.forEach((pt) => { pt.short = displayCityName(shortCityName(pt.name)); });
+      r.label = r.refresh?.() || r.label;
+      const lang = getLang();
+      ensureRouteClearBtn(lang === "en" ? "Clear route" : lang === "fr" ? "Effacer le tracé" : "清除路径高亮");
+      if (routeClearBtn) routeClearBtn.title = r.label;
+      renderAll(true);
+    }
+  });
   syncEvoHintUi();
+  syncFilters();
 
   mapEl.addEventListener(
     "wheel",
@@ -1293,7 +1499,7 @@ export function initCommandMap(data) {
   function stopPlay() {
     playing = false;
     if (playIcon) playIcon.textContent = "▶";
-    if (playBtn) playBtn.setAttribute("aria-label", "播放演化动画");
+    playBtn?.setAttribute("aria-label", t("lc.play"));
   }
 
   function setTargetTime(t, snap = false) {
@@ -1306,16 +1512,20 @@ export function initCommandMap(data) {
     }
   }
 
-  function releaseScrollControl() {
-    scrollDriven = false;
-    if (resumeBtn && !reducedMotion) resumeBtn.hidden = false;
+  function setScrollControl(enabled) {
+    followOnResume = enabled;
+    scrollDriven = enabled && !reducedMotion;
+    for (const button of resumeBtns) button.hidden = reducedMotion || scrollDriven;
+    syncEvoHintUi();
   }
 
-  if (resumeBtn) {
-    resumeBtn.addEventListener("click", () => {
+  for (const button of resumeBtns) {
+    button.addEventListener("click", () => {
+      clearCustomRoute();
       stopPlay();
-      scrollDriven = true;
-      resumeBtn.hidden = true;
+      if (mapPanUnlocked) panToggleBtn?.click();
+      if (document.activeElement === button) slider?.focus({ preventScroll: true });
+      setScrollControl(true);
       syncTimeFromScroll(false);
       ensureLoop();
     });
@@ -1325,7 +1535,7 @@ export function initCommandMap(data) {
   let scrollRaf = 0;
   function syncTimeFromScroll(snap = false) {
     scrollRaf = 0;
-    if (!evoSection || !evoStage) return;
+    if (!evoSection || !evoStage || reducedMotion !== motionPreference().matches) return;
     const rect = evoSection.getBoundingClientRect();
     const stickyH = evoStage.offsetHeight || window.innerHeight;
     const scrollable = Math.max(1, evoSection.offsetHeight - stickyH);
@@ -1350,21 +1560,24 @@ export function initCommandMap(data) {
   // Viewport observer: run 60fps loop only while visible; snap cleanly on exit + auto re-arm scroll
   if (evoSection && typeof IntersectionObserver !== "undefined") {
     const io = new IntersectionObserver(
-      (entries) => {
-        inView = entries[0].isIntersecting;
+      () => {
+        // A preference change can queue both exit and entry before delivery.
+        // Only a real exit should reset a manually selected year or route.
+        const rect = evoSection.getBoundingClientRect();
+        const wasVisible = inView;
+        inView = rect.top < window.innerHeight && rect.bottom > 0;
         if (inView) {
           syncTimeFromScroll(false);
           ensureLoop();
-        } else {
-          if (!reducedMotion && !playing && !scrollDriven) {
-            scrollDriven = true;
-            if (resumeBtn) resumeBtn.hidden = true;
-          }
+        } else if (wasVisible) {
+          if (rafId) cancelAnimationFrame(rafId);
+          rafId = 0;
+          stopPlay();
+          clearCustomRoute();
+          setFiltersOpen(false);
+          if (mapPanUnlocked) panToggleBtn?.click();
+          setScrollControl(true);
           syncTimeFromScroll(true);
-          if (!playing) {
-            timeCurrent = timeTarget;
-            renderAll(false);
-          }
         }
       },
       { threshold: 0.01 }
@@ -1374,11 +1587,11 @@ export function initCommandMap(data) {
 
   storyStepBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
+      clearCustomRoute();
       const eraIdx = Number(btn.dataset.evoBeat);
       const targetYear = ERA_TARGET_YEARS[eraIdx] ?? 2026;
       stopPlay();
-      scrollDriven = !reducedMotion;
-      if (resumeBtn) resumeBtn.hidden = true;
+      setScrollControl(true);
       setTargetTime(targetYear + 0.92, false);
       if (evoSection && evoStage && !reducedMotion) {
         const stickyH = evoStage.offsetHeight || window.innerHeight;
@@ -1393,7 +1606,10 @@ export function initCommandMap(data) {
 
   if (slider) {
     slider.addEventListener("input", () => {
-      releaseScrollControl();
+      const value = slider.value;
+      clearCustomRoute();
+      slider.value = value;
+      setScrollControl(false);
       stopPlay();
       setTargetTime(slider.value, false);
     });
@@ -1401,7 +1617,8 @@ export function initCommandMap(data) {
 
   if (playBtn) {
     playBtn.addEventListener("click", () => {
-      releaseScrollControl();
+      clearCustomRoute();
+      setScrollControl(false);
       if (playing) {
         stopPlay();
         return;
@@ -1413,39 +1630,51 @@ export function initCommandMap(data) {
       }
       playing = true;
       if (playIcon) playIcon.textContent = "❚❚";
-      playBtn.setAttribute("aria-label", "暂停演化动画");
+      playBtn.setAttribute("aria-label", t("lc.pause"));
       ensureLoop();
     });
   }
 
   milestoneBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
-      releaseScrollControl();
+      clearCustomRoute();
+      setScrollControl(false);
       stopPlay();
       setTargetTime(Number(btn.dataset.y) + 0.92, false);
     });
   });
 
-  document.querySelectorAll("#speedFilter .pill").forEach((btn) => {
+  filterButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      releaseScrollControl();
-      document.querySelectorAll("#speedFilter .pill").forEach((b) =>
-        b.classList.toggle("active", b === btn)
-      );
-      speedFilter = btn.dataset.speed;
+      clearCustomRoute();
+      setScrollControl(false);
+      if (focusedHub) resetCamera();
+      hideTooltip();
+      if (btn.dataset.speed != null) speedFilter = btn.dataset.speed;
+      if (btn.dataset.type != null) typeFilter = btn.dataset.type;
+      syncFilters();
       renderAll(true);
     });
   });
 
-  document.querySelectorAll("#typeFilter .pill").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      releaseScrollControl();
-      document.querySelectorAll("#typeFilter .pill").forEach((b) =>
-        b.classList.toggle("active", b === btn)
-      );
-      typeFilter = btn.dataset.type;
-      renderAll(true);
-    });
+  onMotionChange((reduced, frame) => {
+    reducedMotion = reduced;
+    if (reduced) {
+      stopPlay();
+      if (scrollDriven) timeTarget = frame == null ? MAX_TIME
+        : clamp(MIN_YEAR + weightedScrollToContinuous(frame, YEAR_WEIGHTS), MIN_TIME, MAX_TIME);
+      timeCurrent = timeTarget;
+    }
+    setScrollControl(followOnResume);
+    chart.resize();
+    placeControls();
+    resizeCanvas();
+    syncTimeFromScroll(true);
+    renderAll(true);
+    ensureLoop();
+  }, evoSection, () => {
+    const year = Math.floor(timeTarget);
+    return indexToWeightedScroll(year - MIN_YEAR, YEAR_WEIGHTS, timeTarget - year);
   });
 
   resizeCanvas();
@@ -1455,22 +1684,26 @@ export function initCommandMap(data) {
   return {
     resize: () => {
       chart.resize();
+      placeControls();
+      if (filterPanel.classList.contains("is-open")) setFiltersOpen(false);
       resizeCanvas();
       renderAll(false);
     },
     jumpToYear: (yFloat) => {
-      releaseScrollControl();
+      clearCustomRoute();
+      setScrollControl(false);
       stopPlay();
       setTargetTime(yFloat, false);
     },
-    startTimelapse: () => {
-      releaseScrollControl();
+    startTimelapse: (resume = false) => {
+      clearCustomRoute();
+      setScrollControl(false);
       if (focusedHub) resetCamera();
-      timeCurrent = MIN_TIME;
-      timeTarget = MIN_TIME;
+      if (!resume) timeCurrent = timeTarget = MIN_TIME;
+      else if (timeCurrent >= MAX_TIME) return;
       playing = true;
       if (playIcon) playIcon.textContent = "❚❚";
-      if (playBtn) playBtn.setAttribute("aria-label", "暂停演化动画");
+      if (playBtn) playBtn.setAttribute("aria-label", t("lc.pause"));
       ensureLoop();
     },
     stopTimelapse: () => {

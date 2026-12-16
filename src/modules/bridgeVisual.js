@@ -1,4 +1,5 @@
-import { adaptiveDamp, clamp, smoothstep } from "./scrollEngine.js?v=20261209d";
+import { traceRailCurve } from "./atlasGeometry.js?v=20261216f";
+import { motionPreference, onMotionChange, adaptiveDamp, clamp, smoothstep } from "./scrollEngine.js?v=20261216f";
 
 /**
  * Inter-Act Scale Transition Visual (#bridgeCanvas)
@@ -14,12 +15,13 @@ export function initBridgeVisual() {
   if (!section || !canvas) return null;
 
   const ctx = canvas.getContext("2d");
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!ctx) return null;
+  let reduced = motionPreference().matches;
 
   let w = 0;
   let h = 0;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let targetP = reduced ? 1 : 0;
+  let targetP = 1;
   let currentP = targetP;
   let inView = false;
   let rafId = 0;
@@ -33,17 +35,37 @@ export function initBridgeVisual() {
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw();
+    syncFrame();
   }
 
   function updateScroll() {
-    if (reduced) {
+    if (reduced || !inView) {
       targetP = 1;
       return;
     }
-    const rect = section.getBoundingClientRect();
+    // A landscape phone can be shorter than the heading and its padding.
+    // Bind the reveal to the diagram itself so it never runs above the fold.
+    const rect = canvas.getBoundingClientRect();
     const vh = window.innerHeight || 900;
-    targetP = clamp((vh * 0.88 - rect.top) / (vh * 0.62), 0, 1);
+    targetP = clamp((vh - rect.top - rect.height * 0.5) / (vh * 0.46), 0, 1);
+  }
+
+  // Keep a complete poster offscreen for fast chapter jumps. Enter the
+  // scroll-driven sequence just before the diagram crosses the viewport.
+  function syncFrame() {
+    updateScroll();
+    currentP = targetP;
+    draw();
+  }
+
+  // Fit each caption to its own drawing. Keep the number intact and let the
+  // adjacent HTML values supply the detail when the long legend won't fit.
+  function caption(start, end, choices, color) {
+    ctx.font = `${w < 640 ? 10 : 11}px "JetBrains Mono", monospace`;
+    const label = choices.find(text => ctx.measureText(text).width <= end - start);
+    if (!label) return;
+    ctx.fillStyle = color;
+    ctx.fillText(label, start, h - 4);
   }
 
   function draw() {
@@ -54,11 +76,12 @@ export function initBridgeVisual() {
     const compact = w < 640;
     const midY = h * 0.52;
 
-    const z1End = w * 0.28;
-    const z2Start = w * 0.33;
-    const z2End = w * 0.67;
-    const z3Start = w * 0.72;
-    const z3End = w - 10;
+    const gutter = clamp(w * 0.044, 16, 64);
+    const z1End = (w - 2 * gutter) / 3;
+    const z2Start = z1End + gutter;
+    const z2End = z2Start + z1End;
+    const z3Start = z2End + gutter;
+    const z3End = w - 6;
 
     // Subtle baseline telemetry rail across full width
     ctx.strokeStyle = "rgba(226, 240, 236, 0.08)";
@@ -71,8 +94,8 @@ export function initBridgeVisual() {
     // ---- ZONE 1: Single 209 m 8-car hairline silhouette ----
     const t1 = smoothstep(0.02, 0.34, p);
     const carCount = 8;
-    const trainW = Math.max(64, z1End - 18);
-    const carGap = 2.5;
+    const trainW = Math.max(1, z1End - 6);
+    const carGap = compact ? 1.5 : 2.5;
     const carW = (trainW - carGap * (carCount - 1)) / carCount;
     const carH = compact ? 8 : 10;
     const trainY = midY - carH * 0.5 - 4;
@@ -81,7 +104,7 @@ export function initBridgeVisual() {
     for (let i = 0; i < carCount; i++) {
       const reveal = clamp(t1 * carCount - i, 0, 1);
       if (reveal <= 0) continue;
-      const x = 6 + i * (carW + carGap);
+      const x = 1 + i * (carW + carGap);
       ctx.fillStyle =
         i === 0 || i === carCount - 1
           ? `rgba(244, 174, 96, ${(0.88 * reveal).toFixed(3)})`
@@ -107,13 +130,11 @@ export function initBridgeVisual() {
     // Hairline scale bracket under train
     ctx.strokeStyle = `rgba(122, 216, 197, ${(0.42 * t1).toFixed(3)})`;
     ctx.beginPath();
-    ctx.moveTo(6, trainY + carH + 6);
-    ctx.lineTo(6 + trainW * t1, trainY + carH + 6);
+    ctx.moveTo(1, trainY + carH + 6);
+    ctx.lineTo(1 + trainW * t1, trainY + carH + 6);
     ctx.stroke();
 
-    ctx.font = `${compact ? 9 : 10}px "JetBrains Mono", monospace`;
-    ctx.fillStyle = `rgba(155, 176, 172, ${(0.82 * t1).toFixed(3)})`;
-    ctx.fillText("209 M · 8 CARS", 6, h - 4);
+    caption(1, z1End, ["209 M · 8 CARS", "209 M"], `rgba(196, 218, 213, ${(0.95 * t1).toFixed(3)})`);
     ctx.restore();
 
     // Connector dashed arrow 1 -> 2
@@ -123,8 +144,8 @@ export function initBridgeVisual() {
       ctx.setLineDash([3, 3]);
       ctx.strokeStyle = `rgba(122, 216, 197, ${(0.48 * c12).toFixed(3)})`;
       ctx.beginPath();
-      ctx.moveTo(z1End - 4, midY - 4);
-      ctx.lineTo(z1End - 4 + (z2Start - z1End) * c12, midY - 4);
+      ctx.moveTo(z1End, midY - 4);
+      ctx.lineTo(z1End + (gutter - 4) * c12, midY - 4);
       ctx.stroke();
       ctx.restore();
     }
@@ -133,7 +154,7 @@ export function initBridgeVisual() {
     const t2 = smoothstep(0.28, 0.72, p);
     const cols = compact ? 16 : 24;
     const rows = compact ? 5 : 8;
-    const matW = Math.max(60, z2End - z2Start);
+    const matW = z2End - z2Start;
     const matH = compact ? 38 : 56;
     const cellW = matW / cols;
     const cellH = matH / rows;
@@ -158,9 +179,8 @@ export function initBridgeVisual() {
       }
     }
 
-    ctx.font = `${compact ? 9 : 10}px "JetBrains Mono", monospace`;
-    ctx.fillStyle = `rgba(122, 216, 197, ${(0.35 + 0.55 * t2).toFixed(3)})`;
-    ctx.fillText("×4,806 EMU SETS // FLEET MATRIX", z2Start, h - 4);
+    caption(z2Start, z2End, ["4,806 EMU SETS // FLEET MATRIX", "4,806 EMU SETS", "4,806 SETS", "4,806"],
+      `rgba(122, 216, 197, ${(0.35 + 0.6 * t2).toFixed(3)})`);
 
     // Connector dashed arrow 2 -> 3
     const c23 = smoothstep(0.60, 0.76, p);
@@ -177,7 +197,7 @@ export function initBridgeVisual() {
 
     // ---- ZONE 3: 48,000 km Orbital Arc (1.2x Earth Equator) ----
     const t3 = smoothstep(0.64, 1.0, p);
-    const arcW = Math.max(60, z3End - z3Start);
+    const arcW = z3End - z3Start;
     const p0x = z3Start;
     const p0y = midY + 14;
     const cpx = z3Start + arcW * 0.52;
@@ -198,47 +218,24 @@ export function initBridgeVisual() {
 
     // Progressive luminous amber orbital arc
     if (t3 > 0.01) {
-      const steps = 32;
-      const maxStep = Math.max(1, Math.floor(steps * t3));
-      const quadAt = (u) => {
-        const inv = 1 - u;
-        return [
-          inv * inv * p0x + 2 * inv * u * cpx + u * u * p1x,
-          inv * inv * p0y + 2 * inv * u * cpy + u * u * p1y,
-        ];
-      };
-
       ctx.strokeStyle = "rgba(229, 141, 53, 0.28)";
       ctx.lineWidth = 5;
       ctx.lineCap = "round";
-      ctx.beginPath();
-      for (let i = 0; i <= maxStep; i++) {
-        const [x, y] = quadAt((i / steps) * (t3 / (maxStep / steps)));
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
+      const [tipX, tipY] = traceRailCurve(ctx, p0x, p0y, cpx, cpy, p1x, p1y, t3);
       ctx.stroke();
 
       ctx.strokeStyle = "#F4AE60";
       ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      for (let i = 0; i <= maxStep; i++) {
-        const [x, y] = quadAt((i / steps) * (t3 / (maxStep / steps)));
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
       ctx.stroke();
 
-      const [tipX, tipY] = quadAt(t3);
       ctx.beginPath();
       ctx.arc(tipX, tipY, 3.6, 0, Math.PI * 2);
       ctx.fillStyle = "#FFF3D6";
       ctx.fill();
     }
 
-    ctx.font = `${compact ? 9 : 10}px "JetBrains Mono", monospace`;
-    ctx.fillStyle = `rgba(244, 174, 96, ${(0.35 + 0.62 * t3).toFixed(3)})`;
-    ctx.fillText("48,000 KM · 1.2× EQUATOR", z3Start, h - 4);
+    caption(z3Start, z3End, ["48,000 KM · 1.2× EQUATOR", "48,000 KM"],
+      `rgba(244, 174, 96, ${(0.35 + 0.62 * t3).toFixed(3)})`);
     ctx.restore();
   }
 
@@ -265,32 +262,32 @@ export function initBridgeVisual() {
   }
 
   function schedule() {
+    if (!inView || reduced) return;
     updateScroll();
-    if (inView && !rafId) {
+    if (!rafId && targetP !== currentP) {
       lastTs = performance.now();
       rafId = requestAnimationFrame(tick);
     }
   }
 
   window.addEventListener("scroll", schedule, { passive: true });
-  const io = new IntersectionObserver(
-    (entries) => {
-      inView = entries[0].isIntersecting;
-      if (inView) {
-        schedule();
-      } else {
-        updateScroll();
-        currentP = targetP;
-        draw();
-      }
-    },
-    { threshold: 0.01 }
-  );
-  io.observe(section);
+  const io = new IntersectionObserver((entries) => {
+    const entry = entries.at(-1);
+    if (inView === entry.isIntersecting) return;
+    inView = entry.isIntersecting;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    syncFrame();
+  }, { rootMargin: "120px 0px" });
+  io.observe(canvas);
+  onMotionChange((next) => {
+    reduced = next;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    resize();
+  });
 
   resize();
-  updateScroll();
-  draw();
 
   return { resize };
 }

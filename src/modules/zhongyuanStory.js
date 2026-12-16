@@ -10,8 +10,9 @@
  *                     (西成 −81.2%, 贵广 −81.0%, 兰新 1,776 km, 广西/贵州 100% 市市通), handing directly into #reachability.
  */
 
-import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261209d";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
+import { motionPreference, onMotionChange, adaptiveDamp, bindStoryTabs, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261216f";
+import { makeLabelPlacer, storyMapFrame, traceProjectedPath } from "./atlasGeometry.js?v=20261216f";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261216f";
 
 const ZHENGZHOU = [113.62, 34.75];
 
@@ -85,8 +86,10 @@ export function initZhongyuanStory(data, chinaGeo) {
   if (!section || !canvas) return null;
 
   const ctx = canvas.getContext("2d");
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reducedMotion = motionPreference().matches;
   const sticky = section.querySelector(".zy-sticky");
+  const storyShell = section.querySelector(".zy-story-shell");
+  let mapFrame;
   const progressEl = document.getElementById("zyProgressFill");
   const cueLabelEl = document.getElementById("zyCueLabel");
   const beatBtns = [...section.querySelectorAll("[data-zy-beat]")];
@@ -120,24 +123,30 @@ export function initZhongyuanStory(data, chinaGeo) {
   const featuredPairs = (data.T || [])
     .slice()
     .sort((a, b) => b.rate - a.rate)
-    .slice(0, 6);
+    .slice(0, 6)
+    .map((d) => {
+      const cities = d.n.split("—");
+      return { ...d, cities, coords: cities.map((name) => coordMap.get(name + "市")) };
+    });
+  let selectedPair = 0;
+  let previewPair = null;
 
   if (pairBarsHost) {
     pairBarsHost.innerHTML = featuredPairs
-      .map((d) => {
+      .map((d, i) => {
         const befPct = Math.min(100, (d.bef / 22) * 100);
         const aftPct = Math.min(100, (d.aft / 22) * 100);
         return (
-          `<div class="zy-cbar" data-bef="${befPct.toFixed(1)}" data-aft="${aftPct.toFixed(1)}">` +
-          `<div class="zy-cbar-top">` +
+          `<button type="button" class="zy-cbar" aria-pressed="${i === 0}" aria-controls="zhongyuanCanvas" data-bef="${befPct.toFixed(1)}" data-aft="${aftPct.toFixed(1)}">` +
+          `<span class="zy-cbar-top">` +
           `<span class="zy-cbar-name">${d.n}</span>` +
           `<span class="mono zy-cbar-time">${d.bef}h → <b class="mint">${d.aft}h</b> <em class="amber">−${Math.round(d.rate)}%</em></span>` +
-          `</div>` +
-          `<div class="zy-cbar-track">` +
+          `</span>` +
+          `<span class="zy-cbar-track">` +
           `<i class="zy-cbar-bef" style="width:${befPct.toFixed(1)}%"></i>` +
           `<i class="zy-cbar-aft" style="transform:scaleX(${(befPct / 100).toFixed(4)})"></i>` +
-          `</div>` +
-          `</div>`
+          `</span>` +
+          `</button>`
         );
       })
       .join("");
@@ -169,7 +178,7 @@ export function initZhongyuanStory(data, chinaGeo) {
   let w = 0;
   let h = 0;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let scrollP = reducedMotion ? 0.52 : 0;
+  let scrollP = reducedMotion ? 0.14 : 0;
   let smoothP = scrollP;
   let activeBeat = -1;
   let inView = false;
@@ -195,6 +204,7 @@ export function initZhongyuanStory(data, chinaGeo) {
   function resize() {
     if (!sticky) return;
     const rect = sticky.getBoundingClientRect();
+    mapFrame = storyMapFrame(rect, storyShell?.getBoundingClientRect());
     w = Math.max(1, Math.round(rect.width));
     h = Math.max(1, Math.round(rect.height));
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -205,6 +215,7 @@ export function initZhongyuanStory(data, chinaGeo) {
     baseCache.height = canvas.height;
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cacheW = 0;
+    updateScroll();
     drawFrame();
   }
 
@@ -269,18 +280,15 @@ export function initZhongyuanStory(data, chinaGeo) {
     }
   }
 
+  function mapScale() {
+    return Math.min(mapFrame.width / 54, mapFrame.height / 38) * camZoom;
+  }
+
   function project(lon, lat) {
-    const cosLat = 0.822;
-    const isPortrait = w <= 960;
-    const baseScale = isPortrait
-      ? Math.min(w / 54, (h * 0.50) / 36) * camZoom
-      : Math.min(w / 54, h / 38) * camZoom;
-    // Desktop: offset map right of left card; Portrait phone: frame map cleanly in upper 50% above bottom card!
-    const centerX = isPortrait ? w * 0.5 : w * 0.62;
-    const centerY = isPortrait ? h * 0.29 : h * 0.52;
+    const scale = mapScale();
     return [
-      centerX + (lon - camLon) * cosLat * baseScale,
-      centerY + (camLat - lat) * baseScale,
+      mapFrame.x + (lon - camLon) * 0.822 * scale,
+      mapFrame.y + (camLat - lat) * scale,
     ];
   }
 
@@ -290,6 +298,10 @@ export function initZhongyuanStory(data, chinaGeo) {
     const scrollable = Math.max(1, section.offsetHeight - sticky.offsetHeight);
     const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
     scrollP = clamp((navH - rect.top) / scrollable, 0, 1);
+    if (inView && !isPageHidden() && !rafId && smoothP !== scrollP) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
     if (progressEl) {
       progressEl.style.transform = `scaleX(${scrollP.toFixed(4)})`;
     }
@@ -298,39 +310,94 @@ export function initZhongyuanStory(data, chinaGeo) {
   function setBeatUI(beatIdx) {
     if (beatIdx === activeBeat) return;
     activeBeat = beatIdx;
-    beatBtns.forEach((b) => b.classList.toggle("active", Number(b.dataset.zyBeat) === beatIdx));
-    beatPanels.forEach((p) => {
-      const match = Number(p.dataset.zyPanel) === beatIdx;
-      p.classList.toggle("active", match);
-      p.setAttribute("aria-hidden", String(!match));
-    });
-    if (cueLabelEl) cueLabelEl.textContent = ZY_CUES[beatIdx] || ZY_CUES[0];
+    tabs.select(beatIdx);
+    if (cueLabelEl) {
+      cueLabelEl.textContent = reducedMotion
+        ? `0${beatIdx + 1} / 03 · ${beatBtns[beatIdx].lastElementChild.textContent}`
+        : ZY_CUES[beatIdx];
+    }
   }
 
-  function drawPolyline(pts, progressFrac = 1) {
-    if (pts.length < 2 || progressFrac <= 0) return null;
-    const totalSegs = pts.length - 1;
-    const drawTo = progressFrac * totalSegs;
-    let tip = null;
-
+  function drawTip(tip, progress, bright) {
+    if (!tip || reducedMotion || progress <= 0.01 || progress >= 1) return;
+    const [x, y] = tip;
+    ctx.save();
+    ctx.globalAlpha *= smoothstep(0, 0.08, progress) * (1 - smoothstep(0.86, 1, progress));
     ctx.beginPath();
-    const p0 = project(pts[0][0], pts[0][1]);
-    ctx.moveTo(p0[0], p0[1]);
-    tip = p0;
+    ctx.arc(x, y, bright ? 5.4 : 4.2, 0, Math.PI * 2);
+    ctx.fillStyle = bright ? "rgba(244,174,96,0.32)" : "rgba(122,216,197,0.34)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, bright ? 2.3 : 1.9, 0, Math.PI * 2);
+    ctx.fillStyle = bright ? "#fff2d8" : "#e6f2ef";
+    ctx.fill();
+    ctx.restore();
+  }
 
-    for (let i = 0; i < totalSegs; i++) {
-      if (i >= drawTo) break;
-      const segT = Math.min(1, drawTo - i);
-      const a = pts[i];
-      const b = pts[i + 1];
-      const lx = lerp(a[0], b[0], segT);
-      const ly = lerp(a[1], b[1], segT);
-      const pp = project(lx, ly);
-      ctx.lineTo(pp[0], pp[1]);
-      tip = pp;
+  function mapLabel(label, position, alpha = 1) {
+    if (!position) return;
+    // Maintain legibility where a line must pass behind the city name.
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(1, 7, 8, 0.90)";
+    ctx.lineWidth = 3.5;
+    ctx.strokeText(label, ...position);
+    ctx.fillText(label, ...position);
+    ctx.restore();
+  }
+
+  function drawCityPairs(alpha) {
+    if (alpha < 0.01) return;
+    const selected = previewPair ?? selectedPair;
+    const pairs = featuredPairs.map((pair) => pair.coords.every(Boolean) ? pair.coords.map((xy) => project(...xy)) : []);
+    const points = pairs.flat();
+    const place = makeLabelPlacer(mapFrame, points);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // Compare endpoints, not surveyed tracks. Keep the link schematic and dashed.
+    for (const idx of [...pairs.keys()].filter((i) => i !== selected).concat(selected)) {
+      const [a, b] = pairs[idx];
+      if (!a || !b) continue;
+      const active = idx === selected;
+      const bend = Math.min(50, Math.hypot(a[0] - b[0], a[1] - b[1]) * 0.36);
+      const mid = [(a[0] + b[0]) / 2 - bend, (a[1] + b[1]) / 2 - bend];
+      ctx.beginPath();
+      ctx.moveTo(...a);
+      ctx.quadraticCurveTo(...mid, ...b);
+      ctx.strokeStyle = active ? "#F4AE60" : "rgba(122,216,197,0.34)";
+      ctx.lineWidth = active ? 1.9 : 1;
+      ctx.setLineDash(active ? [5, 3] : [2, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (const [j, pt] of [a, b].entries()) {
+        ctx.beginPath();
+        ctx.arc(...pt, active ? 4 : 2.3, 0, Math.PI * 2);
+        ctx.fillStyle = active ? "#F4AE60" : "rgba(122,216,197,0.68)";
+        ctx.fill();
+        if (!active) continue;
+        ctx.beginPath();
+        ctx.arc(...pt, 8, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(244,174,96,0.45)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        const label = featuredPairs[idx].cities[j];
+        ctx.font = '600 12px "PingFang SC", sans-serif';
+        const position = place(pt, ctx.measureText(label).width, j ? [-10, 14] : [10, -8]);
+        ctx.fillStyle = "#F2F7F5";
+        mapLabel(label, position);
+      }
     }
-    ctx.stroke();
-    return tip;
+    const pair = featuredPairs[selected];
+    ctx.textAlign = "center";
+    ctx.font = '500 12px "JetBrains Mono", "PingFang SC", sans-serif';
+    const baseY = Math.round(mapFrame.height * 0.89);
+    ctx.fillStyle = "#F4AE60";
+    ctx.fillText(pair.n + "   " + pair.bef + " h → " + pair.aft + " h", mapFrame.x, baseY);
+    ctx.font = '11px "PingFang SC", sans-serif';
+    ctx.fillStyle = "#9EBAB6";
+    ctx.fillText(pair.ym + "  " + pair.line + "  ·  节省 " + pair.cut + " h", mapFrame.x, baseY + 18);
+    ctx.restore();
   }
 
   function drawFrame() {
@@ -366,20 +433,27 @@ export function initZhongyuanStory(data, chinaGeo) {
     renderBaseCache(zzWeight);
     ctx.drawImage(baseCache, 0, 0, w, h);
 
+    drawCityPairs(1 - smoothstep(0.24, 0.32, p));
+
     // 3. Beat 1: ZHENGZHOU "中 / 米" 8-RAY CENTRAL HUB RADIATION!
     const zzPt = project(ZHENGZHOU[0], ZHENGZHOU[1]);
-    if (zzWeight > 0.02 || p < 0.44) {
-      const rayGrow = p < 0.34 ? smoothstep(0.05, 0.32, p) * 0.45 : smoothstep(0.32, 0.56, p);
-      const rayAlpha = Math.max(zzWeight, (1 - westWeight) * 0.35);
+    if (zzWeight > 0.01) {
+      // Draw the cross first, followed by the diagonals that complete 米.
+      // All eight settle by the centre of the tab's reading position.
+      const cross = reducedMotion ? 1 : smoothstep(0.24, 0.435, p);
+      const diagonals = reducedMotion ? 1 : smoothstep(0.315, 0.515, p);
+      ctx.save();
+      ctx.globalAlpha = zzWeight;
 
+      const ringLabels = [];
       // Subtle architectural "中" / concentric 2h & 4h orbital range rings centered on Zhengzhou
       if (zzWeight > 0.05) {
         ctx.save();
         for (const [mult, label] of [
           [5.4, "2H 交通圈"],
-          [10.2, "4H 直达 15 省会"],
+          [10.2, `4H 可达 ${zz4hTargets.length} 城`],
         ]) {
-          const rPx = mult * Math.min(w / 54, h / 38) * camZoom * 0.822;
+          const rPx = mult * mapScale() * 0.822;
           ctx.beginPath();
           ctx.arc(zzPt[0], zzPt[1], rPx, 0, Math.PI * 2);
           ctx.strokeStyle = `rgba(122, 216, 197, ${(0.24 * zzWeight).toFixed(3)})`;
@@ -387,9 +461,7 @@ export function initZhongyuanStory(data, chinaGeo) {
           ctx.lineWidth = 1;
           ctx.stroke();
           ctx.setLineDash([]);
-          ctx.font = '500 9.5px "JetBrains Mono", monospace';
-          ctx.fillStyle = `rgba(122, 216, 197, ${(0.62 * zzWeight).toFixed(3)})`;
-          ctx.fillText(label, zzPt[0] + 10, zzPt[1] - rPx + 12);
+          ringLabels.push({ label, pt: [zzPt[0], zzPt[1] - rPx] });
         }
 
         // Architectural watermark "中" centered lightly behind Zhengzhou's vertical + horizontal cross
@@ -406,39 +478,47 @@ export function initZhongyuanStory(data, chinaGeo) {
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       for (const ray of ZHENGZHOU_RAYS) {
-        // Glow halo
-        ctx.strokeStyle = ray.primary
-          ? `rgba(229, 141, 53, ${(0.28 * rayAlpha).toFixed(3)})`
-          : `rgba(122, 216, 197, ${(0.20 * rayAlpha).toFixed(3)})`;
+        const extent = ray.primary ? cross : diagonals;
+        if (extent <= 0) continue;
+        const tip = traceProjectedPath(ctx, ray.pts.map(pt => project(...pt)), extent);
+        ctx.strokeStyle = ray.primary ? "rgba(229,141,53,0.28)" : "rgba(122,216,197,0.20)";
         ctx.lineWidth = ray.primary ? 5.2 : 3.2;
-        drawPolyline(ray.pts, rayGrow);
-
-        // Crisp core beam
-        ctx.strokeStyle = ray.primary
-          ? `rgba(244, 174, 96, ${(0.95 * rayAlpha).toFixed(3)})`
-          : `rgba(154, 232, 218, ${(0.82 * rayAlpha).toFixed(3)})`;
+        ctx.stroke();
+        ctx.strokeStyle = ray.primary ? "rgba(244,174,96,0.95)" : "rgba(154,232,218,0.82)";
         ctx.lineWidth = ray.primary ? 1.85 : 1.25;
-        drawPolyline(ray.pts, rayGrow);
+        ctx.stroke();
+        drawTip(tip, extent, ray.primary);
       }
 
-      // 4-hour reachable capital beacons & non-overlapping labels (live from 32x32 matrix)
+      const stops = zz4hTargets.map(t => ({ ...t, pt: project(...t.c) }));
+      const place = makeLabelPlacer(mapFrame, [zzPt, ...stops.map(t => t.pt)]);
+      const title = "郑州 · 中原枢纽";
+      ctx.font = '600 12px "Space Grotesk", "PingFang SC", sans-serif';
+      const hubLabel = place(zzPt, ctx.measureText(title).width, [10, -10], true);
       if (zzWeight > 0.15) {
         ctx.font = '500 10px "Space Grotesk", "PingFang SC", sans-serif';
-        for (const t of zz4hTargets) {
-          const pt = project(t.c[0], t.c[1]);
-          const [ox, oy] = LABEL_OFFSET[t.n] || [7, 3];
+        for (const t of stops) {
           ctx.beginPath();
-          ctx.arc(pt[0], pt[1], 3.0, 0, Math.PI * 2);
+          ctx.arc(...t.pt, 3.0, 0, Math.PI * 2);
           ctx.fillStyle = `rgba(230, 244, 240, ${(0.92 * zzWeight).toFixed(3)})`;
           ctx.fill();
-          ctx.fillStyle = `rgba(210, 232, 228, ${(0.78 * zzWeight).toFixed(3)})`;
-          ctx.fillText(`${t.n} ${t.h}`, pt[0] + ox, pt[1] + oy);
+          const label = `${t.n} ${t.h}`;
+          const pos = place(t.pt, ctx.measureText(label).width, LABEL_OFFSET[t.n]);
+          if (!pos) continue;
+          ctx.fillStyle = `rgba(210, 232, 228, ${(0.90 * zzWeight).toFixed(3)})`;
+          mapLabel(label, pos);
+        }
+        ctx.font = '500 9.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = `rgba(122, 216, 197, ${(0.72 * zzWeight).toFixed(3)})`;
+        for (const { label, pt } of ringLabels.reverse()) {
+          const pos = place(pt, ctx.measureText(label).width, [10, -4]);
+          if (pos) ctx.fillText(label, ...pos);
         }
       }
 
       // Zhengzhou Origin Beacon with breathing ripple
       const rippleR = 8 + ((pulsePhase * 26) % 28);
-      const rippleOp = (1 - (rippleR - 8) / 28) * 0.72 * rayAlpha;
+      const rippleOp = (1 - (rippleR - 8) / 28) * 0.72;
       ctx.beginPath();
       ctx.arc(zzPt[0], zzPt[1], rippleR, 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(244, 174, 96, ${rippleOp.toFixed(3)})`;
@@ -452,31 +532,46 @@ export function initZhongyuanStory(data, chinaGeo) {
 
       ctx.font = '600 12px "Space Grotesk", "PingFang SC", sans-serif';
       ctx.fillStyle = "#FFFFFF";
-      ctx.fillText("郑州 · 中原枢纽", zzPt[0] + 10, zzPt[1] - 10);
+      mapLabel(title, hubLabel);
+      ctx.restore();
       ctx.restore();
     }
 
     // 4. Beat 2: Western & Cross-Regional Breakthrough Corridors
     if (westWeight > 0.02) {
-      const westGrow = smoothstep(0.70, 0.90, p);
+      const westGrow = reducedMotion ? 1 : smoothstep(0.67, 0.90, p);
       ctx.save();
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
+      const labelPoints = WEST_CORRIDORS.map((wc) => project(...wc.pts.at(-1)));
+      const place = makeLabelPlacer(mapFrame, labelPoints);
+      const captions = [];
       for (const wc of WEST_CORRIDORS) {
         ctx.strokeStyle = `rgba(122, 216, 197, ${(0.28 * westWeight).toFixed(3)})`;
         ctx.lineWidth = 5.0;
-        drawPolyline(wc.pts, westGrow);
+        const tip = traceProjectedPath(ctx, wc.pts.map(pt => project(...pt)), westGrow);
+        ctx.stroke();
 
         ctx.strokeStyle = `rgba(176, 242, 230, ${(0.92 * westWeight).toFixed(3)})`;
         ctx.lineWidth = 1.8;
-        const tip = drawPolyline(wc.pts, westGrow);
-        if (tip && westGrow > 0.5) {
+        ctx.stroke();
+        drawTip(tip, westGrow, true);
+        if (tip && westGrow > 0.86) {
           ctx.beginPath();
           ctx.arc(tip[0], tip[1], 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = "#F4AE60";
+          ctx.fillStyle = `rgba(244,174,96,${smoothstep(0.86, 1, westGrow)})`;
           ctx.fill();
+          if (westGrow >= 0.92) {
+            ctx.font = '500 11px "PingFang SC", sans-serif';
+            const previous = project(...wc.pts.at(-2));
+            const offset = [previous[0] > tip[0] ? -9 : 9, previous[1] > tip[1] ? -8 : 13];
+            const pos = place(tip, ctx.measureText(wc.name).width, offset);
+            captions.push([wc.name, pos]);
+          }
         }
       }
+      ctx.fillStyle = "#e6f4f0";
+      for (const [label, pos] of captions) mapLabel(label, pos, smoothstep(0.92, 1, westGrow));
       ctx.restore();
     }
   }
@@ -486,7 +581,7 @@ export function initZhongyuanStory(data, chinaGeo) {
       rafId = 0;
       return;
     }
-    rafId = requestAnimationFrame(tick);
+    rafId = 0;
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     if (!reducedMotion) {
@@ -494,30 +589,65 @@ export function initZhongyuanStory(data, chinaGeo) {
       pulsePhase += dt * 1.1;
     }
     drawFrame();
+    // Static reading frames can sleep. Scrolling wakes the camera again.
+    const pulsing = smoothP > 0.26 && smoothP < 0.78;
+    if (!reducedMotion && (pulsing || smoothP !== scrollP)) rafId = requestAnimationFrame(tick);
   }
 
-  // Click step indicators to jump smoothly to any beat
-  beatBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const idx = Number(btn.dataset.zyBeat);
-      const targetP = idx === 0 ? 0.14 : idx === 1 ? 0.52 : 0.88;
-      if (sticky) {
-        const scrollable = Math.max(1, section.offsetHeight - sticky.offsetHeight);
-        const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
-        const top = section.offsetTop - navH + scrollable * targetP;
-        window.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
-      }
+  const tabs = bindStoryTabs({
+    section, sticky, buttons: beatBtns, panels: beatPanels,
+    showFrame(position) {
+      smoothP = scrollP = position;
+      if (progressEl) progressEl.style.transform = `scaleX(${position})`;
+      drawFrame();
+    },
+  });
+
+  const pairButtons = [...section.querySelectorAll(".zy-cbar")];
+  pairButtons.forEach((button, i) => {
+    button.addEventListener("click", () => {
+      selectedPair = i;
+      previewPair = null;
+      pairButtons.forEach((el, j) => el.setAttribute("aria-pressed", String(j === i)));
+      drawFrame();
+    });
+    button.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "mouse") return;
+      previewPair = i;
+      drawFrame();
+    });
+    button.addEventListener("pointerleave", () => {
+      if (previewPair == null) return;
+      previewPair = null;
+      drawFrame();
     });
   });
+
+  onMotionChange((reduced) => {
+    reducedMotion = reduced;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    if (reduced) {
+      // Settle on a complete beat, even if the switch came mid-transition.
+      const beat = inView && activeBeat >= 0 ? activeBeat : 0;
+      scrollP = smoothP = [0.14, 0.52, 0.92][beat];
+      if (progressEl) progressEl.style.transform = `scaleX(${scrollP})`;
+    } else {
+      updateScroll();
+      smoothP = scrollP;
+    }
+    activeBeat = -1;
+    resize();
+  }, section, () => scrollP);
 
   window.addEventListener("scroll", updateScroll, { passive: true });
   const io = new IntersectionObserver(
     (entries) => {
-      inView = entries[0].isIntersecting;
+      inView = entries.at(-1).isIntersecting;
       if (inView && !isPageHidden() && !rafId) {
         lastTs = performance.now();
         updateScroll();
-        rafId = requestAnimationFrame(tick);
+        if (!rafId) rafId = requestAnimationFrame(tick);
       } else if (!inView) {
         updateScroll();
         smoothP = scrollP;
@@ -541,7 +671,7 @@ export function initZhongyuanStory(data, chinaGeo) {
   });
 
   resize();
-  updateScroll();
+  if (reducedMotion && progressEl) progressEl.style.transform = `scaleX(${scrollP})`;
   drawFrame();
 
   return { resize };

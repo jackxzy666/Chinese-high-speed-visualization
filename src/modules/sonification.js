@@ -10,7 +10,7 @@
  * - Seamless tab-visibility fade-out / resume via lifecycle visibility guard
  */
 
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261216f";
 
 // Pentatonic modal scales (Hz across C4–C6)
 const MODES = {

@@ -121,7 +121,7 @@ export function observeRenderActivity(el, onActiveChange, options = {}) {
   if (typeof IntersectionObserver !== "undefined") {
     io = new IntersectionObserver(
       (entries) => {
-        inViewport = entries[0]?.isIntersecting ?? false;
+        inViewport = entries.at(-1)?.isIntersecting ?? false;
         emit();
       },
       { rootMargin, threshold }

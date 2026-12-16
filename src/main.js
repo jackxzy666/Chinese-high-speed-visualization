@@ -1,26 +1,26 @@
-import { loadDatasets } from "./data/loader.js?v=20261209d";
-import { initMotionSystem } from "./modules/motion.js?v=20261209d";
-import { initHero } from "./modules/hero.js?v=20261209d";
-import { initManifestoScene, initConstellationScene } from "./modules/scenes.js?v=20261209d";
-import { initTrainShowcase } from "./modules/trainShowcase.js?v=20261209d";
-import { initBridgeVisual } from "./modules/bridgeVisual.js?v=20261209d";
-import { initCommandMap } from "./modules/commandMap.js?v=20261209d";
-import { initZhongyuanStory } from "./modules/zhongyuanStory.js?v=20261209d";
-import { initLivingCircle } from "./modules/livingCircle.js?v=20261209d";
-import { initFrontiersStory } from "./modules/frontiersStory.js?v=20261209d";
-import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261209d";
-import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js?v=20261209d";
-import { initReachability } from "./modules/reachability.js?v=20261209d";
-import { initAnalytics } from "./modules/analytics.js?v=20261209d";
-import { initLedger } from "./modules/ledger.js?v=20261209d";
-import { initMethodologyDialog } from "./modules/methodology.js?v=20261209d";
-import { initRunningTrains } from "./modules/runningTrains.js?v=20261209d";
-import { sonifier } from "./modules/sonification.js?v=20261209d";
-import { initAiCurator } from "./modules/aiCurator.js?v=20261209d";
-import { initExhibitionMode } from "./modules/exhibitionMode.js?v=20261209d";
-import { initVisionControl } from "./modules/visionControl.js?v=20261209d";
-import { createLazySection } from "./utils/lifecycle.js?v=20261209d";
-import { initI18n } from "./utils/i18n.js?v=20261209d";
+import { loadDatasets } from "./data/loader.js?v=20261216f";
+import { initMotionSystem } from "./modules/motion.js?v=20261216f";
+import { initHero } from "./modules/hero.js?v=20261216f";
+import { initManifestoScene, initConstellationScene } from "./modules/scenes.js?v=20261216f";
+import { initTrainShowcase } from "./modules/trainShowcase.js?v=20261216f";
+import { initBridgeVisual } from "./modules/bridgeVisual.js?v=20261216f";
+import { initCommandMap } from "./modules/commandMap.js?v=20261216f";
+import { initZhongyuanStory } from "./modules/zhongyuanStory.js?v=20261216f";
+import { initLivingCircle } from "./modules/livingCircle.js?v=20261216f";
+import { initFrontiersStory } from "./modules/frontiersStory.js?v=20261216f";
+import { initEngineeringLab } from "./modules/engineeringLab.js?v=20261216f";
+import { initCadenceDiffusion } from "./modules/cadenceDiffusion.js?v=20261216f";
+import { initReachability } from "./modules/reachability.js?v=20261216f";
+import { initAnalytics } from "./modules/analytics.js?v=20261216f";
+import { initLedger } from "./modules/ledger.js?v=20261216f";
+import { initMethodologyDialog } from "./modules/methodology.js?v=20261216f";
+import { initRunningTrains } from "./modules/runningTrains.js?v=20261216f";
+import { sonifier } from "./modules/sonification.js?v=20261216f";
+import { initAiCurator } from "./modules/aiCurator.js?v=20261216f";
+import { initExhibitionMode } from "./modules/exhibitionMode.js?v=20261216f";
+import { initVisionControl } from "./modules/visionControl.js?v=20261216f";
+import { createLazySection } from "./utils/lifecycle.js?v=20261216f";
+import { initI18n } from "./utils/i18n.js?v=20261216f";
 
 function initSoundToggleButton() {
   const btn = document.getElementById("btnSoundToggle");
@@ -56,6 +56,7 @@ function showBootstrapError(err) {
 }
 
 function scrollToSectionFraction(sectionId, frac = 0, ensureById = null) {
+  window.dispatchEvent(new Event("crh:leave-anchor"));
   if (typeof ensureById === "function") ensureById(sectionId);
   const sec = document.getElementById(sectionId);
   if (!sec) return;
@@ -70,7 +71,52 @@ function scrollToSectionFraction(sectionId, frac = 0, ensureById = null) {
   window.scrollTo({ top: Math.max(0, top), behavior: reduced ? "auto" : "smooth" });
 }
 
+// Native fragment navigation can land before the fonts, translated copy and
+// lazy charts above the requested chapter have taken their final height.
+// Correct the entry position only during start-up and never after user input.
+function watchEntryAnchor() {
+  const id = window.location.hash.slice(1);
+  const section = id && document.getElementById(id);
+  if (!section || !section.matches("main > section") || id === "hero" ||
+      performance.getEntriesByType("navigation")[0]?.type === "back_forward") return;
+  const cancel = new AbortController();
+  const { signal } = cancel;
+  let observer = null;
+  let frame = 0;
+  function stop() {
+    cancel.abort();
+    observer?.disconnect();
+    cancelAnimationFrame(frame);
+  }
+  for (const event of ["pointerdown", "touchstart", "wheel", "keydown", "hashchange",
+    "crh:chapter-jump", "crh:leave-anchor", "pagehide"]) {
+    window.addEventListener(event, stop, { capture: true, passive: true, signal });
+  }
+  function schedule() {
+    if (signal.aborted || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (window.location.hash !== "#" + id) return stop();
+      const nav = document.getElementById("topbar")?.offsetHeight || 0;
+      const delta = section.getBoundingClientRect().top - nav;
+      if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: "instant" });
+    });
+  }
+  if (typeof ResizeObserver !== "undefined") {
+    observer = new ResizeObserver(schedule);
+    for (const el of document.querySelectorAll("main > section")) {
+      observer.observe(el);
+      if (el === section) break;
+    }
+  }
+  document.fonts?.ready.then(schedule);
+  window.addEventListener("load", schedule, { once: true, signal });
+  setTimeout(stop, 2400);
+  return schedule;
+}
+
 async function bootstrap() {
+  const alignEntry = watchEntryAnchor();
   initI18n();
   initMotionSystem();
   initMethodologyDialog();
@@ -127,6 +173,7 @@ async function bootstrap() {
   }
 
   // Ensure target act mounts before any anchor-link click jump (nav, chapter rail, popover, hero CTA)
+  window.addEventListener("crh:chapter-jump", (event) => ensureSectionById(event.detail.sectionId));
   document.addEventListener("click", (e) => {
     const link = e.target?.closest?.('a[href^="#"]');
     if (!link) return;
@@ -136,6 +183,7 @@ async function bootstrap() {
 
   if (window.location.hash.length > 1) {
     ensureSectionById(window.location.hash.slice(1));
+    alignEntry?.();
   }
 
   const curatorialHooks = {
@@ -143,29 +191,32 @@ async function bootstrap() {
     jumpEvolutionYear: (yFloat) => {
       const ctrl = commandHandle.ensure();
       scrollToSectionFraction("evolution", 0.04, ensureSectionById);
-      setTimeout(() => ctrl?.jumpToYear?.(yFloat), 380);
+      ctrl?.jumpToYear?.(yFloat);
     },
     scrubEvolutionYear: (yFloat) => commandHandle.ensure()?.jumpToYear?.(yFloat),
-    startEvolutionTimelapse: () => commandHandle.ensure()?.startTimelapse?.(),
+    startEvolutionTimelapse: (resume = false) => commandHandle.ensure()?.startTimelapse?.(resume),
     stopEvolutionTimelapse: () => commandHandle.get()?.stopTimelapse?.(),
-    focusLivingOrigin: (cityName, hour = 4.0, autoplay = false) => {
+    focusLivingOrigin: (cityName, hour = 4.0, autoplay = false, destination = null) => {
       const ctrl = livingHandle.ensure();
       scrollToSectionFraction("livingCircle", 0.15, ensureSectionById);
-      setTimeout(() => ctrl?.focusOriginAndHour?.(cityName, hour, autoplay), 360);
+      ctrl?.focusOriginAndHour?.(cityName, hour, autoplay, destination);
     },
+    stopLivingPlay: () => livingHandle.get()?.stopPlay?.(),
+    resumeLivingPlay: () => livingHandle.get()?.resumePlay?.(),
+    setReachAutoSpin: (enabled) => reachHandle.get()?.setAutoSpin?.(enabled),
     focusFrontiersBeat: (beatIdx) => frontiersHandle.ensure()?.jumpToBeat?.(beatIdx),
     focusReachHub: (cityName, viewKey = "wheel", replayIntro = false, autoSpin = false) => {
       const ctrl = reachHandle.ensure();
       scrollToSectionFraction("reachability", 0, ensureSectionById);
-      setTimeout(() => ctrl?.focusHubAndView?.(cityName, viewKey, replayIntro, autoSpin), 360);
+      ctrl?.focusHubAndView?.(cityName, viewKey, replayIntro, autoSpin);
     },
     highlightRoute: (route, opts) => {
       const ctrl = commandHandle.ensure();
       scrollToSectionFraction("evolution", 0.04, ensureSectionById);
-      setTimeout(() => ctrl?.highlightCustomRoute?.(route, opts), 420);
+      ctrl?.highlightCustomRoute?.(route, opts);
     },
     clearRoute: () => commandHandle.get()?.clearCustomRoute?.(),
-    openRunningMap: () => openRunningMap?.("live"),
+    openRunningMap: (mode = "live", code = "") => openRunningMap?.(mode, code),
     startExhibition: () => exhibitionCtrl?.start?.(),
     toggleExhibition: () => {
       if (exhibitionCtrl?.isActive?.()) exhibitionCtrl.stop();
@@ -194,21 +245,34 @@ async function bootstrap() {
 
   const exhibitionCtrl = initExhibitionMode(curatorialHooks);
   initAiCurator(data, curatorialHooks);
-  initVisionControl(curatorialHooks);
+  initVisionControl(curatorialHooks, { supportsWebGL: trainCtrl?.supportsWebGL });
 
-  const resizableControllers = [
-    trainCtrl,
-    bridgeCtrl,
-    ...lazyMap.values(),
-  ].filter(Boolean);
+  // visualViewport changes can finish after window.resize, especially when a
+  // phone rotates or the browser toolbar collapses. Follow the actual stage box.
+  const resizable = new Set([trainCtrl, bridgeCtrl, ...lazyMap.values()].filter(Boolean));
+  if (typeof ResizeObserver !== "undefined") {
+    const stages = new Map([
+      [document.getElementById("trainCanvas"), trainCtrl],
+      [document.querySelector("#evolution .command-stage"), commandHandle],
+      [document.querySelector("#zhongyuan .zy-sticky"), zhongyuanHandle],
+      [document.getElementById("livingCanvas"), livingHandle],
+      [document.querySelector("#frontiers .fr-sticky"), frontiersHandle],
+    ]);
+    const observer = new ResizeObserver(entries => {
+      for (const { target } of entries) stages.get(target)?.resize?.();
+    });
+    for (const [stage, ctrl] of stages) {
+      if (!stage || !ctrl) continue;
+      resizable.delete(ctrl);
+      observer.observe(stage);
+    }
+  }
 
   let resizeTimer = null;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      for (const ctrl of resizableControllers) {
-        if (typeof ctrl.resize === "function") ctrl.resize();
-      }
+      for (const ctrl of resizable) ctrl.resize?.();
     }, 100);
   });
 }

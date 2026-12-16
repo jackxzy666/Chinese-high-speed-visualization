@@ -2,13 +2,13 @@
 
 ```yaml
 # HANDOFF_STATUS (供所有 Agent 开工前解析；修改后请立即推送至 origin/main)
-status: WORKING
-owner: codex-release
+status: IDLE
+owner: null
 started_at: 2026-12-16T20:07:51+08:00
-updated_at: 2026-12-16T20:07:51+08:00
-finished_at: null
-locked_paths: ["docs/HANDOFF.md", "index.html", "src/", "tests/"]
-current_task: "原站 13 章发布前复核、修订及 GitHub Pages 与正式站同步"
+updated_at: 2026-12-16T21:10:25+08:00
+finished_at: 2026-12-16T21:10:25+08:00
+locked_paths: []
+current_task: null
 ```
 
 ---
@@ -16,7 +16,7 @@ current_task: "原站 13 章发布前复核、修订及 GitHub Pages 与正式�
 ## 1. 项目当前全景
 
 - **仓库**：`jackxzy666/Chinese-high-speed-visualization`
-- **线上地址**：<https://jackxzy666.github.io/Chinese-high-speed-visualization/>
+- **正式站** <https://rail.nichuan.shop/> · **GitHub Pages** <https://jackxzy666.github.io/Chinese-high-speed-visualization/>
 - **冷备分支**：`origin/backup/v2-orbital-redesign`（保留早期纯 2D 六幕 V2 基线，切勿覆盖或删除）
 - **当前定位**：面向高校数据可视化竞赛的 **13 章（00–12）沉浸式长卷叙事交互平台**（纯 OLED `#000000` 轨道遥测体系、零外部 CDN、零滚轮冲突），完整覆盖宏观星轨、CR400AF 真实三维工程拆解、19 年逐帧连续演进、郑州中原「中 / 米」字枢纽、07:00 四小时生活圈推演、胡焕庸线与四极疆域、极限地貌与低碳对比、12 月工程节律罗盘、城市扩散波次、32 省会可达性实验舱及 357 区段分页台账。
 
@@ -24,16 +24,18 @@ current_task: "原站 13 章发布前复核、修订及 GitHub Pages 与正式�
 
 ## 2. 十三章长卷叙事架构与目录说明（编号 00–12，与侧边栏 / 章节菜单 / 左下角浮动导航一致）
 
+表内固定视口章节高度为桌面默认值。移动端按实际视口高度 `--app-vh` 计算，00、02、03、04、05、06 依次乘以 1.45、2.7、3.1、2.2、2.15、2.2。系统开启减少动态效果时，保留分步操作。
+
 | 幕次 | 锚点 | 行程与形态 | 核心模块 | 数据 / 引擎 |
 |---|---|---|---|---|
-| **00** | `#hero` | `185vh` 固定视口缩放 | 巨幅行星地球 + 3 层级 15 条「八纵八横」骨架 + 双轨左至右环绕字幕 | `src/modules/hero.js` (Canvas 2D) |
+| **00** | `#hero` | `150vh` 固定视口缩放 | 巨幅行星地球 + 骨干轨网与双层环绕字幕 | `src/modules/hero.js` (Canvas 2D) |
 | **01** | `#manifesto` | 非对称宏观宣言 | 三行宣言 + ORVION 3+1 阶梯指标 + 等比例国界图 + 五纪元编年轨 | `src/modules/scenes.js` (Canvas 2D) |
-| **02** | `#train` | `440vh` 固定视口四段叙事 | **CR400AF 真实三维进站 → 透视 → 7 子系统拆解 → 悬停测控（钛金 / 蓝图双模）** | `src/modules/trainShowcase.js` (Three.js r160 + `cr400af.glb`) |
+| **02** | `#train` | `340vh` 固定视口四段叙事 | **CR400AF 真实三维进站 → 透视 → 7 子系统拆解 → 悬停测控（钛金 / 蓝图双模）** | `src/modules/trainShowcase.js` (Three.js r160 + `cr400af.glb`)，无 WebGL 时按需载入 `src/modules/trainCanvasRenderer.js` |
 | **—** | `#bridge` | `76svh` 尺度跃迁 | 单列 209m → 4,806 标准组 → 48,000 km 轨网光束进度 | Native CSS `view()` Timeline |
-| **03** | `#evolution` | **`600vh` 固定视口 19 年连续演进** | **2008 → 2026 逐年 19 帧无缝滚动延时** + 实时里程/BFS 双轨迷你折线 + BFS 仪表 | `src/modules/commandMap.js` + `topology.js` |
-| **04** | `#zhongyuan` | `380vh` 固定视口三幕叙事 | 时空压缩动态条 → 郑州「米 / 中」字八向枢纽（4h 15 省会 #1）→ 西部突破 | `src/modules/zhongyuanStory.js` (Canvas 2D) |
-| **05** | `#livingCircle` | **交互式时间沙盘** | **07:00→11:00 四小时生活圈实时推演**（默选郑州东，可切 6 大枢纽实时解锁到站） | `src/modules/livingCircle.js` (Canvas 2D) |
-| **06** | `#frontiers` | **`360vh` 固定视口扫描剧场** | **四极疆域（伊春/三亚/博尔塔拉/双鸭山）→ 胡焕庸线 238 vs 46 城 → 12 民族自治州** | `src/modules/frontiersStory.js` (Canvas 2D) |
+| **03** | `#evolution` | **`430vh` 固定视口 19 年连续演进** | **2008 → 2026 逐年 19 帧无缝滚动延时** + 实时里程/BFS 双轨迷你折线 + BFS 仪表 | `src/modules/commandMap.js` + `topology.js` |
+| **04** | `#zhongyuan` | `260vh` 固定视口三幕叙事 | 时空压缩动态条 → 郑州「米 / 中」字八向枢纽（4h 15 省会 #1）→ 西部突破 | `src/modules/zhongyuanStory.js` (Canvas 2D) |
+| **05** | `#livingCircle` | `210vh` 固定视口时间沙盘 | **07:00→11:00 四小时生活圈实时推演**（默选郑州东，可切 6 大枢纽实时解锁到站） | `src/modules/livingCircle.js` (Canvas 2D) |
+| **06** | `#frontiers` | **`250vh` 固定视口扫描剧场** | **四极疆域（伊春/三亚/博尔塔拉/双鸭山）→ 胡焕庸线 238 vs 46 城 → 12 民族自治州** | `src/modules/frontiersStory.js` (Canvas 2D) |
 | **07** | `#engineering` | 交互剖面与基准对比 | **四大极限地貌工程高程/桥隧剖面雷达** + 800km 高铁/民航/公路耗时与碳排对比 | `src/modules/engineeringLab.js` (Canvas + ECharts) |
 | **08** | `#cadence` | 多维规律实验舱 | **12 月工程节律极坐标罗盘（52.4%）+ 19×12 热力 + 284 城扩散流 + 435 省会对/多站枢纽** | `src/modules/cadenceDiffusion.js` (ECharts) |
 | **09** | `#reachability` | 自由交互实验舱 | 32 省会轨道等时圈 / 32×32 时间矩阵 / 32 省双口径覆盖 | `src/modules/reachability.js` (ECharts) |
@@ -72,6 +74,70 @@ http://127.0.0.1:4173/
 ---
 
 ## 5. 变更与交接日志（按时间倒序）
+
+### 2026-12-16T21:10:25+08:00 · Codex · macOS / Chrome · 原站 13 章发布与固定叙事复核
+
+**发布范围**  沿用 00–12 章、原始 GLB、字体与数据。正式站资源版本 `20261216f`，已切至 `20261216_210016`，前一版 `20261209_125133` 留作回退。此次提交合并下方两轮本地修改，推送 main 后由原工作流部署 GitHub Pages。
+
+**固定叙事**  保留序章、复兴号、演化、中原、生活圈、疆域六段的滚动行程和正反向推进。恢复序章与编年轨随动，优化列车拆解的回滚跟随和引线展开。统一线路与光点的位置计算，郑州八向分两组展开，到站波纹和胡焕庸线两侧的点阵跟随进度。无 WebGL 时按需从相同 GLB 软件绘制列车，保留镜头、线框和七个部件点选，简化材质与光照。
+
+**本次提交文件**
+
+- `README.md`、`index.html`
+- `docs/` 下的 `HANDOFF.md`
+- `src/algorithms/` 下的 `topology.js`
+- `src/data/` 下的 `loader.js`、`runningSchedule.js`
+- `src/` 下的 `main.js`
+- `src/modules/` 下的 `aiCurator.js`、`analytics.js`、`atlasGeometry.js`、`bridgeVisual.js`、`cadenceDiffusion.js`、`commandMap.js`、`engineeringLab.js`、`exhibitionMode.js`、`frontiersStory.js`、`hero.js`、`hubWheel.js`、`ledger.js`、`livingCircle.js`、`motion.js`、`reachability.js`、`runningMap.js`、`runningTrains.js`、`scenes.js`、`scrollEngine.js`、`sonification.js`、`trainCanvasRenderer.js`、`trainShowcase.js`、`visionControl.js`、`visionGestureMath.js`、`visionGuide.js`、`zhongyuanStory.js`
+- `src/styles/` 下的 `components.css`、`layout.css`、`running.css`、`tokens.css`
+- `src/utils/` 下的 `chartControls.js`、`i18n.js`、`i18nExtra.js`、`lifecycle.js`
+- `tests/` 下的 `gestures.test.mjs`、`interaction.test.mjs`、`trainCanvasRenderer.test.mjs`
+
+**真浏览器视觉目检**  检查了 Chrome 的桌面、手机模拟视口截图和固定叙事中间帧，正式站复看了首屏、拆解标注、生活圈与胡焕庸线。关闭 WebGL 后另看了列车拆解与线框画面。
+
+**脚本检查**  `node --test tests/*.test.mjs` 通过 36 项。本地桌面与手机模拟视口分别巡查 52、55 个位置，覆盖 13 章，未见横向溢出。两种渲染模式均逐项选中七个部件。使用录制样本与模拟输入回放滚动、连续翻章、握拳锁定及 V 手势。正式站核对 81 份文件及 71 份预压缩副本，HTTPS 浏览器在桌面、手机模拟、手机禁用 WebGL 三种配置各走完 13 章，六段固定视口均有滚动行程，免摄像头试演未申请相机。
+
+**待现场检验**  实机手机与展机帧率、真实摄像头的距离和光照、现场声音及第三方正晚点服务仍需按实际设备和网络复核。无 WebGL 时可使用免摄像头试演。下次修改静态资源应同步更新资源版本。
+
+### 2026-12-16T19:58:09+08:00 · Codex 本地 · 原有 13 章视觉、动效、触摸与体感复查
+
+**范围与版本**  在上轮本地修改上继续优化原站 00–12 章。三名 GPT-6.3-Astra 子代理分段复查开篇、图表和后段，主会话整合、处理手势与跨章衔接并完成整程复测。保留原模型、素材和数据，沿用现有 13 章顺序。基于 `44dd7ae`，本地资源版本 `20261216c`。仅修改工作区，未提交、推送或发布。预览用 `node server.mjs`，从 `http://127.0.0.1:4173/?lang=zh#hero` 进入。已打开的旧页面需要刷新。
+
+**改动与涉及文件**  以下为相对仓库目录的路径，模块名省略 `.js`。
+
+- 入口和阅读位置涉及 `index.html`、`src/main.js`、`src/modules/{scrollEngine,motion,exhibitionMode}`、`src/utils/{lifecycle,i18n,i18nExtra}` 与 `src/styles/{tokens,layout,components,running}.css`。统一导航与体感的章节顺序，修复锚点、横竖屏和系统动效偏好改变时跳章的问题。切到减少动态效果后停止自动旋转与巡航，保留当前浏览进度和手动选择。
+- 00–03 涉及 `src/modules/{hero,scenes,trainShowcase,bridgeVisual,commandMap,atlasGeometry}`。地球放大时保留标题、地名和入口，五个年份连线，2017 节点直达复兴号。列车七个部件可点选，窄屏分配模型标注与底部部件栏。尺度过渡同步滚动进度。轨网地名避让控件和圆点，支持点选与复位，单独开启移图后才能拖动和双指缩放。
+- 04–06 涉及 `src/modules/{zhongyuanStory,livingCircle,frontiersStory}`。横划切分幕或整点，竖滑继续读，短距离、斜向、边缘起手和多指不误切。生活圈的点、地名、列表和时钟联动，地图平顺聚焦。中原突出所选城市对，疆域统计在离屏时停止绘制。
+- 07–12 涉及 `src/modules/{engineeringLab,cadenceDiffusion,reachability,hubWheel,analytics,ledger}`、`src/algorithms/topology.js` 和新增 `src/utils/chartControls.js`。补齐图表触摸、键盘与刻度避让，统一数据切换动效。矩阵切到等时圈保留出发地，星群卡片可固定和释放。窄屏台账固定首列与定位列，抽屉支持跨页返回，保留原始数据异常标记，终点可跳回各章。
+- 体感涉及 `src/modules/{visionControl,visionGestureMath,visionGuide}`。免摄像头试演独立于采集。挥手抑制回摆，张掌回中停车，捏合前先瞄准，握拳保持暂停，支持张掌恢复。双掌间距控制拆解或时刻，转腕限星轮，跟踪丢失和人工输入可中断动作。上轮导览、车次与共享依赖在 `src/modules/{aiCurator,runningMap,runningTrains,sonification}`、`src/data/{loader,runningSchedule}` 同步资源版本。
+
+**浏览器画面与操作**  在本机无头 Chrome 静音运行原站，目检实际渲染截图，触摸、转屏与媒体偏好由浏览器模拟。最终版 1440 × 900 和 390 × 844 分别顺序采样 52、55 个位置，均覆盖全部 13 章，各采样点无整页横向溢出。普通与减少动态效果分别检查 13 章竖屏、转横、转回，共 78 个状态，章节一致，转回后的章内位置最大偏差 2 像素。切换动效时另查 48 个阅读位置与 36 个手动操作状态。第 03 章中英法合计 163 个可见地名均可聚焦和复位，双指缩放 1.02 → 3.25 时页面比例与滚动位置不变。第 05 章六个出发地共 1,002 次圆点与文字点选匹配。07、08、11 检查 27 档宽度和 120 项交互。核对 09 城市矩阵、10 固定卡片、12 跨页 18 → 19 与终点。
+
+**回放与脚本**  浏览器使用本地 MediaPipe 处理既有照片与视频样本，连续向左快挥 7 轮 × 3 次均按 09 → 10 → 11 → 12 前进，无反向切章。另以模拟关键点检查捏合、张臂、转腕、比 V、打断和失踪保护。新测试 `tests/{gestures,interaction}.test.mjs`，运行 `node --test tests/*.test.mjs` 通过 29 项，另查模块语法、资源版本和 `git diff --check`。15 页《脉动轨纪 13 章体验与手势复查》随会话交付，含逐章路线、27 张浏览器画面及验证边界。
+
+**仍需实测**  同一无头 Chrome 标签页跨文档连续测试时曾漏发触摸事件，空白页也可复现。独立会话、同页切换动效、关闭前进后退缓存的对照测试均通过，站点未修改浏览器缓存策略。下一步优先在 iOS Safari、Android Chrome 核对边缘返回、惯性滚动和双指手势，在展机实测侧光、背光、距离、多人误触、GPU 帧率与音画节奏。此次未使用实体手机、真实摄像头或外放，未验证在线正晚点。未更新旧版独立文件打包器，预览以原工程本机服务为准。
+
+### 2026-12-16T17:12:19+08:00 · Codex 本地 · 原站 13 章交互与细节优化
+
+**交付范围**  本轮直接修改原站，沿用 00–12 章、既有视觉、模型和数据。基于 `44dd7ae`，本地资源版本 `20261216a`。工作区尚未提交或推送，未发布至 GitHub Pages 和生产站。未接入独立构思页，未改展板和 `public/`。
+
+**可复查的交互**
+
+- 章节导航保留原生滚动和按需加载，修正深链接与切章时的高度偏移。支持菜单键盘定位、关闭后恢复焦点、短屏横竖切换、减少动态效果。浮动导航避让操作区。
+- 02 保留 CR400AF 原模型。轻点选择、拖动旋转、取消手势不误选。七个部件可直接聚焦，横屏分开布置模型和参数，支持线框、合拢与回到总览。镜头稳定后停止重复绘制。
+- 03 窄屏提供原有时速和线路类型筛选、清空、恢复滚动。退出导览路径时还原时间、筛选和视角。04、06 的分幕可点击和键盘切换，地图标注避让。第 06 章可点选 12 个自治州核对年份和位置。
+- 05 六个出发地的城市圆点、名称、列表和时钟联动。先识别圆点，再识别文字和触摸容差。悬停时不移动文字。09 保留星轮、等时圈、矩阵及省域视图，手动操作时停止自动旋转。12 支持多词检索、清空、分页、排序、抽屉焦点返回。
+- 智艺导览沿用本地数据。成都到重庆的矩阵用时为 55 分钟，联动 07:55 模拟抵达。车次号可直达运行图，支持全角输入、候选、跨日和未命中处理。图定推算和正晚点修正分开标注。展陈手动暂停后需显式继续，观众介入后以最后一次操作起算 20 秒，面板、页面可见性和在场状态一并参与判定。
+
+**口径与待核**  357 条原始区段及合计 53,106.9 km 保留。暂用站点坐标与标注城市中心相距超过 500 km 作为异常筛查条件，原数组按 1 起算第 75、132、144、251、321 行不纳入路径与拓扑，详情注明待核。2026 年无筛选时最大连通子图为 223 / 238，约 93.7%，另有 284 城名录。32 枢纽中 30 个有跨城用时，海口、拉萨留空且不参与排名。区段估算不等同于列车时刻。发布前宜人工核对这 5 行站城对应及筛查口径。
+
+**检查结果**
+
+- 本地静态和脚本检查通过。可执行 `node --test tests/interaction.test.mjs` 复跑 13 项检查，含 435 对枢纽双向 870 条导览用时、离线时刻、标签及圆点命中、展陈计时。全部源文件 `node --check` 和 `git diff --check` 通过。
+- 独立无声 Chrome 无头浏览器截屏目检并模拟操作。390×844 逐章跳转 13 个入口，均对应目标章节且没有横向溢出。检查过三维轮对、横屏演化筛选、生活圈、自治州、台账和 G1 图定运行图。中英法界面在 320×568、390×844 和 1280×800 的生活圈局部地图上，11:00 时按 6 个出发地依次模拟点击全部 531 个圆点与 474 个可见地名，1,005 次所选城市与时刻均匹配列表。小屏按空间减少同时显示的名称，圆点和列表保留。
+- 内置浏览器打开本地原站，手动选择郑州出发、武汉抵达，页面显示 09:00、120 分钟、5 / 15。独立浏览器检查未请求外部接口，未做实体手机触摸、摄像头体感、现场听感和在线正晚点验收。
+
+**文件**  `index.html`、`src/main.js`、`src/algorithms/topology.js`、`src/data/{loader,runningSchedule}.js`、`src/utils/{i18n,i18nExtra}.js`、`src/styles/{layout,components,running}.css`、`tests/interaction.test.mjs`、`docs/HANDOFF.md`。在 `src/modules/` 中改动 `motion`、`scrollEngine`、`hero`、`trainShowcase`、`commandMap`、`atlasGeometry`、`zhongyuanStory`、`livingCircle`、`frontiersStory`、`hubWheel`、`reachability`、`ledger`、`aiCurator`、`runningMap`、`runningTrains`、`exhibitionMode`，并统一 `analytics`、`bridgeVisual`、`cadenceDiffusion`、`engineeringLab`、`scenes`、`sonification`、`visionControl` 的模块版本参数。
 
 ### 2026-12-09 12:50 (+08:00) · by antigravity-exhibition-upgrade（展前全栈打磨：移动端弹窗/三语/OG/3D 进度 + 生产高并发放宽 + 同步上线）
 - **状态**：已完成展前核心体验与传播升级（`?v=20261209d`），并通过 5 分辨率真机 Chrome CDP 与安全回归验证，同步完成生产 HTTPS 网关并发调优并上线至 `https://rail.nichuan.shop/`，锁已释放（`IDLE`）。

@@ -1,9 +1,106 @@
-import { speedColor, THEME } from "../data/loader.js?v=20261209d";
+import { speedColor, THEME } from "../data/loader.js?v=20261216f";
 
 const railColors = [speedColor(200), speedColor(250), speedColor(350), THEME.amberBright];
 // The main frame and South China Sea inset share the project's original geographic features.
 const west = 72.2, east = 136.5, north = 54.8, south = 17.2;
 const aspect = (east - west) * Math.cos(35 * Math.PI / 180) / (north - south);
+
+// The story card moves from the bottom to the left when a phone rotates.
+// Derive the map's available space from that card, including split-screen tablets.
+export function storyMapFrame(stage, card) {
+  const side = card && card.width > 0 && card.width < stage.width * 0.7;
+  const left = side ? Math.max(0, card.right - stage.left + 10) : 0;
+  const width = Math.max(1, stage.width - left);
+  const height = side ? stage.height : stage.height * 0.52;
+  return { left, width, height, side, x: left + width * 0.5, y: height * 0.51 };
+}
+
+// A direct marker hit takes priority over text. Elsewhere text is an exact
+// target and the larger touch tolerance only applies to empty map space.
+export function pickMapCity(nodes, labels, tx, ty, touch = false) {
+  let distance = touch ? 19 : 11;
+  let nearest = null;
+  for (const { d, destPt: [x, y] } of nodes) {
+    const delta = Math.hypot(x - tx, y - ty);
+    if (delta < distance) {
+      distance = delta;
+      nearest = d;
+    }
+  }
+  if (distance <= 5) return nearest;
+  const hit = labels.find(({ box }) => tx >= box.x0 && tx <= box.x1 && ty >= box.y0 && ty <= box.y1);
+  return hit?.d || nearest;
+}
+
+// Reserve markers first, then place text in reading priority order. Never move
+// a geographic point to make its label fit. Dense neighbours retain their dots.
+export function makeLabelPlacer(frame, points, reserved = []) {
+  const boxes = points.map(([x, y]) => [x - 5, y - 5, x + 5, y + 5]);
+  boxes.push(...reserved);
+  return function place([px, py], width, [dx, dy] = [8, 3], priority = false, offsetsIfCrowded = []) {
+    const left = -width - 9;
+    const preferred = dx < 0 ? left : dx;
+    const other = dx < 0 ? 9 : left;
+    const offsets = [[preferred, dy], [other, dy], [preferred, -10], [other, -10],
+      [preferred, 17], [other, 17], [-width / 2, -12], [-width / 2, 20], ...offsetsIfCrowded];
+    for (const [ox, oy] of offsets) {
+      const x = Math.round(px + ox), y = Math.round(py + oy);
+      if (x < frame.left + 5 || x + width > frame.left + frame.width - 6 || y < 14 || y > frame.height - 6) continue;
+      if (boxes.some(([l, t, r, b]) => x - 2 < r && x + width + 2 > l && y - 11 < b && y + 3 > t)) continue;
+      boxes.push([x - 2, y - 11, x + width + 2, y + 3]);
+      return [x, y];
+    }
+    if (!priority) return null;
+    const x = Math.max(frame.left + 6, Math.min(px + preferred, frame.left + frame.width - width - 6));
+    const y = Math.max(14, Math.min(frame.height - 6, py > frame.height / 2 ? py - 25 : py + 30));
+    boxes.push([x - 2, y - 11, x + width + 2, y + 3]);
+    return [x, y];
+  };
+}
+
+// The growing line and the moving point share the same quadratic Bézier.
+// Draw the exact prefix and allow the caller to stroke it again for a halo.
+export function traceRailCurve(ctx, ax, ay, cx, cy, bx, by, progress) {
+  const t = Math.max(0, Math.min(1, progress));
+  const qx = ax + (cx - ax) * t;
+  const qy = ay + (cy - ay) * t;
+  const x = qx + (cx + (bx - cx) * t - qx) * t;
+  const y = qy + (cy + (by - cy) * t - qy) * t;
+  ctx.beginPath();
+  ctx.moveTo(ax, ay);
+  ctx.quadraticCurveTo(qx, qy, x, y);
+  return [x, y];
+}
+
+// A stop is a waypoint, not a unit of time. Splitting a long line into more
+// vertices must not change the travel speed or cause a pause at a junction.
+export function traceProjectedPath(ctx, points, progress) {
+  ctx.beginPath();
+  if (!points.length) return null;
+  ctx.moveTo(...points[0]);
+  const lengths = [];
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const length = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+    lengths.push(length);
+    total += length;
+  }
+  let remaining = total * Math.max(0, Math.min(1, progress));
+  for (let i = 1; i < points.length; i++) {
+    const length = lengths[i - 1];
+    if (!length) continue;
+    if (remaining < length && progress < 1) {
+      const [x, y] = points[i - 1];
+      const fraction = remaining / length;
+      const tip = [x + (points[i][0] - x) * fraction, y + (points[i][1] - y) * fraction];
+      ctx.lineTo(...tip);
+      return tip;
+    }
+    ctx.lineTo(...points[i]);
+    remaining -= length;
+  }
+  return points.at(-1);
+}
 
 export function prepareAtlas(china) {
   const features = china.features.map(feature => {

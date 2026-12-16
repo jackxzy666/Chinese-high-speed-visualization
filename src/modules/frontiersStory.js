@@ -9,11 +9,24 @@
  * Beat 2 (0.69–1.00): 十二民族自治州入网 — Pulses all 12 autonomous prefectures in real opening order (2013-2025).
  */
 
-import { adaptiveDamp, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261209d";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
+import { motionPreference, onMotionChange, adaptiveDamp, bindStoryTabs, clamp, lerp, plateauBeat, smoothstep } from "./scrollEngine.js?v=20261216f";
+import { makeLabelPlacer, storyMapFrame, traceProjectedPath } from "./atlasGeometry.js?v=20261216f";
+import { escapeHtml } from "../utils/safeDom.js?v=20261216f";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261216f";
 
 const HU_NORTH = [127.5, 50.2]; // 黑河 Heihe
 const HU_SOUTH = [98.5, 25.0];  // 腾冲 Tengchong
+
+// Project a city onto the same Heihe–Tengchong axis as the canvas. Pan
+// and zoom are uniform, so the fraction can be cached once per city.
+const LON_SCALE = 0.81915;
+export function huSweepFraction(city) {
+  const dx = (HU_SOUTH[0] - HU_NORTH[0]) * LON_SCALE;
+  const dy = HU_SOUTH[1] - HU_NORTH[1];
+  const cx = (city.x - HU_NORTH[0]) * LON_SCALE;
+  const cy = city.yy - HU_NORTH[1];
+  return clamp((cx * dx + cy * dy) / (dx * dx + dy * dy), 0, 1);
+}
 
 // Cross-border international rail extensions connecting Southwest China & ASEAN (Beat 2 vision)
 const CHINA_LAOS_CORRIDOR = [
@@ -38,7 +51,7 @@ const FR_CUES = [
   "03 / 03 · 即将进入四大极限地貌工程剖面 ↓",
 ];
 
-// Non-overlapping per-prefecture label offsets (keeps 延边州 inside right edge & separates 文山/红河)
+// Preferred label directions. Near neighbours yield to a pinned prefecture.
 const AUTO_LABEL_OFFSET = {
   延边州: [-74, 3],
   博尔塔拉州: [8, -6],
@@ -84,7 +97,7 @@ export function initFrontiersStory(data, chinaGeo) {
   if (!section || !canvas) return null;
 
   const ctx = canvas.getContext("2d");
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reducedMotion = motionPreference().matches;
   const sticky = section.querySelector(".fr-sticky");
   const storyShell = section.querySelector(".fr-story-shell");
   const progressEl = document.getElementById("frProgressFill");
@@ -120,7 +133,12 @@ export function initFrontiersStory(data, chinaGeo) {
 
   const autoPrefs = cities
     .filter((c) => c.lvl === "自治州")
-    .sort((a, b) => a.y0 - b.y0);
+    .sort((a, b) => a.y0 - b.y0)
+    .map(c => ({
+      ...c,
+      short: c.n.replace(/(蒙古|苗族侗族|布依族苗族|朝鲜族|壮族苗族|哈尼族彝族|白族|土家族苗族|藏族羌族|彝族)+自治州$/, "州"),
+      province: c.p.replace(/(省|壮族自治区|维吾尔自治区)$/, ""),
+    }));
 
   // Populate R08-style 284-city Isotype micro-dot matrix (238 East mint + 46 West amber)
   if (dotMatrixEl) {
@@ -131,6 +149,17 @@ export function initFrontiersStory(data, chinaGeo) {
     for (let i = 0; i < westN; i++) dots.push('<span class="fr-dot west" aria-hidden="true"></span>');
     dotMatrixEl.innerHTML = dots.join("");
   }
+
+  // Keep the count and both colours visible throughout. Only brightness
+  // changes with the sweep, in the same order on the map and in the matrix.
+  const huMarkers = [eastCities, westCities].flatMap((group, side) =>
+    group.map(city => ({ city, west: side === 1, fraction: huSweepFraction(city) }))
+      .sort((a, b) => a.fraction - b.fraction)
+  );
+  huMarkers.forEach((marker, index) => {
+    marker.dot = dotMatrixEl?.children[index];
+    marker.lit = true;
+  });
 
   // Populate Beat 1 Hu Line evolution bars (2010, 2014, 2018, 2022, 2026)
   if (huBarsEl) {
@@ -151,25 +180,39 @@ export function initFrontiersStory(data, chinaGeo) {
       .join("");
   }
 
-  // Populate Beat 2 Autonomous Prefectures tags
-  if (autoListEl) {
-    autoListEl.innerHTML = autoPrefs
-      .map(
-        (c) =>
-          `<div class="fr-auto-chip">` +
-          `<span class="mono amber">${c.y0}</span>` +
-          `<b>${c.n.replace(/(蒙古|苗族侗族|布依族苗族|朝鲜族|壮族苗族|哈尼族彝族|白族|土家族苗族|藏族羌族|彝族)+自治州$/, "州")}</b>` +
-          `<span class="sub">${c.p.replace(/(省|壮族自治区|维吾尔自治区)$/, "")}</span>` +
-          `</div>`
-      )
-      .join("");
+  let selectedPref = -1;
+  const prefButtons = autoPrefs.map((c, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "fr-auto-chip";
+    button.setAttribute("aria-pressed", "false");
+    button.title = [c.p, c.n, c.y0].join(" · ");
+    button.setAttribute("aria-label", button.title);
+    button.innerHTML = `<span class="mono amber">${c.y0}</span><b>${escapeHtml(c.short)}</b><span class="sub">${escapeHtml(c.province)}</span>`;
+    button.addEventListener("click", () => {
+      selectPref(selectedPref === i ? -1 : i);
+      drawFrame();
+    });
+    return button;
+  });
+  function selectPref(i) {
+    prefButtons[selectedPref]?.setAttribute("aria-pressed", "false");
+    selectedPref = i;
+    prefButtons[i]?.setAttribute("aria-pressed", "true");
   }
+  autoListEl?.replaceChildren(...prefButtons);
+  autoListEl?.addEventListener("keydown", event => {
+    if (event.key === "Escape" && selectedPref !== -1) {
+      selectPref(-1);
+      drawFrame();
+    }
+  });
 
   let w = 0;
   let h = 0;
-  let mapFrameL = 0;
+  let mapFrame;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let scrollP = reducedMotion ? 0.5 : 0;
+  let scrollP = reducedMotion ? 0.14 : 0;
   let smoothP = scrollP;
   let activeBeat = -1;
   let inView = false;
@@ -191,12 +234,7 @@ export function initFrontiersStory(data, chinaGeo) {
     const rect = sticky.getBoundingClientRect();
     w = Math.max(1, Math.round(rect.width));
     h = Math.max(1, Math.round(rect.height));
-    // Map-safe frame: on wide layouts the left story shell covers ~1/3 of the stage, so fit China to the free area
-    mapFrameL = 0;
-    if (w > 960 && storyShell) {
-      const shellRight = storyShell.getBoundingClientRect().right - rect.left;
-      if (shellRight > 0 && shellRight < w * 0.5) mapFrameL = shellRight + 28;
-    }
+    mapFrame = storyMapFrame(rect, storyShell?.getBoundingClientRect());
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
@@ -205,6 +243,7 @@ export function initFrontiersStory(data, chinaGeo) {
     baseCache.height = canvas.height;
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cacheW = 0;
+    updateScroll();
     drawFrame();
   }
 
@@ -263,29 +302,10 @@ export function initFrontiersStory(data, chinaGeo) {
 
   // Aspect-correct projection: right of left shell on desktop, upper 50% above bottom card on portrait phone!
   function project(lon, lat, camLon, camLat, camZoom) {
-    const cos35 = 0.81915;
-    const isPortrait = w <= 960;
-    let baseScale;
-    let cx;
-    let cy;
-    if (!isPortrait && mapFrameL > 0) {
-      // 73.5°E–135°E spans ~50.4 projected degrees; keep a small margin on both sides of the free area
-      const freeW = Math.max(1, w - mapFrameL - 20);
-      baseScale = Math.min(freeW / 53, h / 41) * camZoom;
-      cx = mapFrameL + freeW * 0.5;
-      cy = h * 0.51;
-    } else if (isPortrait) {
-      baseScale = Math.min(w / 54, (h * 0.48) / 38) * camZoom;
-      cx = w * 0.5;
-      cy = h * 0.29;
-    } else {
-      baseScale = Math.min(w / 58, h / 41) * camZoom;
-      cx = w * 0.5;
-      cy = h * 0.51;
-    }
+    const scale = Math.min(mapFrame.width / 54, mapFrame.height / 41) * camZoom;
     return [
-      cx + (lon - camLon) * cos35 * baseScale,
-      cy + (camLat - lat) * baseScale,
+      mapFrame.x + (lon - camLon) * LON_SCALE * scale,
+      mapFrame.y + (camLat - lat) * scale,
     ];
   }
 
@@ -295,19 +315,23 @@ export function initFrontiersStory(data, chinaGeo) {
     const scrollable = Math.max(1, section.offsetHeight - sticky.offsetHeight);
     const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
     scrollP = clamp((navH - rect.top) / scrollable, 0, 1);
+    if (inView && !isPageHidden() && !rafId && smoothP !== scrollP) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
     if (progressEl) progressEl.style.transform = `scaleX(${scrollP.toFixed(4)})`;
   }
 
   function setBeatUI(beatIdx) {
     if (beatIdx === activeBeat) return;
     activeBeat = beatIdx;
-    beatBtns.forEach((b) => b.classList.toggle("active", Number(b.dataset.frBeat) === beatIdx));
-    beatPanels.forEach((p) => {
-      const match = Number(p.dataset.frPanel) === beatIdx;
-      p.classList.toggle("active", match);
-      p.setAttribute("aria-hidden", String(!match));
-    });
-    if (cueLabelEl) cueLabelEl.textContent = FR_CUES[beatIdx] || FR_CUES[0];
+    if (beatIdx !== 2 && selectedPref !== -1) selectPref(-1);
+    tabs.select(beatIdx);
+    if (cueLabelEl) {
+      cueLabelEl.textContent = reducedMotion
+        ? `0${beatIdx + 1} / 03 · ${beatBtns[beatIdx].lastElementChild.textContent}`
+        : FR_CUES[beatIdx];
+    }
   }
 
   function drawFrame() {
@@ -326,30 +350,31 @@ export function initFrontiersStory(data, chinaGeo) {
 
     const extWeight = 1 - smoothstep(0.26, 0.38, p);
     const huWeight = plateauBeat(p, 0.28, 0.40, 0.64, 0.74);
-    const autoWeight = smoothstep(0.66, 0.78, p);
+    const autoWeight = selectedPref !== -1 ? 1 : smoothstep(0.66, 0.78, p);
 
     renderBaseCache(camLon, camLat, camZoom);
     ctx.drawImage(baseCache, 0, 0, w, h);
 
-    // 3. Base city field
-    for (const c of eastCities) {
-      const pt = project(c.x, c.yy, camLon, camLat, camZoom);
+    // 3. Base city field. Progress is reversible and never clock-driven.
+    const drawT = smoothstep(0.32, 0.52, p);
+    for (const marker of huMarkers) {
+      const { city, west, fraction, dot } = marker;
+      const pt = project(city.x, city.yy, camLon, camLat, camZoom);
+      const lit = beatIdx !== 1 || drawT >= fraction || reducedMotion;
+      if (dot && marker.lit !== lit) {
+        dot.style.opacity = lit ? "" : "0.38";
+        marker.lit = lit;
+      }
+      const crossed = reducedMotion ? 1 : smoothstep(fraction - 0.08, fraction, drawT);
+      const weight = huWeight * (0.18 + 0.82 * crossed);
+      const crest = reducedMotion ? 0 : huWeight * (1 - smoothstep(0, 0.065, Math.abs(fraction - drawT)))
+        * smoothstep(0, 0.08, drawT) * (1 - smoothstep(0.92, 1, drawT));
+      const radius = west ? lerp(1.8, 3.2, weight) : lerp(1.5, 2.1, weight);
       ctx.beginPath();
-      ctx.arc(pt[0], pt[1], huWeight > 0.1 ? 2.1 : 1.5, 0, Math.PI * 2);
-      ctx.fillStyle =
-        huWeight > 0.1
-          ? `rgba(122, 216, 197, ${(0.22 + 0.42 * huWeight).toFixed(3)})`
-          : "rgba(182, 214, 208, 0.24)";
-      ctx.fill();
-    }
-    for (const c of westCities) {
-      const pt = project(c.x, c.yy, camLon, camLat, camZoom);
-      ctx.beginPath();
-      ctx.arc(pt[0], pt[1], huWeight > 0.1 ? 3.2 : 1.8, 0, Math.PI * 2);
-      ctx.fillStyle =
-        huWeight > 0.1
-          ? `rgba(244, 174, 96, ${(0.35 + 0.60 * huWeight).toFixed(3)})`
-          : "rgba(244, 174, 96, 0.42)";
+      ctx.arc(pt[0], pt[1], radius + crest * 0.95, 0, Math.PI * 2);
+      ctx.fillStyle = west
+        ? `rgba(244,174,96,${Math.min(1, 0.42 + 0.53 * weight + crest * 0.2)})`
+        : `rgba(122,216,197,${Math.min(1, 0.24 + 0.4 * weight + crest * 0.36)})`;
       ctx.fill();
     }
 
@@ -412,7 +437,6 @@ export function initFrontiersStory(data, chinaGeo) {
     // 5. BEAT 1: Hu Huanyong Line (Heihe -> Tengchong) Animated Sweep
     if (huWeight > 0.02 || autoWeight > 0.02) {
       const huAlpha = Math.max(huWeight, autoWeight * 0.45);
-      const drawT = smoothstep(0.32, 0.52, p);
       const pA = project(HU_NORTH[0], HU_NORTH[1], camLon, camLat, camZoom);
       const pB = project(HU_SOUTH[0], HU_SOUTH[1], camLon, camLat, camZoom);
       const curX = lerp(pA[0], pB[0], drawT);
@@ -435,6 +459,18 @@ export function initFrontiersStory(data, chinaGeo) {
       ctx.stroke();
       ctx.setLineDash([]);
 
+      if (!reducedMotion && drawT > 0.01 && drawT < 1) {
+        ctx.fillStyle = "#fff2d8";
+        ctx.beginPath();
+        ctx.arc(curX, curY, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(244,174,96,0.62)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(curX, curY, 6.6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       if (huWeight > 0.2) {
         ctx.font = '600 10.5px "Space Grotesk", "PingFang SC", sans-serif';
         ctx.fillStyle = `rgba(244, 174, 96, ${(0.92 * huWeight).toFixed(3)})`;
@@ -453,70 +489,42 @@ export function initFrontiersStory(data, chinaGeo) {
         Math.ceil(smoothstep(0.68, 0.94, p) * autoPrefs.length)
       );
       ctx.save();
+      const markers = autoPrefs.map(c => project(c.x, c.yy, camLon, camLat, camZoom));
+      const pinned = selectedPref !== -1;
+      const place = makeLabelPlacer(mapFrame, markers);
+      const names = [];
       for (let i = 0; i < revealCount; i++) {
-        const c = autoPrefs[i];
-        const pt = project(c.x, c.yy, camLon, camLat, camZoom);
-        const ripple = 6 + (((phase * 18 + i * 5) % 16));
-
+        if (i === selectedPref) continue;
+        const [x, y] = markers[i];
+        const ripple = 6 + ((phase * 18 + i * 5) % 16);
         ctx.beginPath();
-        ctx.arc(pt[0], pt[1], ripple, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(122, 216, 197, ${((1 - (ripple - 6) / 16) * 0.65 * autoWeight).toFixed(3)})`;
+        ctx.arc(x, y, ripple, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(122, 216, 197, ${(1 - (ripple - 6) / 16) * (pinned ? 0.14 : 0.48) * autoWeight})`;
         ctx.lineWidth = 1.1;
         ctx.stroke();
-
         ctx.beginPath();
-        ctx.arc(pt[0], pt[1], 4.2, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(122, 216, 197, ${autoWeight.toFixed(3)})`;
+        ctx.arc(x, y, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(122, 216, 197, ${(pinned ? 0.46 : 1) * autoWeight})`;
         ctx.fill();
-
-        const shortN = c.n.replace(
-          /(蒙古|苗族侗族|布依族苗族|朝鲜族|壮族苗族|哈尼族彝族|白族|土家族苗族|藏族羌族|彝族)+自治州$/,
-          "州"
-        );
-        ctx.font = '500 10px "Space Grotesk", "PingFang SC", sans-serif';
-        ctx.fillStyle = `rgba(232, 246, 242, ${(0.92 * autoWeight).toFixed(3)})`;
-        const [dx, dy] = AUTO_LABEL_OFFSET[shortN] || [8, 4];
-        const lx = clamp(pt[0] + dx, 18, w - 84);
-        const ly = clamp(pt[1] + dy, 18, h - 14);
-        ctx.fillText(`${shortN} ${c.y0}`, lx, ly);
+        names.push(i);
       }
 
       // 7. China–ASEAN Cross-Border Overland Rail Extensions (中老铁路 & 西部陆海新通道)
-      const aseanT = smoothstep(0.72, 0.94, p);
+      const aseanT = reducedMotion ? 1 : smoothstep(0.72, 0.92, p);
       if (aseanT > 0.02) {
         const drawDashedRoute = (coords, progress, colorGlow, colorCore) => {
-          const totalSegs = coords.length - 1;
-          const drawTo = progress * totalSegs;
-          let tip = null;
-
-          const trace = () => {
-            ctx.beginPath();
-            const p0 = project(coords[0][0], coords[0][1], camLon, camLat, camZoom);
-            ctx.moveTo(p0[0], p0[1]);
-            tip = p0;
-            for (let i = 0; i < totalSegs; i++) {
-              if (i >= drawTo) break;
-              const segT = Math.min(1, drawTo - i);
-              const lx = lerp(coords[i][0], coords[i + 1][0], segT);
-              const ly = lerp(coords[i][1], coords[i + 1][1], segT);
-              const pp = project(lx, ly, camLon, camLat, camZoom);
-              ctx.lineTo(pp[0], pp[1]);
-              tip = pp;
-            }
-            ctx.stroke();
-          };
-
+          const path = coords.map(([x, y]) => project(x, y, camLon, camLat, camZoom));
+          const tip = traceProjectedPath(ctx, path, progress);
           ctx.save();
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
           ctx.strokeStyle = colorGlow;
           ctx.lineWidth = 5.2;
-          trace();
+          ctx.stroke();
           ctx.setLineDash([5, 4]);
           ctx.strokeStyle = colorCore;
           ctx.lineWidth = 1.7;
-          trace();
-          ctx.setLineDash([]);
+          ctx.stroke();
           ctx.restore();
           return tip;
         };
@@ -560,26 +568,26 @@ export function initFrontiersStory(data, chinaGeo) {
           ctx.fillStyle = `rgba(255, 240, 208, ${fadeIn.toFixed(3)})`;
           ctx.fill();
 
-          ctx.font = '600 10.5px "Space Grotesk", "PingFang SC", sans-serif';
-          ctx.fillStyle = `rgba(255, 224, 174, ${(0.95 * fadeIn).toFixed(3)})`;
-          ctx.fillText(
-            "万象 Vientiane · 中老铁路 1,035km",
-            clamp(vPt[0] + 9, 18, w - 196),
-            clamp(vPt[1] + 4, 22, h - 18)
-          );
+          if (!pinned) {
+            const name = mapFrame.width < 510 ? "万象 · 中老铁路" : "万象 Vientiane · 中老铁路 1,035 km";
+            ctx.font = '600 10.5px "Space Grotesk", "PingFang SC", sans-serif';
+            ctx.fillStyle = `rgba(255, 224, 174, ${0.95 * fadeIn})`;
+            const pos = place(vPt, ctx.measureText(name).width, [9, 8]);
+            if (pos) ctx.fillText(name, ...pos);
+          }
 
           if (lsTip) {
             ctx.beginPath();
             ctx.arc(lsTip[0], lsTip[1], 3.2, 0, Math.PI * 2);
             ctx.fillStyle = `rgba(122, 216, 197, ${fadeIn.toFixed(3)})`;
             ctx.fill();
-            ctx.font = '500 9.5px "JetBrains Mono", "PingFang SC", monospace';
-            ctx.fillStyle = `rgba(164, 232, 220, ${(0.88 * fadeIn).toFixed(3)})`;
-            ctx.fillText(
-              "西部陆海新通道 · 东盟门户",
-              clamp(lsTip[0] + 8, 18, w - 165),
-              clamp(lsTip[1] + 12, 22, h - 16)
-            );
+            if (!pinned) {
+              const name = mapFrame.width < 510 ? "西部陆海新通道" : "西部陆海新通道 · 东盟门户";
+              ctx.font = '500 10px "Space Grotesk", "PingFang SC", sans-serif';
+              ctx.fillStyle = `rgba(164, 232, 220, ${0.94 * fadeIn})`;
+              const pos = place(lsTip, ctx.measureText(name).width, [12, 7]);
+              if (pos) ctx.fillText(name, ...pos);
+            }
           }
         } else if (clTip) {
           ctx.beginPath();
@@ -589,6 +597,40 @@ export function initFrontiersStory(data, chinaGeo) {
         }
       }
 
+      if (pinned) {
+        const c = autoPrefs[selectedPref];
+        const pt = markers[selectedPref];
+        const label = `${c.province} · ${c.short} ${c.y0}`;
+        ctx.font = '600 12px "Space Grotesk", "PingFang SC", sans-serif';
+        const width = ctx.measureText(label).width;
+        const [x, y] = place(pt, width, [14, -14], true);
+        ctx.strokeStyle = "#F4AE60";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(...pt);
+        ctx.lineTo(clamp(pt[0], x, x + width), y - 4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(...pt, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(...pt, 4.6, 0, Math.PI * 2);
+        ctx.fillStyle = "#F4AE60";
+        ctx.fill();
+        ctx.fillStyle = "#060C0D";
+        ctx.fillRect(x - 4, y - 14, width + 8, 20);
+        ctx.fillStyle = "#FFCC86";
+        ctx.fillText(label, x, y);
+      } else {
+        ctx.font = '500 10px "Space Grotesk", "PingFang SC", sans-serif';
+        ctx.fillStyle = `rgba(232, 246, 242, ${0.94 * autoWeight})`;
+        for (const i of names) {
+          const c = autoPrefs[i];
+          const label = `${c.short} ${c.y0}`;
+          const pos = place(markers[i], ctx.measureText(label).width, AUTO_LABEL_OFFSET[c.short]);
+          if (pos) ctx.fillText(label, ...pos);
+        }
+      }
       ctx.restore();
     }
   }
@@ -598,7 +640,7 @@ export function initFrontiersStory(data, chinaGeo) {
       rafId = 0;
       return;
     }
-    rafId = requestAnimationFrame(tick);
+    rafId = 0;
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     if (!reducedMotion) {
@@ -606,29 +648,45 @@ export function initFrontiersStory(data, chinaGeo) {
       phase += dt * 1.1;
     }
     drawFrame();
+    // Static reading frames can sleep. Scrolling wakes the camera again.
+    const pulsing = smoothP < 0.38 || smoothP > 0.66;
+    if (!reducedMotion && (pulsing || smoothP !== scrollP)) rafId = requestAnimationFrame(tick);
   }
 
-  beatBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const idx = Number(btn.dataset.frBeat);
-      const targetP = idx === 0 ? 0.14 : idx === 1 ? 0.52 : 0.88;
-      if (sticky) {
-        const scrollable = Math.max(1, section.offsetHeight - sticky.offsetHeight);
-        const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
-        const top = section.offsetTop - navH + scrollable * targetP;
-        window.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
-      }
-    });
+  const tabs = bindStoryTabs({
+    section, sticky, buttons: beatBtns, panels: beatPanels,
+    showFrame(position) {
+      smoothP = scrollP = position;
+      if (progressEl) progressEl.style.transform = `scaleX(${position})`;
+      drawFrame();
+    },
   });
+
+  onMotionChange((reduced) => {
+    reducedMotion = reduced;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    if (reduced) {
+      // Settle on a complete beat, even if the switch came mid-transition.
+      const beat = inView && activeBeat >= 0 ? activeBeat : 0;
+      scrollP = smoothP = [0.14, 0.52, 0.92][beat];
+      if (progressEl) progressEl.style.transform = `scaleX(${scrollP})`;
+    } else {
+      updateScroll();
+      smoothP = scrollP;
+    }
+    activeBeat = -1;
+    resize();
+  }, section, () => scrollP);
 
   window.addEventListener("scroll", updateScroll, { passive: true });
   const io = new IntersectionObserver(
     (entries) => {
-      inView = entries[0].isIntersecting;
+      inView = entries.at(-1).isIntersecting;
       if (inView && !isPageHidden() && !rafId) {
         lastTs = performance.now();
         updateScroll();
-        rafId = requestAnimationFrame(tick);
+        if (!rafId) rafId = requestAnimationFrame(tick);
       } else if (!inView) {
         updateScroll();
         smoothP = scrollP;
@@ -652,18 +710,9 @@ export function initFrontiersStory(data, chinaGeo) {
   });
 
   resize();
-  updateScroll();
+  if (reducedMotion && progressEl) progressEl.style.transform = `scaleX(${scrollP})`;
   drawFrame();
 
-  function jumpToBeat(idx) {
-    const targetP = idx === 0 ? 0.14 : idx === 1 ? 0.52 : 0.92;
-    if (sticky) {
-      const scrollable = Math.max(1, section.offsetHeight - sticky.offsetHeight);
-      const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
-      const top = section.offsetTop - navH + scrollable * targetP;
-      window.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
-    }
-  }
-
+  const jumpToBeat = tabs.go;
   return { resize, jumpToBeat };
 }

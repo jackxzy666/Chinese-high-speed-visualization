@@ -4,6 +4,13 @@
   margin-inline: auto;
 }
 
+/* A chart can still have its previous pixel width for one resize cycle.
+   Contain only its drawing surface, leaving HTML tooltips free to move. */
+[_echarts_instance_] > div:first-child:has(> canvas) {
+  max-width: 100%;
+  overflow: clip;
+}
+
 /* ================= Floating Minimal Topbar ================= */
 .topbar {
   position: fixed;
@@ -134,11 +141,10 @@
   position: sticky;
   top: 0;
   height: 100svh;
-  min-height: 660px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(var(--nav-h) + 18px) 36px 28px;
+  padding: calc(var(--nav-h) + 18px) 36px 42px;
   overflow: hidden;
   background: var(--bg-void);
 }
@@ -164,7 +170,7 @@
 .monument-en {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(42px, 9.4vw, 150px);
+  font-size: clamp(42px, min(9.4vw, 15svh), 150px);
   line-height: 0.9;
   letter-spacing: 0.12em;
   text-indent: 0.12em;
@@ -183,8 +189,10 @@
   justify-content: space-between;
   font-size: 10.5px;
   letter-spacing: 0.18em;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
 }
+
+.monument-period-short { display: none; }
 
 .hero-stage {
   position: absolute;
@@ -209,7 +217,6 @@
   justify-content: space-between;
   gap: 24px;
   flex-wrap: wrap;
-  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -224,11 +231,21 @@
 
 .hero-identity h1 {
   margin: 10px 0 0;
-  font-size: clamp(24px, 2.5vw, 38px);
+  font-size: clamp(17px, 1.55vw, 24px);
   font-weight: 600;
-  line-height: 1.18;
-  letter-spacing: -0.02em;
+  line-height: 1.25;
   color: var(--ink-primary);
+}
+
+.hero-identity h1 .line-mask:first-child {
+  font-size: clamp(34px, 3.8vw, 60px);
+  line-height: 1.12;
+  letter-spacing: 0.035em;
+}
+
+.hero-identity h1 .line-mask:last-child {
+  color: var(--frost);
+  font-weight: 500;
 }
 
 .identity-tag {
@@ -257,7 +274,7 @@
 /* ================= ACT 2: ORVION 非对称宣言与 3+1 阶梯叠压 ================= */
 .act-manifesto {
   position: relative;
-  padding: 124px 0 92px;
+  padding: clamp(62px, 10svh, 110px) 0 clamp(64px, 9svh, 96px);
   background: var(--bg-void);
   border-bottom: 1px solid var(--line-subtle);
   scroll-margin-top: var(--nav-h);
@@ -267,12 +284,12 @@
   text-align: center;
   font-size: 11px;
   letter-spacing: 0.22em;
-  color: var(--ink-muted);
-  margin-bottom: 40px;
+  color: var(--ink-secondary);
+  margin-bottom: clamp(24px, 4svh, 40px);
 }
 
 .manifesto-thesis {
-  margin-bottom: 84px;
+  margin-bottom: clamp(36px, 7svh, 76px);
 }
 
 .manifesto-thesis h2 {
@@ -302,8 +319,9 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 68%;
-  height: 360px;
+  width: calc(100% / 3 * 2);
+  height: 304px;
+  padding-top: 28px;
   border: 1px solid var(--line-subtle);
   background: radial-gradient(62% 72% at 62% 54%, rgba(122, 216, 197, 0.065) 0%, #000000 72%);
   overflow: hidden;
@@ -312,7 +330,7 @@
 
 .manifesto-canvas {
   width: 100%;
-  height: 100%;
+  height: calc(100% - 34px);
   display: block;
 }
 
@@ -324,7 +342,7 @@
   gap: 18px;
   font-size: 10px;
   letter-spacing: 0.14em;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
 }
 
 .stepped-grid {
@@ -373,7 +391,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -391,8 +409,7 @@
 /* ================= ACT 4: Behance 对角三浮卡星群画布 ================= */
 .act-constellation {
   position: relative;
-  min-height: clamp(680px, 90svh, 880px);
-  padding: 96px 0;
+  padding: clamp(52px, 7svh, 96px) 0;
   overflow: hidden;
   border-bottom: 1px solid var(--line-subtle);
   scroll-margin-top: var(--nav-h);
@@ -400,30 +417,58 @@
   align-items: stretch;
 }
 
-.constellation-canvas {
+.constellation-map {
   position: absolute;
-  inset: 0;
+  inset: -4% 6% -4% -5%;
+  pointer-events: none;
+}
+
+.constellation-canvas {
+  display: block;
   width: 100%;
   height: 100%;
-  pointer-events: none;
 }
 
 .constellation-vignette {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(60% 58% at 52% 52%, transparent 32%, rgba(0, 0, 0, 0.88) 100%),
+    radial-gradient(64% 66% at 52% 52%, transparent 47%, rgba(0, 0, 0, 0.88) 100%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.84) 0%, transparent 18%, transparent 82%, rgba(0, 0, 0, 0.92) 100%);
   pointer-events: none;
 }
 
 .constellation-layer {
   position: relative;
-  z-index: 2;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
+
+.constellation-head {
+  position: relative;
+  z-index: 1;
+  max-width: 46%;
+}
+
+.constellation-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+.constellation-key::before {
+  content: "";
+  width: 20px;
+  height: 2px;
+  background: var(--mint);
+}
+
+.constellation-key.is-highlighted::before { background: var(--amber-bright); }
 
 .constellation-head h2 {
   margin: 12px 0 0;
@@ -435,30 +480,37 @@
 
 .float-cards-field {
   position: relative;
-  min-height: 490px;
-  margin-top: 24px;
+  min-height: 510px;
+  margin-top: 12px;
 }
 
 /* Staggered asymmetric diagonal placement (Behance Panel 2 DNA) */
 .float-card {
   position: absolute;
-  width: clamp(268px, 23.5vw, 318px);
+  width: clamp(284px, 23.5vw, 326px);
   will-change: transform;
 }
 
 .float-card.card-a {
   left: 0;
-  top: 146px;
+  top: 106px;
 }
 
 .float-card.card-b {
-  right: 2%;
-  top: -42px;
+  right: 0;
+  top: -78px;
 }
 
 .float-card.card-c {
-  right: 14%;
+  right: 6%;
   bottom: 0;
+}
+
+@media (min-width: 1121px) and (max-height: 820px) {
+  .act-constellation { padding-block: 4svh; }
+  .float-cards-field { min-height: clamp(384px, 100svh - 310px, 510px); }
+  .float-card.card-a { top: 9svh; }
+  .float-card.card-b { top: -124px; }
 }
 
 /* ================= ACT 4: 430vh 固定视口 19 年非均匀权重演化指挥舱 ================= */
@@ -609,6 +661,11 @@
   flex-wrap: wrap;
 }
 
+@media (max-width: 820px) {
+  .act-section { padding: clamp(28px, 5svh, 50px) 0; }
+  .act-section .sec-header { gap: 12px; margin-bottom: 16px; }
+}
+
 .sec-kicker {
   font-size: 10.5px;
   letter-spacing: 0.18em;
@@ -630,6 +687,8 @@
 }
 
 /* Reachability Grid */
+.hub-selector-bar[hidden] { display: none; }
+
 .hub-selector-bar {
   display: flex;
   align-items: center;
@@ -676,7 +735,26 @@
 
 .chart-cover {
   width: 100%;
-  height: 760px;
+  height: 826px;
+}
+
+@media (max-width: 820px) {
+  .iso-map-frame { min-height: 0; }
+  .iso-map { height: clamp(350px, 98vw, 540px); }
+  .chart-heat { height: clamp(565px, 92vw, 700px); }
+}
+
+@media (max-width: 640px) {
+  #reachability .sec-header .hscroll-host { width: 100%; }
+  #reachViewSwitch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #reachViewSwitch .pill { padding-inline: 3px; }
+}
+
+@media (min-width: 375px) and (max-width: 640px) {
+  html[data-lang="zh"] #reachViewSwitch { grid-template-columns: 0.8fr 0.95fr 1.35fr 1.3fr; }
 }
 
 /* Act 6A Analytics Asymmetric Split */
@@ -737,7 +815,7 @@
 .footer {
   border-top: 1px solid var(--line-default);
   background: var(--bg-void);
-  padding: 32px 0 76px;
+  padding: 0 0 calc(76px + env(safe-area-inset-bottom));
 }
 
 /* Closing terminus: mirrors the hero CTAs so the journey ends with a clear next step */
@@ -745,10 +823,10 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 24px 40px;
+  gap: 28px 40px;
   flex-wrap: wrap;
-  padding: 40px 0 44px;
-  margin-bottom: 28px;
+  padding: 56px 0 32px;
+  margin-bottom: 24px;
   border-bottom: 1px solid var(--line-subtle);
 }
 
@@ -785,10 +863,63 @@
   cursor: pointer;
 }
 
-@media (max-width: 720px) {
-  .ft-tour {
-    display: none;
-  }
+.ft-actions .ft-tour {
+  color: var(--amber-bright);
+  background: var(--amber-soft);
+  border-color: rgba(244, 174, 96, 0.46);
+}
+
+.footer-terminus > .hscroll-host, .ft-stops { width: 100%; }
+
+.ft-stops {
+  display: flex;
+  overflow-x: auto;
+  padding-block: 3px;
+  scrollbar-width: none;
+}
+
+.ft-stops a {
+  position: relative;
+  display: grid;
+  flex: 1 0 max-content;
+  min-width: 62px;
+  justify-items: center;
+  row-gap: 18px;
+  padding: 4px 9px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-secondary);
+  text-decoration: none;
+  outline-offset: -2px;
+}
+
+.ft-stops .mono { font-size: 11px; }
+
+.ft-stops a::before, .ft-stops a::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  pointer-events: none;
+}
+
+.ft-stops a::before { inset-inline: 0; height: 1px; background: var(--line-strong); }
+.ft-stops a:first-child::before { left: 50%; }
+.ft-stops a:last-child::before { right: 50%; }
+.ft-stops a::after {
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  background: var(--bg-void);
+  border: 1px solid var(--mint);
+  border-radius: 50%;
+}
+
+.ft-stops a:is(:hover, :focus-visible, :last-child) { color: var(--amber-bright); }
+.ft-stops a:is(:hover, :focus-visible, :last-child)::after {
+  background: var(--amber-bright);
+  border-color: var(--amber-bright);
+  box-shadow: 0 0 0 4px var(--amber-soft);
 }
 
 .footer-inner {
@@ -798,7 +929,7 @@
   gap: 18px;
   flex-wrap: wrap;
   font-size: 12px;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
 }
 
 .footer-brand,
@@ -819,6 +950,28 @@
 
 .footer-sep {
   color: var(--ink-dim);
+}
+
+@media (max-width: 720px) {
+  .footer-terminus { padding: 36px 0 20px; margin-bottom: 20px; gap: 18px; }
+  .ft-actions { width: 100%; gap: 8px; }
+  .ft-actions .btn-orbital {
+    flex: 1;
+    justify-content: center;
+    padding: 0 8px;
+    min-height: 46px;
+    height: auto;
+    text-align: center;
+    font-size: 12px;
+  }
+  .footer-inner, .footer-brand, .footer-meta { display: grid; gap: 8px; line-height: 1.65; }
+  .footer-sep { display: none; }
+  .footer-meta .link-btn { justify-self: start; min-height: 40px; }
+}
+
+@media (max-width: 360px) {
+  .footer-terminus { padding: 24px 0 16px; margin-bottom: 16px; gap: 15px; }
+  .ft-meta { font-size: 11px; letter-spacing: 0; text-wrap: balance; }
 }
 
 .btn-chapter-menu {
@@ -886,7 +1039,7 @@
   display: none;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 960px) {
   .topbar-actions .btn-live-entry,
   .topbar-actions #btnMethodology,
   .topbar-actions #btnSoundToggle {
@@ -927,19 +1080,68 @@
   }
 
   .cmp-tool:first-child {
-    grid-column: 1 / -1;
     color: var(--mint);
     border-color: rgba(122, 216, 197, 0.42);
     background: var(--mint-soft);
   }
 
   .chapter-menu-popover a {
-    min-height: 40px;
+    min-height: 44px;
+    flex: none;
+  }
+
+  .topbar-inner {
+    width: calc(100% - 24px);
+    gap: 6px;
+  }
+
+  .topbar .topbar-actions .btn-micro-tool {
+    height: 44px;
+    min-width: 44px;
+    justify-content: center;
+    border-block-color: transparent;
+    background: transparent;
+    border-inline-color: transparent;
+  }
+
+  .topbar .topbar-actions .btn-micro-tool:is(.active, [aria-expanded="true"]) {
+    background: var(--mint-soft);
+    color: var(--mint);
+  }
+
+  .chapter-menu-popover {
+    right: 12px;
+    width: min(300px, 100% - 24px);
+    overscroll-behavior: contain;
   }
 }
 
 /* ================= Responsive Breakpoints ================= */
-@media (max-width: 1380px) {
+/* Keep all twelve chapter links on one line. The chapter menu remains
+   available even when translated links would crowd the action buttons. */
+@media (min-width: 1121px) and (max-width: 1200px) {
+  .nav {
+    gap: 8px;
+  }
+}
+
+@media (min-width: 1641px) {
+  html:is([data-lang="en"], [data-lang="fr"]) .topbar-inner {
+    width: min(1640px, 100% - 36px);
+  }
+}
+
+@media (min-width: 1421px) and (max-width: 1640px) {
+  html:is([data-lang="en"], [data-lang="fr"]) .nav {
+    gap: clamp(9px, calc(3vw - 33px), 15px);
+  }
+  html:is([data-lang="en"], [data-lang="fr"]) .nav a {
+    font-size: 11px;
+    letter-spacing: 0.01em;
+  }
+}
+
+@media (max-width: 1420px) {
   html[data-lang="en"] .nav,
   html[data-lang="fr"] .nav {
     display: none;
@@ -973,18 +1175,44 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .constellation-map {
+    position: relative;
+    inset: auto;
+    height: clamp(216px, 68vw, 380px);
+  }
+
+  .constellation-head { max-width: none; }
+
   .float-cards-field {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
     min-height: auto;
-    margin-top: 36px;
+    margin-top: 12px;
   }
 
   .float-card {
-    position: static;
+    position: relative;
+    inset: auto !important;
+    transform: none !important;
     width: auto;
+    min-width: 0;
   }
+}
+
+@media (max-width: 819px) {
+  .float-cards-field { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (min-width: 820px) and (max-width: 1120px) {
+  .act-constellation { padding-block: clamp(24px, 4svh, 48px); }
+  .constellation-layer {
+    display: grid;
+    grid-template-columns: 36% minmax(0, 1fr);
+    align-items: center;
+  }
+  .constellation-map { height: clamp(256px, 100svh - 388px, 436px); }
+  .float-cards-field { grid-column: 1 / -1; }
 }
 
 @media (max-width: 960px) {
@@ -995,8 +1223,21 @@
   .orvion-backdrop {
     position: relative;
     width: 100%;
-    height: 220px;
+    height: clamp(224px, 57vw, 300px);
+    padding-top: 0;
     margin-top: 16px;
+    transform: none !important;
+  }
+
+  .orvion-stage {
+    min-height: 0;
+  }
+
+  .orvion-backdrop-meta {
+    inset: auto 12px 10px;
+    justify-content: space-between;
+    font-size: 9.5px;
+    letter-spacing: 0.07em;
   }
 
   .stepped-grid {
@@ -1005,10 +1246,6 @@
 
   .metric-stepped {
     grid-column: auto;
-  }
-
-  .float-cards-field {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .iso-grid {
@@ -1126,13 +1363,19 @@
     width: calc(100% - 20px);
   }
 
-  .brand-text {
+  .brand-code {
     font-size: 11px;
     letter-spacing: 0.14em;
   }
 
-  .topbar-right {
-    gap: 4px;
+  .topbar .topbar-actions {
+    gap: 0;
+  }
+  .topbar .topbar-actions .btn-micro-tool {
+    padding-inline: 5px;
+  }
+  .topbar .btn-ai-entry .ai-spark {
+    display: none;
   }
 
   .hero-cta-group {
@@ -1165,7 +1408,18 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
+  .act-constellation { padding: 42px 0; }
+  .constellation-key { margin-top: 10px; }
+
+  .monument-period-short { display: inline; }
+  .monument-period { display: none; }
+  .monument-sub-row {
+    white-space: nowrap;
+    max-width: 440px;
+    color: var(--ink-secondary);
+  }
+
   .hero-sticky {
     padding: calc(var(--nav-h) + 12px) 16px 44px;
   }
@@ -1213,9 +1467,13 @@
 
   .hero-identity h1 {
     margin-top: 6px;
-    font-size: clamp(19px, 5.1vw, 24px);
+    font-size: clamp(16px, 4.5vw, 21px);
     line-height: 1.3;
     text-wrap: balance;
+  }
+
+  .hero-identity h1 .line-mask:first-child {
+    font-size: clamp(25px, 7.25vw, 34px);
   }
 
   .identity-tag {
@@ -1223,36 +1481,112 @@
     letter-spacing: 0.12em;
   }
 
-  .hero-cta-group {
+  .hero-footer .hero-cta-group {
     width: 100%;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
   .hero-cta-group .btn-orbital,
   .hero-cta-group .btn-live-entry {
     justify-content: center;
-    padding: 10px 8px;
-    font-size: 12px;
+    padding: 8px 4px;
+    gap: 6px;
+    min-height: 44px;
+    font-size: clamp(11px, 3.15vw, 13px);
+    letter-spacing: 0.015em;
     white-space: nowrap;
   }
 
-  .stepped-grid,
+  .manifesto-thesis h2 {
+    font-size: clamp(18px, 5.55vw, 26px);
+    line-height: 1.38;
+    text-wrap: balance;
+  }
+
+  .manifesto-thesis .thesis-line.indent {
+    padding-left: 4.5vw;
+  }
+
+  .orvion-backdrop-meta {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+    gap: 10px;
+    text-wrap: balance;
+  }
+
+  .orvion-backdrop-meta span:last-child {
+    text-align: right;
+  }
+
+  .manifesto-canvas {
+    height: calc(100% - 42px);
+  }
+
+  .stepped-grid .metric-cell {
+    min-height: clamp(110px, 29vw, 132px);
+    padding: 15px clamp(10px, 3.4vw, 20px);
+  }
+
+  .stepped-grid .metric-top {
+    font-size: clamp(11px, 2.9vw, 12px);
+    letter-spacing: 0;
+  }
+
+  .stepped-grid .metric-val {
+    font-size: clamp(27px, 8vw, 34px);
+    gap: 5px;
+  }
+
+  .stepped-grid .metric-val small {
+    font-size: 11px;
+  }
+
   .phase-stack {
     grid-template-columns: 1fr;
   }
 }
 
-/* ================= Below-the-fold Deferred Rendering (Non-sticky Heavy Acts Only) ================= */
-.act-deferred-render {
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto 920px;
+@media (max-width: 640px) and (max-height: 600px) {
+  .hero-footer .identity-tag { display: none; }
+  .hero-identity h1 { font-size: 16px; }
 }
 
-#ledger.act-deferred-render {
-  contain-intrinsic-size: auto none auto 1120px;
+@media (min-width: 641px) and (max-width: 960px) {
+  .hero-sticky { padding-inline: 20px; padding-bottom: 42px; }
+  .hero-footer .hero-cta-group { gap: 8px; }
+  .hero-cta-group .btn-orbital { padding-inline: 11px; font-size: 12px; gap: 7px; }
 }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .hero-sticky { padding-top: calc(var(--nav-h) + 10px); }
+  .hero-identity h1 { font-size: clamp(12px, 1.9vw, 16px); }
+  .hero-identity h1 .line-mask:last-child { text-wrap: balance; }
+  .hero-identity h1 .line-mask:first-child { font-size: 21px; }
+  .hero-monument .monument-en { font-size: clamp(28px, 10svh, 46px); }
+  .hero-footer .identity-tag, .hero-monument .monument-sub-row { display: none; }
+  .hero-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+  }
+}
+
+/* Shorten static scenes after the mobile sticky rules. A reduced-motion user
+   should never scroll through several screens of an unchanged canvas. */
+@media (prefers-reduced-motion: reduce) and (max-width: 960px) {
+  .act-hero, .act-train, .act-command, .act-zhongyuan, .act-living, .act-frontiers { height: auto; }
+  .train-sticky, .command-stage, .zy-sticky, .lc-sticky, .fr-sticky {
+    position: relative;
+    top: 0;
+  }
+}
+
+/* Heavy charts mount near the viewport in main.js. Keep section heights in
+   normal flow so direct links don't move as earlier charts enter view. */
+section[data-sec]:not(#hero) { scroll-margin-top: var(--nav-h); }
 
 /* ================= Graceful Bootstrap Error Banner ================= */
 .bootstrap-error-banner {

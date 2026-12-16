@@ -2,13 +2,13 @@ import {
   DARK_AXIS_LABEL,
   DARK_AXIS_LINE,
   DARK_SPLIT_LINE,
-  DARK_TOOLTIP,
   FONT_MONO,
   FONT_SANS,
   THEME,
-} from "../data/loader.js?v=20261209d";
-import { observeOnce } from "./scrollEngine.js?v=20261209d";
-import { isPageHidden, observeRenderActivity } from "../utils/lifecycle.js?v=20261209d";
+} from "../data/loader.js?v=20261216f";
+import { chartMotion, chartTooltip } from "../utils/chartControls.js?v=20261216f";
+import { bindPanelSwipe, motionPreference, observeOnce, onMotionChange } from "./scrollEngine.js?v=20261216f";
+import { isPageHidden, observeRenderActivity } from "../utils/lifecycle.js?v=20261216f";
 
 /**
  * Act 7: Extreme Terrain Engineering Profiles & Low-Carbon Comparison Lab
@@ -173,7 +173,7 @@ export function initEngineeringLab() {
   if (!canvas || !carbonEl) return null;
 
   const ctx = canvas.getContext("2d");
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reducedMotion = motionPreference().matches;
   const tabBtns = [...document.querySelectorAll("[data-eng-id]")];
   const photoStack = document.getElementById("engLandscapeImages");
   const photoPlace = document.getElementById("engPhotoPlace");
@@ -192,6 +192,9 @@ export function initEngineeringLab() {
   let h = 0;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   let scanT = 0.25;
+  let hoverT = null;
+  const plotLeft = 38;
+  const plotRight = 12;
   let inView = false;
   let rafId = 0;
   let lastTs = performance.now();
@@ -210,17 +213,20 @@ export function initEngineeringLab() {
   }));
 
   function resizeCanvas() {
-    const rect = canvas.getBoundingClientRect();
-    w = Math.max(1, Math.round(rect.width));
-    h = Math.max(1, Math.round(rect.height));
+    // Match the content box. Borders and the reveal transform must not scale
+    // the rasterized labels a second time.
+    w = Math.max(1, canvas.clientWidth);
+    h = Math.max(1, canvas.clientHeight);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     drawProfile();
   }
 
   function updateCopy() {
+    hoverT = null;
+    canvas.setAttribute("aria-label", `${active.name}高程剖面，${active.stations.map(st => `${st.n} ${st.alt} 米`).join("，")}`);
     for (const [id, photo] of photoById) {
       const selected = id === active.id;
       photo.classList.toggle("is-active", selected);
@@ -255,10 +261,11 @@ export function initEngineeringLab() {
 
   function drawProfile() {
     ctx.clearRect(0, 0, w, h);
-    const padL = 46;
-    const padR = 24;
-    const padT = 28;
-    const padB = 42;
+    const stagger = w < 414;
+    const padL = plotLeft;
+    const padR = plotRight;
+    const padT = 33;
+    const padB = stagger ? 77 : 46;
     const plotW = Math.max(10, w - padL - padR);
     const plotH = Math.max(10, h - padT - padB);
     const maxAlt = active.maxAlt;
@@ -268,8 +275,8 @@ export function initEngineeringLab() {
 
     // 1. Horizontal elevation ticks
     ctx.strokeStyle = "rgba(226, 240, 236, 0.06)";
-    ctx.fillStyle = "rgba(116, 140, 136, 0.85)";
-    ctx.font = '400 9.5px "JetBrains Mono", monospace';
+    ctx.fillStyle = THEME.sub;
+    ctx.font = `10px ${FONT_MONO}`;
     ctx.lineWidth = 1;
     const steps = 4;
     for (let i = 0; i <= steps; i++) {
@@ -352,33 +359,56 @@ export function initEngineeringLab() {
     }
 
     // 4. Station & Landmark Pins
-    for (const st of active.stations) {
+    const baseY = padT + plotH;
+    for (const [index, st] of active.stations.entries()) {
       const x = toX(st.f);
       const y = toY(st.alt);
+      const alignmentY = toY(sampleTrack(st.f).track);
+      if (Math.abs(alignmentY - y) > 3) {
+        ctx.beginPath();
+        ctx.moveTo(x, alignmentY);
+        ctx.lineTo(x, y);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = THEME.sub;
+        ctx.stroke();
+      }
       ctx.beginPath();
       ctx.arc(x, y, st.peak ? 4.2 : 3.0, 0, Math.PI * 2);
       ctx.fillStyle = st.peak ? "#F4AE60" : "#E6F2EF";
       ctx.fill();
 
-      ctx.font = '500 10.5px "Space Grotesk", "PingFang SC", sans-serif';
-      ctx.fillStyle = st.peak ? "#F4AE60" : "#D6E6E2";
-      ctx.textAlign = st.f < 0.12 ? "left" : st.f > 0.88 ? "right" : "center";
-      ctx.fillText(st.n, x, padT + plotH + 18);
-      ctx.font = '400 9px "JetBrains Mono", monospace';
-      ctx.fillStyle = "rgba(130, 156, 152, 0.85)";
-      ctx.fillText(`${st.alt}m`, x, padT + plotH + 31);
+      // Alternating rows keep all five names and elevations legible even on
+      // the Lanzhou–Xinjiang route, where several labels are four characters.
+      const labelY = baseY + 19 + (stagger && index % 2 ? 33 : 0);
+      ctx.font = `500 11px ${FONT_SANS}`;
+      const margin = Math.max(15, ctx.measureText(st.n).width / 2) + 4;
+      const labelX = Math.min(w - margin, Math.max(margin, x));
+      ctx.beginPath();
+      ctx.moveTo(x, y + 6);
+      ctx.lineTo(x, baseY + 4);
+      ctx.lineTo(labelX, labelY - 12);
+      ctx.strokeStyle = st.peak ? "rgba(244,174,96,.5)" : "rgba(152,171,167,.32)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = st.peak ? THEME.amberBright : THEME.frost;
+      ctx.fillText(st.n, labelX, labelY);
+      ctx.font = `10px ${FONT_MONO}`;
+      ctx.fillStyle = THEME.sub;
+      ctx.fillText(`${st.alt}m`, labelX, labelY + 14);
     }
     ctx.textAlign = "left";
 
     // 5. Animated Telemetry Train Cursor gliding along track
-    const sample = sampleTrack(scanT);
-    const cx = toX(scanT);
+    const t = hoverT ?? scanT;
+    const sample = sampleTrack(t);
+    const cx = toX(t);
     const cy = toY(sample.track);
 
     ctx.strokeStyle = "rgba(244, 174, 96, 0.28)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(cx, padT);
+    ctx.moveTo(cx, 22);
     ctx.lineTo(cx, padT + plotH);
     ctx.stroke();
 
@@ -388,11 +418,31 @@ export function initEngineeringLab() {
     ctx.fill();
 
     const modeLbl = sample.mode === "tunnel" ? "地下隧道" : sample.mode === "bridge" ? "高架桥梁" : "路基区段";
-    ctx.font = '500 10px "JetBrains Mono", monospace';
-    ctx.fillStyle = "#F4AE60";
-    const lblX = cx > w - 150 ? cx - 122 : cx + 10;
-    ctx.fillText(`${Math.round(sample.track)}m · ${modeLbl}`, lblX, Math.max(padT + 12, cy - 10));
+    ctx.font = `500 11px ${FONT_MONO}`;
+    ctx.fillStyle = THEME.amberBright;
+    const reading = `${Math.round(sample.track)} m · ${modeLbl}`;
+    const half = ctx.measureText(reading).width / 2 + 6;
+    ctx.textAlign = "center";
+    ctx.fillText(reading, Math.min(w - half, Math.max(half, cx)), 16);
+    ctx.textAlign = "left";
   }
+
+  // Inspect a point without taking ownership of touch swipes or page scroll.
+  function pointOnProfile(event) {
+    return Math.max(0, Math.min(1, (event.offsetX - plotLeft) / Math.max(1, w - plotLeft - plotRight)));
+  }
+  canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse") return;
+    hoverT = pointOnProfile(event);
+    scanT = hoverT;
+    drawProfile();
+  });
+  canvas.addEventListener("pointerleave", () => { hoverT = null; });
+  canvas.addEventListener("click", (event) => {
+    if (!event.detail) return;
+    scanT = pointOnProfile(event);
+    drawProfile();
+  });
 
   // Right ECharts: 800 km Golden Radius — Door-to-Door Hours & Per-Passenger CO2 (g/pkm)
   const carbonChart = window.echarts.init(carbonEl);
@@ -405,22 +455,19 @@ export function initEngineeringLab() {
       backgroundColor: "transparent",
       color: ["#7AD8C5", "#F4AE60"],
       textStyle: { fontFamily: FONT_SANS },
-      animationDuration: 820,
-      animationEasing: "cubicOut",
-      animationDelay: (idx) => idx * 90,
+      ...chartMotion(540),
+      animationDelay: (idx) => idx * 48,
       tooltip: {
-        ...DARK_TOOLTIP,
+        ...chartTooltip,
         trigger: "axis",
         axisPointer: { type: "shadow", shadowStyle: { color: "rgba(229,141,53,0.06)" } },
         formatter: (ps) => {
-          const mode = ps[0].axisValue;
-          const hrs = ps[0].value;
-          const co2 = ps[1].value;
-          return (
-            `<b>${mode}（800 km 基准）</b><br>` +
-            `门到门总耗时 <b style="color:${THEME.mint}">${hrs} 小时</b><br>` +
-            `人均碳排放 <b style="color:${THEME.amberBright}">${co2} g CO₂ / 人·km</b>`
-          );
+          if (!ps.length) return "";
+          return `<b>${ps[0].axisValue}（800 km 基准）</b><br>` +
+            ps.map(({ seriesIndex, value }) => seriesIndex === 0
+              ? `门到门总耗时 <b style="color:${THEME.mint}">${value} 小时</b>`
+              : `人均碳排放 <b style="color:${THEME.amberBright}">${value} g CO₂ / 人·km</b>`
+            ).join("<br>");
         },
       },
       legend: {
@@ -431,7 +478,7 @@ export function initEngineeringLab() {
         itemGap: 16,
         textStyle: { color: THEME.sub, fontSize: 11 },
       },
-      grid: { left: 44, right: 48, top: 56, bottom: 28 },
+      grid: { left: 30, right: 34, top: 64, bottom: 28 },
       xAxis: {
         type: "category",
         data: ["高速铁路", "民航客机", "公路自驾"],
@@ -467,7 +514,8 @@ export function initEngineeringLab() {
         {
           name: "门到门耗时（h）",
           type: "bar",
-          barWidth: 22,
+          barWidth: "32%",
+          barMaxWidth: 24,
           barGap: "28%",
           itemStyle: { color: THEME.mint, borderRadius: [3, 3, 0, 0] },
           data: [
@@ -481,7 +529,8 @@ export function initEngineeringLab() {
           name: "碳排放（g CO₂/人km）",
           type: "bar",
           yAxisIndex: 1,
-          barWidth: 22,
+          barWidth: "32%",
+          barMaxWidth: 24,
           itemStyle: { color: THEME.amberBright, borderRadius: [3, 3, 0, 0] },
           data: [
             { value: 18, itemStyle: { color: "rgba(244, 174, 96, 0.42)" } },
@@ -494,6 +543,11 @@ export function initEngineeringLab() {
     });
   }
   observeOnce(carbonEl, renderCarbon);
+
+  bindPanelSwipe(panel, (direction) => {
+    const current = tabBtns.findIndex((button) => button.dataset.engId === active.id);
+    tabBtns[current + direction]?.click();
+  });
 
   tabBtns.forEach((btn, index) => {
     btn.addEventListener("click", async () => {
@@ -523,10 +577,14 @@ export function initEngineeringLab() {
     });
 
     btn.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const last = tabBtns.length - 1;
+      const twoRows = tabBtns[last].offsetTop > tabBtns[0].offsetTop;
       const target = {
         ArrowLeft: index === 0 ? last : index - 1,
         ArrowRight: index === last ? 0 : index + 1,
+        ArrowUp: twoRows ? (index + 2) % 4 : undefined,
+        ArrowDown: twoRows ? (index + 2) % 4 : undefined,
         Home: 0,
         End: last,
       }[event.key];
@@ -545,26 +603,29 @@ export function initEngineeringLab() {
     rafId = requestAnimationFrame(tick);
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
-    if (!reducedMotion) {
+    if (!reducedMotion && hoverT === null) {
       scanT = (scanT + dt * 0.13) % 1;
       drawProfile();
     }
   }
 
-  observeRenderActivity(
-    canvas,
-    (active) => {
-      inView = active;
-      if (active && !reducedMotion && !rafId) {
-        lastTs = performance.now();
-        rafId = requestAnimationFrame(tick);
-      } else if (!active && rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-    },
-    { threshold: 0.05 }
-  );
+  function syncScan(active) {
+    inView = active;
+    if (active && !reducedMotion && !rafId) {
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    } else if ((!active || reducedMotion) && rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  }
+  observeRenderActivity(canvas, syncScan, { threshold: 0.05 });
+  onMotionChange((reduced) => {
+    reducedMotion = reduced;
+    if (reduced) copyAnimations.forEach((animation) => animation.cancel());
+    syncScan(inView);
+    drawProfile();
+  });
 
   updateCopy();
   resizeCanvas();

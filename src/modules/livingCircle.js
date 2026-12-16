@@ -1,25 +1,30 @@
-/**
- * Act 5B: 210vh Sticky Scrollytelling Human-Scale Time Sandbox —
- * "07:00 出发 · 四小时中国生活圈实时推演"
- *
- * Reads exact 32×32 minimum travel hours from public/data/hsr-data.json.
- * Default origin: 郑州东站 (Zhengzhou, #1 nationwide with 15 capitals under 4 hours).
- * Scrolling naturally sweeps the 07:00 → 11:00 orbital clock while preserving full manual
- * takeover (Auto-Play, Slider, 08:00–11:00 presets, and 6-Hub switching).
- */
+/** Four-hour travel simulation. The city matrix is a model, not a timetable. */
+import { displayCityName, getLang, onLanguageChange, t } from "../utils/i18n.js?v=20261216f";
+import { motionPreference, onMotionChange, adaptiveDamp, bindPanelSwipe, clamp, lerp, smoothstep } from "./scrollEngine.js?v=20261216f";
+import { pickMapCity as pickArrival, traceRailCurve } from "./atlasGeometry.js?v=20261216f";
+import { sonifier } from "./sonification.js?v=20261216f";
+import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261216f";
 
-import { adaptiveDamp, clamp } from "./scrollEngine.js?v=20261209d";
-import { sonifier } from "./sonification.js?v=20261209d";
-import { isPageHidden, onPageVisibilityChange } from "../utils/lifecycle.js?v=20261209d";
+export { pickArrival };
 
 const ORIGINS = [
-  { city: "郑州市", station: "郑州东站", tag: "中原枢纽 #1" },
-  { city: "北京市", station: "北京南 / 西站", tag: "京津冀核心" },
-  { city: "上海市", station: "上海虹桥站", tag: "长三角门户" },
-  { city: "武汉市", station: "武汉站", tag: "九省通衢" },
-  { city: "成都市", station: "成都东站", tag: "西南主枢纽" },
-  { city: "广州市", station: "广州南站", tag: "大湾区核心" },
+  { city: "郑州市", station: "郑州东站", latin: "Zhengzhou East" },
+  { city: "北京市", station: "北京南 / 西站", latin: "Beijing South / West" },
+  { city: "上海市", station: "上海虹桥站", latin: "Shanghai Hongqiao" },
+  { city: "武汉市", station: "武汉站", latin: "Wuhan" },
+  { city: "成都市", station: "成都东站", latin: "Chengdu East" },
+  { city: "广州市", station: "广州南站", latin: "Guangzhou South" },
 ];
+
+function setText(el, value) {
+  if (el && el.textContent !== value) el.textContent = value;
+}
+
+function press(el, active) {
+  if (!el || el.getAttribute("aria-pressed") === String(active)) return;
+  el.classList.toggle("active", active);
+  el.setAttribute("aria-pressed", String(active));
+}
 
 // Non-overlapping label offsets for closely packed capitals
 const LC_LABEL_OFFSET = {
@@ -64,8 +69,12 @@ function extractRings(chinaGeo) {
   return out;
 }
 
+function arrivalMinute(hours) {
+  return Math.round(hours * 60);
+}
+
 function fmtClock(elapsedHours) {
-  const totalMins = Math.round(7 * 60 + elapsedHours * 60);
+  const totalMins = 7 * 60 + arrivalMinute(elapsedHours);
   const hh = String(Math.floor(totalMins / 60)).padStart(2, "0");
   const mm = String(totalMins % 60).padStart(2, "0");
   return `${hh}:${mm}`;
@@ -88,13 +97,15 @@ export function initLivingCircle(data, chinaGeo) {
 
   const ctx = canvas.getContext("2d");
   const sticky = section.querySelector(".lc-sticky");
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reducedMotion = motionPreference().matches;
 
   const originBtnsHost = document.getElementById("lcOriginSwitch");
   const slider = document.getElementById("lcTimeSlider");
   const playBtn = document.getElementById("btnLcPlay");
   const playIcon = document.getElementById("lcPlayIcon");
   const resumeBtn = document.getElementById("btnLcResumeScroll");
+  const extentBtn = document.getElementById("btnLcExtent");
+  const mapKey = section.querySelector(".lc-map-key");
   const clockEl = document.getElementById("lcClockDisplay");
   const stationEl = document.getElementById("lcStationLabel");
   const reachedEl = document.getElementById("lcReachedCount");
@@ -104,7 +115,6 @@ export function initLivingCircle(data, chinaGeo) {
   const progressEl = document.getElementById("lcProgressFill");
   const presetBtns = [...section.querySelectorAll("[data-lc-hour]")];
 
-  const rings = extractRings(chinaGeo);
   const coordMap = new Map((data.C || []).map((c) => [c.n, [c.x, c.yy]]));
   const labels = data.M?.labels || [];
   const matData = data.M?.data || [];
@@ -122,7 +132,7 @@ export function initLivingCircle(data, chinaGeo) {
         if (coord) {
           dests.push({
             full: name,
-            short: name.replace(/市$/, ""),
+            short: displayCityName(name, "zh"),
             coord,
             hours: Number(h),
             distKm: haversineKm(originCoord, coord),
@@ -134,17 +144,24 @@ export function initLivingCircle(data, chinaGeo) {
     return { originCoord, dests };
   }
 
-  // Render Origin Buttons
-  if (originBtnsHost) {
-    originBtnsHost.innerHTML = ORIGINS.map(
-      (o, i) =>
-        `<button type="button" class="pill ${i === 0 ? "active" : ""}" data-lc-origin="${o.city}">${o.station}</button>`
-    ).join("");
-  }
-
+  const arrivalFocus = document.getElementById("lcArrivalFocus");
+  const consoleEl = section.querySelector(".lc-console");
+  const originButtons = ORIGINS.map((origin) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "pill";
+    button.dataset.lcOrigin = origin.city;
+    originBtnsHost?.append(button);
+    return button;
+  });
+  let selected = null;
+  let preview = null;
+  let chips = [];
+  let lastArrivedCount = -1;
   let activeOrigin = ORIGINS[0];
   let activeData = getDestinations(activeOrigin.city);
   let scrollDriven = !reducedMotion;
+  let followOnResume = true;
   let targetHours = reducedMotion ? 4.0 : 0;
   let elapsedHours = targetHours;
   let playing = false;
@@ -161,20 +178,78 @@ export function initLivingCircle(data, chinaGeo) {
   let cacheW = 0;
   let cacheH = 0;
 
-  // Frame the whole territory (73.5°E–135°E, 18°N–53.5°N) centred in the panel so Xinjiang and Mohe are not clipped
-  function mapScale() {
-    if (w < 560) return Math.min(w / 54, h / 36) * 0.94;
-    return Math.min(w / 46, h / 34) * 0.92;
+  // The opening view keeps national context. Selecting an arrival can frame the
+  // four-hour region, while an explicit scale choice persists across city changes.
+  let localView = false;
+  let manualExtent = false;
+  let centerLon = 104.6, centerLat = 35.8, scale = 1;
+  const cos35 = 0.81915;
+  const labelTargets = [];
+  let nodes = [];
+  let framing = null;
+  let legendWidth = 0;
+  // The national outline and province paths are invariant. Build them once
+  // so zooms can move the map, labels and hit targets together.
+  const paths = extractRings(chinaGeo).filter(r => r.length >= 6).map((ring) => {
+    const path = new Path2D();
+    for (const [i, [lon, lat]] of ring.entries()) {
+      const x = (lon - 104.6) * cos35, y = 35.8 - lat;
+      if (i === 0) path.moveTo(x, y);
+      else path.lineTo(x, y);
+    }
+    path.closePath();
+    return path;
+  });
+
+  function measureKey() {
+    if (!mapKey) return;
+    mapKey.hidden = h < 190;
+    legendWidth = mapKey.offsetWidth;
+  }
+
+  function frameMap(animate = false) {
+    const from = { centerLon, centerLat, scale };
+    centerLon = 104.6;
+    centerLat = 35.8;
+    scale = Math.min(w / 52, h / 36) * 0.94;
+    if (localView && activeData.dests.length) {
+      const points = [activeData.originCoord, ...activeData.dests.map(d => d.coord)];
+      const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+      const west = Math.min(...xs), east = Math.max(...xs);
+      const south = Math.min(...ys), north = Math.max(...ys);
+      centerLon = (west + east) / 2;
+      centerLat = (south + north) / 2;
+      scale = Math.min(w * 0.73 / Math.max(4, (east - west) * cos35), h * 0.62 / Math.max(4, north - south));
+    }
+    if (localView) centerLat += 0.04 * h / scale;
+    framing = null;
+    if (animate && inView && !reducedMotion) {
+      framing = { start: performance.now(), from, to: { centerLon, centerLat, scale } };
+      ({ centerLon, centerLat, scale } = from);
+      ensureLoop();
+    }
+    cacheW = 0;
+    extentBtn?.classList.toggle("is-local", localView);
+    setText(extentBtn, t(localView ? "lc.fullMap" : "lc.zoom"));
+  }
+
+  function stepFraming(now) {
+    if (!framing) return;
+    const { from, to, start } = framing;
+    const p = smoothstep(0, 340, now - start);
+    scale = lerp(from.scale, to.scale, p);
+    // Interpolate in screen space to keep both endpoints in view throughout.
+    const u = p * to.scale / scale;
+    centerLat = lerp(from.centerLat, to.centerLat, u);
+    centerLon = lerp(from.centerLon, to.centerLon, u);
+    cacheW = 0;
+    if (p >= 1) framing = null;
   }
 
   function project(lon, lat) {
-    const cos35 = 0.81915;
-    const scale = mapScale();
-    const cx = w * 0.50;
-    const cy = h * 0.50;
     return [
-      cx + (lon - 104.6) * cos35 * scale,
-      cy + (35.8 - lat) * scale,
+      w * 0.5 + (lon - centerLon) * cos35 * scale,
+      h * 0.5 + (centerLat - lat) * scale,
     ];
   }
 
@@ -182,8 +257,8 @@ export function initLivingCircle(data, chinaGeo) {
     if (cacheW === w && cacheH === h) return;
     cacheW = w;
     cacheH = h;
-    baseCache.width = Math.max(1, Math.floor(w * dpr));
-    baseCache.height = Math.max(1, Math.floor(h * dpr));
+    if (baseCache.width !== canvas.width) baseCache.width = canvas.width;
+    if (baseCache.height !== canvas.height) baseCache.height = canvas.height;
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     bctx.clearRect(0, 0, w, h);
 
@@ -210,18 +285,13 @@ export function initLivingCircle(data, chinaGeo) {
     // MNR China Territory
     bctx.fillStyle = "rgba(12, 24, 28, 0.72)";
     bctx.strokeStyle = "rgba(154, 206, 198, 0.16)";
-    bctx.lineWidth = 0.7;
-    for (const r of rings) {
-      if (r.length < 6) continue;
-      bctx.beginPath();
-      for (let i = 0; i < r.length; i++) {
-        const pt = project(r[i][0], r[i][1]);
-        if (i === 0) bctx.moveTo(pt[0], pt[1]);
-        else bctx.lineTo(pt[0], pt[1]);
-      }
-      bctx.closePath();
-      bctx.fill();
-      bctx.stroke();
+    const [ox, oy] = project(104.6, 35.8);
+    bctx.translate(ox, oy);
+    bctx.scale(scale, scale);
+    bctx.lineWidth = 0.7 / scale;
+    for (const path of paths) {
+      bctx.fill(path);
+      bctx.stroke(path);
     }
   }
 
@@ -233,67 +303,105 @@ export function initLivingCircle(data, chinaGeo) {
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cacheW = 0;
+    measureKey();
+    frameMap();
     renderBaseCache();
     updateReadouts();
     drawMap();
   }
 
-  let lastBoardKey = "";
-  let lastArrivedCount = -1;
-  function updateReadouts() {
-    if (clockEl) clockEl.textContent = fmtClock(elapsedHours);
-    if (stationEl) stationEl.textContent = `${activeOrigin.station} 07:00 始发 · ${activeOrigin.tag}`;
-    if (slider && document.activeElement !== slider) slider.value = elapsedHours.toFixed(2);
-
-    if (progressEl) {
-      progressEl.style.transform = `scaleX(${clamp(elapsedHours / 4, 0, 1).toFixed(4)})`;
+  function labelBoard() {
+    for (const [i, origin] of ORIGINS.entries()) {
+      const btn = originButtons[i];
+      setText(btn, displayCityName(origin.city));
+      btn.title = getLang() === "zh" ? origin.station : origin.latin;
+      press(btn, origin === activeOrigin);
     }
-    if (cueLabelEl) {
-      if (playing) {
-        cueLabelEl.textContent = `自动推演中 · ${fmtClock(elapsedHours)} / 11:00`;
-      } else if (scrollDriven) {
-        cueLabelEl.textContent =
-          elapsedHours >= 3.85
-            ? "11:00 四小时生活圈展开完毕 · 继续向下进入疆域 ↓"
-            : `${fmtClock(elapsedHours)} / 11:00 · 向下滚动推进四小时生活圈 ↓`;
-      } else {
-        cueLabelEl.textContent = `手动推演模式 · ${fmtClock(elapsedHours)} / 11:00`;
-      }
+    for (const [i, d] of activeData.dests.entries()) {
+      const name = displayCityName(d.full);
+      const chip = chips[i];
+      const clock = fmtClock(d.hours);
+      const minutes = Math.round(d.hours * 60);
+      const duration = getLang() === "zh" ? `${minutes} 分钟` : `${minutes} min`;
+      setText(chip.children[0], clock);
+      setText(chip.children[1], name);
+      setText(chip.children[2], getLang() === "zh" ? `${minutes}分` : duration);
+      chip.setAttribute("aria-label", `${t("lc.pick")} · ${name} · ${clock} · ${duration}`);
+      chip.title = `${name} · ${duration} · ${d.distKm} km`;
     }
+    const station = getLang() === "zh" ? activeOrigin.station : displayCityName(activeOrigin.city);
+    setText(stationEl, `${station} · ${t("lc.depart")}`);
+  }
 
-    presetBtns.forEach((b) => {
-      b.classList.toggle("active", Math.abs(Number(b.dataset.lcHour) - elapsedHours) < 0.08);
+  // A stable button per destination keeps focus and scroll position as the clock advances.
+  function buildBoard() {
+    lastArrivedCount = -1;
+    selected = preview = null;
+    chips = activeData.dests.map((d) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "lc-chip";
+      chip.dataset.lcDest = d.full;
+      chip.innerHTML = '<span class="mono lc-chip-t"></span><span class="lc-chip-n"></span><span class="mono lc-chip-h"></span>';
+      chip.addEventListener("click", () => seek(d.hours, d));
+      chip.addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "mouse") showPreview(d);
+      });
+      chip.addEventListener("pointerleave", () => showPreview(null));
+      chip.addEventListener("focus", () => {
+        if (chip.matches(":focus-visible")) showPreview(d);
+      });
+      chip.addEventListener("blur", () => showPreview(null));
+      return chip;
     });
+    boardEl?.replaceChildren(...chips);
+    if (boardEl) boardEl.scrollTop = 0;
+    if (consoleEl) consoleEl.scrollTop = 0;
+    labelBoard();
+  }
 
-    const arrived = activeData.dests.filter((d) => d.hours <= elapsedHours + 0.001);
-    if (lastArrivedCount >= 0 && arrived.length > lastArrivedCount) {
-      const newest = arrived[arrived.length - 1];
-      sonifier.playArrivalChime(newest?.coord?.[0] ?? 113.6, arrived.length);
+  function showPreview(d) {
+    if (preview === d) return;
+    preview = d;
+    drawMap();
+  }
+
+  function updateReadouts() {
+    sticky.classList.toggle("is-manual", !scrollDriven);
+    const clock = fmtClock(elapsedHours);
+    setText(clockEl, clock);
+    if (slider) {
+      const value = elapsedHours.toFixed(2);
+      if (Number(slider.value) !== Number(value)) slider.value = value;
+      if (slider.getAttribute("aria-valuetext") !== clock) slider.setAttribute("aria-valuetext", clock);
     }
-    lastArrivedCount = arrived.length;
-    const total4h = activeData.dests.length;
-    if (reachedEl) reachedEl.textContent = `${arrived.length} / ${total4h} 城`;
-
-    const farthest = arrived.reduce((m, d) => Math.max(m, d.distKm), 0);
-    if (maxDistEl) maxDistEl.textContent = farthest ? `${farthest.toLocaleString("en-US")} km` : "0 km";
-
-    const boardKey = `${activeOrigin.city}:${arrived.length}`;
-    if (boardEl && boardKey !== lastBoardKey) {
-      lastBoardKey = boardKey;
-      boardEl.innerHTML = activeData.dests
-        .map((d) => {
-          const hit = d.hours <= elapsedHours + 0.001;
-          return (
-            `<div class="lc-chip ${hit ? "reached" : ""}">` +
-            `<span class="mono lc-chip-t">${fmtClock(d.hours)}</span>` +
-            `<span class="lc-chip-n">${d.short}</span>` +
-            `<span class="mono lc-chip-h">${d.hours.toFixed(1)}h</span>` +
-            `</div>`
-          );
-        })
-        .join("");
+    if (playBtn) {
+      const label = t(playing ? "lc.pause" : "lc.play");
+      if (playBtn.getAttribute("aria-label") !== label) playBtn.setAttribute("aria-label", label);
+      setText(playIcon, playing ? "❚❚" : "▶");
     }
+    if (progressEl) progressEl.style.transform = `scaleX(${clamp(elapsedHours / 4, 0, 1).toFixed(4)})`;
+    presetBtns.forEach((btn) => press(btn, fmtClock(Number(btn.dataset.lcHour)) === clock));
+
+    const dests = activeData.dests;
+    const count = dests.filter((d) => arrivalMinute(d.hours) <= arrivalMinute(elapsedHours)).length;
+    if (inView && !isPageHidden() && lastArrivedCount >= 0 && count > lastArrivedCount) {
+      sonifier.playArrivalChime(dests[count - 1].coord[0], count);
+    }
+    if (count !== lastArrivedCount) {
+      lastArrivedCount = count;
+      const farthest = dests.slice(0, count).reduce((m, d) => Math.max(m, d.distKm), 0);
+      setText(reachedEl, `${count} / ${dests.length}`);
+      setText(maxDistEl, `${farthest.toLocaleString("en-US")} km`);
+      chips.forEach((chip, i) => chip.classList.toggle("reached", i < count));
+    }
+    chips.forEach((chip, i) => press(chip, dests[i] === selected));
+    const next = dests[count];
+    const info = selected
+      ? `${displayCityName(selected.full)} · ${Math.round(selected.hours * 60)} ${getLang() === "zh" ? "分钟" : "min"}`
+      : "";
+    setText(arrivalFocus, info);
+    setText(cueLabelEl, next ? `${t("lc.next")} · ${displayCityName(next.full)} ${fmtClock(next.hours)}` : t("lc.all"));
   }
 
   function drawMap() {
@@ -303,7 +411,8 @@ export function initLivingCircle(data, chinaGeo) {
     ctx.drawImage(baseCache, 0, 0, w, h);
 
     const origPt = project(activeData.originCoord[0], activeData.originCoord[1]);
-    const pxPerDeg = mapScale();
+    const pxPerDeg = scale;
+    labelTargets.length = 0;
 
     // Expanding isochrone shockwave ring (rough 2.55° per hour at ~280 km/h effective average)
     const waveR = Math.max(4, elapsedHours * 2.55 * pxPerDeg);
@@ -328,22 +437,39 @@ export function initLivingCircle(data, chinaGeo) {
 
     // Draw dynamic radial train beams from origin to all 4h capitals
     const compactMap = w < 460;
-    const placedLabels = [];
-    // Reserve origin label box so reached city labels never collide with origin station name
-    const origLabelX = clamp(origPt[0] + 10, 8, Math.max(8, w - 82));
-    const origLabelY = clamp(origPt[1] - 10, 14, Math.max(14, h - 10));
-    placedLabels.push({ x0: origLabelX - 4, y0: origLabelY - 12, x1: origLabelX + 76, y1: origLabelY + 4 });
-    // Reserve top-right mobile zone hint pill area on compact canvases
-    if (compactMap) {
-      placedLabels.push({ x0: Math.max(0, w - 210), y0: 0, x1: w, y1: 38 });
+    const focus = preview || selected;
+    const originText = displayCityName(activeOrigin.city);
+    const labelFont = '600 11.5px "Space Grotesk", "PingFang SC", sans-serif';
+    ctx.font = labelFont;
+    const originWidth = ctx.measureText(originText).width;
+    // A city name must never cover the tappable centre of another city.
+    nodes = activeData.dests.map(d => ({ d, destPt: project(...d.coord) }));
+    const placedLabels = nodes.map(({ destPt: [x, y] }) => ({ x0: x - 4, y0: y - 4, x1: x + 4, y1: y + 4 }));
+    placedLabels.push({ x0: origPt[0] - 6, y0: origPt[1] - 6, x1: origPt[0] + 6, y1: origPt[1] + 6 });
+    placedLabels.push({ x0: 0, y0: 0, x1: 115, y1: 47 });
+    if (legendWidth) placedLabels.push({ x0: 0, y0: h - 36, x1: legendWidth + 14, y1: h });
+    if (compactMap && scrollDriven) placedLabels.push({ x0: Math.max(0, w - 195), y0: 0, x1: w, y1: 35 });
+    function freeLabel(x, y, width) {
+      const box = { x0: x - 4, y0: y - 12, x1: x + width + 4, y1: y + 4 };
+      if (box.x0 < 2 || box.x1 > w - 2 || box.y0 < 2 || box.y1 > h - 2) return null;
+      return placedLabels.some(b => box.x1 >= b.x0 && box.x0 <= b.x1 && box.y1 >= b.y0 && box.y0 <= b.y1) ? null : box;
     }
-
+    const [cx, cy] = origPt;
+    const origins = [[cx + 12, cy - 10], [cx - originWidth - 12, cy - 10],
+      [cx + 12, cy + 17], [cx - originWidth - 12, cy + 17],
+      [cx - originWidth / 2, cy - 14], [cx - originWidth / 2, cy + 22]];
+    const [origLabelX, origLabelY] = origins.find(([x, y]) => freeLabel(x, y, originWidth)) ||
+      [clamp(cx + 10, 8, Math.max(8, w - originWidth - 8)), clamp(cy - 10, 14, Math.max(14, h - 10))];
+    placedLabels.push({ x0: origLabelX - 4, y0: origLabelY - 12, x1: origLabelX + originWidth + 4, y1: origLabelY + 4 });
+    const mapLabels = [];
     ctx.save();
     ctx.lineCap = "round";
-    for (const d of activeData.dests) {
-      const destPt = project(d.coord[0], d.coord[1]);
+    if (focus) nodes.sort((a, b) => Number(a.d === focus) - Number(b.d === focus));
+    for (const { d, destPt } of nodes) {
+      const focused = focus === d;
+      ctx.globalAlpha = !focus || focused ? 1 : 0.38;
       const frac = clamp(elapsedHours / Math.max(0.1, d.hours), 0, 1);
-      const reached = frac >= 0.999;
+      const reached = arrivalMinute(d.hours) <= arrivalMinute(elapsedHours);
 
       // Quadratic control point for subtle orbital arc
       const mx = (origPt[0] + destPt[0]) * 0.5;
@@ -352,8 +478,8 @@ export function initLivingCircle(data, chinaGeo) {
         Math.hypot(destPt[0] - origPt[0], destPt[1] - origPt[1]) * 0.12;
 
       // Faint preview track
-      ctx.strokeStyle = "rgba(226, 240, 236, 0.08)";
-      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = focused ? "#F4AE60" : "rgba(226, 240, 236, 0.13)";
+      ctx.lineWidth = focused ? 2.3 : 0.9;
       ctx.beginPath();
       ctx.moveTo(origPt[0], origPt[1]);
       ctx.quadraticCurveTo(mx, my, destPt[0], destPt[1]);
@@ -361,25 +487,12 @@ export function initLivingCircle(data, chinaGeo) {
 
       // Active beam up to frac
       if (frac > 0.01) {
-        ctx.strokeStyle = reached ? "rgba(122, 216, 197, 0.85)" : "rgba(244, 174, 96, 0.88)";
-        ctx.lineWidth = reached ? 1.55 : 1.9;
-        ctx.beginPath();
-        const steps = 16;
-        for (let s = 0; s <= steps; s++) {
-          const t = (s / steps) * frac;
-          const inv = 1 - t;
-          const x = inv * inv * origPt[0] + 2 * inv * t * mx + t * t * destPt[0];
-          const y = inv * inv * origPt[1] + 2 * inv * t * my + t * t * destPt[1];
-          if (s === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
+        ctx.strokeStyle = focused ? "#F4AE60" : reached ? "rgba(122, 216, 197, 0.85)" : "rgba(244, 174, 96, 0.88)";
+        ctx.lineWidth = focused ? 2.4 : reached ? 1.55 : 1.9;
+        const [hx, hy] = traceRailCurve(ctx, ...origPt, mx, my, ...destPt, reached ? 1 : frac);
         ctx.stroke();
 
-        // Moving train pulse head while en route
         if (!reached) {
-          const inv = 1 - frac;
-          const hx = inv * inv * origPt[0] + 2 * inv * frac * mx + frac * frac * destPt[0];
-          const hy = inv * inv * origPt[1] + 2 * inv * frac * my + frac * frac * destPt[1];
           ctx.beginPath();
           ctx.arc(hx, hy, 3.2, 0, Math.PI * 2);
           ctx.fillStyle = "#FFF1D6";
@@ -387,48 +500,86 @@ export function initLivingCircle(data, chinaGeo) {
         }
       }
 
+      // A single expanding ring marks the same minute the tally and list
+      // change. Scrubbing back retracts it, with no autonomous timer.
+      const minutesSince = (elapsedHours - d.hours) * 60;
+      if (!reducedMotion && reached && minutesSince < 12 && (!focus || focused)) {
+        const t = clamp(minutesSince / 12, 0, 1);
+        const radius = (focused ? 9 : 5) + (compactMap ? 6 : 10) * (1 - (1 - t) ** 2);
+        ctx.beginPath();
+        ctx.arc(...destPt, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${focused ? "244,174,96" : "122,216,197"},${0.85 * (1 - t)})`;
+        ctx.lineWidth = 1.4 - t * 0.6;
+        ctx.stroke();
+      }
+
       // Destination city node
       ctx.beginPath();
-      ctx.arc(destPt[0], destPt[1], reached ? 4.0 : 2.1, 0, Math.PI * 2);
-      ctx.fillStyle = reached ? "#7AD8C5" : "rgba(160, 184, 180, 0.35)";
+      ctx.arc(destPt[0], destPt[1], focused ? 5 : reached ? 4 : 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = focused ? "#F4AE60" : reached ? "#7AD8C5" : "rgba(160, 184, 180, 0.55)";
       ctx.fill();
+      if (focused) {
+        ctx.beginPath();
+        ctx.arc(...destPt, 8.5, 0, Math.PI * 2);
+        ctx.strokeStyle = "#F4AE60";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      if (localView || reached || focused) mapLabels.push({ d, focused, destPt });
+    }
 
-      if (reached) {
-        const [ox, oy] = LC_LABEL_OFFSET[d.short] || [7, 3];
-        const text = compactMap ? d.short : `${d.short} ${fmtClock(d.hours)}`;
-        ctx.font = compactMap
-          ? '500 9.5px "Space Grotesk", "PingFang SC", sans-serif'
-          : '500 10px "Space Grotesk", "PingFang SC", sans-serif';
-        const tw = ctx.measureText(text).width;
-        const lx = clamp(destPt[0] + ox, 8, Math.max(8, w - tw - 8));
-        const ly = clamp(destPt[1] + oy, 14, Math.max(14, h - 8));
-        const box = { x0: lx - 3, y0: ly - 10, x1: lx + tw + 3, y1: ly + 3 };
-        const collides =
-          compactMap &&
-          placedLabels.some(
-            (b) => !(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1)
-          );
-        if (!collides) {
-          placedLabels.push(box);
-          ctx.fillStyle = "#EAF6F3";
-          ctx.fillText(text, lx, ly);
-        }
+    // Hover changes the colour, never the label's geometry or hit area.
+    // Only a committed selection can move a name to make room for the time.
+    mapLabels.sort((a, b) => Number(b.d === selected) - Number(a.d === selected) ||
+      a.d.hours - b.d.hours || a.d.full.localeCompare(b.d.full));
+    for (const { d, focused, destPt: [x, y] } of mapLabels) {
+      const [ox, oy] = LC_LABEL_OFFSET[d.short] || [7, 3];
+      const name = displayCityName(d.full);
+      const pinned = d === selected;
+      const text = !pinned && compactMap ? name : `${name} ${fmtClock(d.hours)}`;
+      ctx.font = pinned ? labelFont : '500 10.5px "Space Grotesk", "PingFang SC", sans-serif';
+      const tw = ctx.measureText(text).width;
+      const gap = pinned ? 14 : 9;
+      const right = x + gap;
+      const left = x - tw - gap;
+      const preferred = ox < 0 ? left : right;
+      const opposite = ox < 0 ? right : left;
+      const candidates = [
+        [preferred, y + oy], [opposite, y + oy],
+        [x - tw / 2, y - gap - 2], [x - tw / 2, y + gap + 10],
+        [preferred, y + 21], [preferred, y - 18], [opposite, y + 21], [opposite, y - 18],
+      ];
+      if (focused) candidates.push([8, h - 10], [w - tw - 8, h - 10]);
+      for (const [lx, ly] of candidates) {
+        const box = freeLabel(lx, ly, tw);
+        if (!box) continue;
+        placedLabels.push(box);
+        labelTargets.push({ box, d });
+        ctx.globalAlpha = focused || !focus && arrivalMinute(d.hours) <= arrivalMinute(elapsedHours) ? 1 : 0.58;
+        ctx.fillStyle = focused ? "rgba(0,0,0,0.94)" : "rgba(0,0,0,0.68)";
+        ctx.fillRect(box.x0, box.y0, tw + 8, 16);
+        ctx.fillStyle = focused ? "#F4AE60" : "#EAF6F3";
+        ctx.fillText(text, lx, ly);
+        break;
       }
     }
+    ctx.globalAlpha = 1;
 
     // Origin beacon
     ctx.beginPath();
     ctx.arc(origPt[0], origPt[1], 6.0, 0, Math.PI * 2);
     ctx.fillStyle = "#F4AE60";
     ctx.fill();
-    ctx.font = '600 11.5px "Space Grotesk", "PingFang SC", sans-serif';
+    ctx.font = labelFont;
+    ctx.fillStyle = "rgba(0,0,0,0.82)";
+    ctx.fillRect(origLabelX - 4, origLabelY - 12, originWidth + 8, 16);
     ctx.fillStyle = "#FFFFFF";
-    ctx.fillText(activeOrigin.station, origPt[0] + 9, origPt[1] - 8);
+    ctx.fillText(originText, origLabelX, origLabelY);
     ctx.restore();
   }
 
   function updateScroll() {
-    if (reducedMotion || !sticky) return;
+    if (reducedMotion || motionPreference().matches || !sticky) return;
     const rect = section.getBoundingClientRect();
     const scrollable = Math.max(1, section.offsetHeight - sticky.offsetHeight);
     const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 56;
@@ -439,33 +590,67 @@ export function initLivingCircle(data, chinaGeo) {
   }
 
   function ensureLoop() {
-    if (!rafId && !isPageHidden() && (inView || playing)) {
+    if (!rafId && !isPageHidden() && inView) {
       lastTs = performance.now();
       rafId = requestAnimationFrame(tick);
     }
   }
 
+  function cancelLoop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+
   onPageVisibilityChange((hidden) => {
-    if (hidden) {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-    } else if (inView || playing) {
-      ensureLoop();
-    }
+    if (hidden) cancelLoop();
+    else ensureLoop();
   });
 
   function stopPlay() {
+    if (!playing) return;
     playing = false;
-    if (playIcon) playIcon.textContent = "▶";
+    targetHours = elapsedHours;
+    updateReadouts();
   }
 
   function releaseScrollControl() {
+    followOnResume = false;
     scrollDriven = false;
-    if (resumeBtn && !reducedMotion) {
-      resumeBtn.hidden = false;
+    if (resumeBtn && !reducedMotion) resumeBtn.hidden = false;
+  }
+
+  function seek(hours, destination = null) {
+    releaseScrollControl();
+    playing = false;
+    selected = destination;
+    preview = null;
+    if (destination && !localView && !manualExtent) {
+      localView = true;
+      frameMap(true);
     }
+    targetHours = elapsedHours = clamp(hours, 0, 4);
+    updateReadouts();
+    drawMap();
+  }
+
+  function startPlay() {
+    releaseScrollControl();
+    selected = preview = null;
+    if (elapsedHours >= 4) targetHours = elapsedHours = 0;
+    playing = true;
+    updateReadouts();
+    ensureLoop();
+  }
+
+  function changeOrigin(next) {
+    if (!next || activeOrigin === next) return;
+    stopPlay();
+    activeOrigin = next;
+    activeData = getDestinations(next.city);
+    frameMap();
+    buildBoard();
+    updateReadouts();
+    drawMap();
   }
 
   function tick(now) {
@@ -473,6 +658,7 @@ export function initLivingCircle(data, chinaGeo) {
       rafId = 0;
       return;
     }
+    stepFraming(now);
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
 
@@ -495,7 +681,7 @@ export function initLivingCircle(data, chinaGeo) {
     drawMap();
 
     const settling = Math.abs(targetHours - elapsedHours) > 0.002;
-    if (playing || (inView && settling)) {
+    if (playing || (inView && (settling || framing))) {
       rafId = requestAnimationFrame(tick);
     } else {
       elapsedHours = targetHours;
@@ -505,73 +691,94 @@ export function initLivingCircle(data, chinaGeo) {
     }
   }
 
-  if (resumeBtn) {
-    resumeBtn.addEventListener("click", () => {
+  onMotionChange((reduced, frame) => {
+    if (reduced) {
+      // A lazily mounted chapter can already be in reduced mode on the first
+      // change event. Only explicit timeline input may opt out of following.
+      scrollDriven = false;
       stopPlay();
-      scrollDriven = true;
-      resumeBtn.hidden = true;
-      updateScroll();
-      ensureLoop();
-    });
-  }
+      if (followOnResume) targetHours = elapsedHours = (frame ?? 1) * 4;
+    } else {
+      scrollDriven = followOnResume;
+    }
+    reducedMotion = reduced;
+    if (resumeBtn) resumeBtn.hidden = reduced || scrollDriven;
+    updateScroll();
+    resize();
+    ensureLoop();
+  }, section, () => targetHours / 4);
 
-  if (playBtn) {
-    playBtn.addEventListener("click", () => {
-      releaseScrollControl();
-      if (playing) {
-        stopPlay();
-        updateReadouts();
-        return;
-      }
-      if (elapsedHours >= 3.95) {
-        elapsedHours = 0;
-        targetHours = 0;
-      }
-      playing = true;
-      if (playIcon) playIcon.textContent = "❚❚";
-      ensureLoop();
-    });
-  }
-
-  if (slider) {
-    slider.addEventListener("input", () => {
-      releaseScrollControl();
-      stopPlay();
-      elapsedHours = Number(slider.value);
-      targetHours = elapsedHours;
-      updateReadouts();
-      drawMap();
-    });
-  }
-
-  presetBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      releaseScrollControl();
-      stopPlay();
-      elapsedHours = Number(btn.dataset.lcHour);
-      targetHours = elapsedHours;
-      updateReadouts();
-      drawMap();
-    });
+  resumeBtn?.addEventListener("click", () => {
+    stopPlay();
+    selected = preview = null;
+    followOnResume = scrollDriven = true;
+    resumeBtn.hidden = true;
+    updateScroll();
+    ensureLoop();
+    slider?.focus({ preventScroll: true });
   });
 
-  if (originBtnsHost) {
-    originBtnsHost.querySelectorAll("[data-lc-origin]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const next = ORIGINS.find((o) => o.city === btn.dataset.lcOrigin);
-        if (!next) return;
-        if (playing) stopPlay();
-        activeOrigin = next;
-        activeData = getDestinations(next.city);
-        lastBoardKey = "";
-        originBtnsHost.querySelectorAll("[data-lc-origin]").forEach((b) =>
-          b.classList.toggle("active", b === btn)
-        );
-        updateReadouts();
-        drawMap();
-      });
-    });
+  playBtn?.addEventListener("click", () => playing ? stopPlay() : startPlay());
+  slider?.addEventListener("input", () => seek(Number(slider.value)));
+  presetBtns.forEach((btn) => btn.addEventListener("click", () => seek(Number(btn.dataset.lcHour))));
+  originButtons.forEach((btn, i) => btn.addEventListener("click", () => changeOrigin(ORIGINS[i])));
+
+  extentBtn?.addEventListener("click", () => {
+    localView = !localView;
+    manualExtent = true;
+    frameMap(true);
+    drawMap();
+  });
+
+  function destinationAt(event) {
+    const rect = canvas.getBoundingClientRect();
+    const tx = (event.clientX - rect.left) * w / rect.width;
+    const ty = (event.clientY - rect.top) * h / rect.height;
+    return pickArrival(nodes, labelTargets, tx, ty, event.pointerType === "touch");
   }
+
+  bindPanelSwipe(canvas, (direction) => {
+    const hour = Math.round(elapsedHours * 60) / 60;
+    const next = direction > 0 ? Math.floor(hour) + 1 : Math.ceil(hour) - 1;
+    if (next >= 0 && next <= 4) seek(next);
+  });
+
+  canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse") return;
+    const d = destinationAt(event);
+    canvas.style.cursor = d ? "pointer" : "";
+    showPreview(d);
+  }, { passive: true });
+  canvas.addEventListener("pointerleave", () => showPreview(null));
+  canvas.addEventListener("click", (event) => {
+    const d = destinationAt(event);
+    if (!d) return;
+    seek(d.hours, d);
+    revealDestination(d);
+  });
+
+  function revealDestination(d) {
+    // Reveal the selection only within the board, never move the page.
+    const chip = chips[activeData.dests.indexOf(d)];
+    if (boardEl && boardEl.scrollHeight > boardEl.clientHeight) {
+      boardEl.scrollTop += chip.getBoundingClientRect().top - boardEl.getBoundingClientRect().top -
+        (boardEl.clientHeight - chip.offsetHeight) / 2;
+    } else if (consoleEl && chip) {
+      const bounds = consoleEl.getBoundingClientRect();
+      const pos = chip.getBoundingClientRect();
+      const clockBottom = consoleEl.firstElementChild.getBoundingClientRect().bottom;
+      if (pos.bottom > bounds.bottom - 8) consoleEl.scrollTop += pos.bottom - bounds.bottom + 8;
+      else if (pos.top < clockBottom + 6) consoleEl.scrollTop -= clockBottom + 6 - pos.top;
+    }
+  }
+
+  onLanguageChange(() => {
+    measureKey();
+    setText(extentBtn, t(localView ? "lc.fullMap" : "lc.zoom"));
+    labelBoard();
+    updateReadouts();
+    drawMap();
+  });
 
   window.addEventListener(
     "scroll",
@@ -583,69 +790,55 @@ export function initLivingCircle(data, chinaGeo) {
   );
 
   if (typeof IntersectionObserver !== "undefined") {
-    const io = new IntersectionObserver(
-      (entries) => {
-        inView = entries[0].isIntersecting;
-        if (inView) {
+    const io = new IntersectionObserver(() => {
+      // The old and new stage heights may report opposite intersections
+      // together. Check the final box before pausing the running clock.
+      const rect = section.getBoundingClientRect();
+      const wasVisible = inView;
+      inView = rect.top < window.innerHeight && rect.bottom > 0;
+      if (inView) {
+        updateScroll();
+        ensureLoop();
+      } else if (wasVisible) {
+        cancelLoop();
+        stopPlay();
+        preview = null;
+        // Keep a deliberate time/city selection when the visitor returns.
+        if (scrollDriven) {
           updateScroll();
-          ensureLoop();
-        } else {
-          if (!reducedMotion && !playing && !scrollDriven) {
-            scrollDriven = true;
-            if (resumeBtn) resumeBtn.hidden = true;
-          }
-          updateScroll();
-          if (!playing) {
-            elapsedHours = targetHours;
-            updateReadouts();
-            drawMap();
-          }
+          elapsedHours = targetHours;
+          updateReadouts();
         }
-      },
-      { threshold: 0.01 }
-    );
+      }
+    });
     io.observe(section);
+  } else {
+    inView = true;
   }
 
-  resize();
+  buildBoard();
   updateScroll();
   if (scrollDriven) elapsedHours = targetHours;
-  updateReadouts();
-  drawMap();
+  resize();
 
   return {
     resize,
-    focusOriginAndHour: (cityName, hour = 4.0, autoplay = false) => {
-      const next = ORIGINS.find((o) => o.city === cityName);
-      if (next) {
-        activeOrigin = next;
-        activeData = getDestinations(next.city);
-        lastBoardKey = "";
-        lastArrivedCount = 0;
-        if (originBtnsHost) {
-          originBtnsHost.querySelectorAll("[data-lc-origin]").forEach((b) =>
-            b.classList.toggle("active", b.dataset.lcOrigin === next.city)
-          );
-        }
-      }
-      releaseScrollControl();
-      stopPlay();
-      if (autoplay) {
-        elapsedHours = 0;
-        targetHours = 0;
-        playing = true;
-        if (playIcon) playIcon.textContent = "❚❚";
-        ensureLoop();
-      } else {
-        elapsedHours = clamp(hour, 0, 4);
-        targetHours = elapsedHours;
-        updateReadouts();
-        drawMap();
-      }
+    stopPlay,
+    resumePlay: () => {
+      if (!playing && elapsedHours < 4) startPlay();
+    },
+    focusOriginAndHour: (cityName, hour = 4.0, autoplay = false, destination = null) => {
+      changeOrigin(ORIGINS.find((o) => o.city === cityName));
+      const d = activeData.dests.find((dest) => dest.full === destination);
+      seek(autoplay ? 0 : d?.hours ?? hour, d || null);
+      if (d) revealDestination(d);
+      if (autoplay) startPlay();
     },
     setVisionHour: (hour) => {
+      if (!inView) return;
       releaseScrollControl();
       stopPlay();
+      selected = preview = null;
       targetHours = clamp(Number(hour) || 0, 0, 4);
       ensureLoop();
     },
